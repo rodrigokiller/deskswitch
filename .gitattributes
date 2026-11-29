@@ -1,0 +1,5 @@
+# LF in the repository and in working copies, so Prettier and the tests read the same bytes everywhere.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.ico binary

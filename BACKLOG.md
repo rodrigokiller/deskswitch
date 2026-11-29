@@ -1,0 +1,23 @@
+# Backlog
+
+Ideias aprovadas ou guardadas pelo proprietário para depois. Um item daqui só vira trabalho quando ele pedir. Ao fazer um item, retire-o desta lista e registre a mudança nas notas de versão.
+
+## Mapa e teclas
+
+- **Passagem marcada no mapa.** Setas sobre a borda tracejada da tela selecionada, com o computador do outro lado. Adianta o visual do DeskSwitch Input.
+- **"Lendo portas…" na primeira abertura.** Enquanto a lista de portas chega em segundo plano, mostrar que ela está sendo lida, no lugar de "Entradas não identificadas".
+
+## Monitores
+
+- **Tecla HDMI no Samsung.** O Samsung tem HDMI; com o firmware antigo ele foi para HDMI sem sinal pela escrita 6. No 1017.0 a troca aceita 5, 15 e 27, e o HDMI deve ser o 5. Liberar a tecla depois do teste de ida e volta acompanhado pelo proprietário (pendência aberta).
+- **Tela encadeada pelo Samsung.** O Samsung funciona como dock pelo USB-C e repassa a imagem pela saída DP Out. Uma tela ligada ali segue a entrada do Samsung: trocar o Samsung leva as duas juntas. Mostrar esse vínculo no mapa e nos perfis depois do teste da cadeia (Latitude e MST, adiado pelo proprietário no Astra).
+
+## Sistema
+
+- **Assinar o instalador.** Sem um certificado de assinatura de código, o Windows mostra o aviso do SmartScreen na instalação e nas atualizações.
+- **Perceber trocas de fora enquanto você usa o PC.** Hoje o Voltar ao computador só confere ao voltar. Ler as entradas de tempos em tempos também durante o uso mostraria uma troca feita pelos botões do monitor ou um cabo solto na hora.
+
+## DeskSwitch Input
+
+- **Teclado e mouse seguem a tela.** Quando uma troca feita fora do DeskSwitch (o monitor sozinho, os botões dele, um cabo solto) levar todas as telas para outro computador, o Input deve entregar teclado e mouse a ele, para o proprietário conseguir clicar no DeskSwitch de lá e voltar. Pedido em 29/11/2026.
+- **Input e Voltar ao computador.** Com o teclado e o mouse do PC controlando o notebook, mexer neles não pode contar como voltar ao PC.

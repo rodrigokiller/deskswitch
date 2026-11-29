@@ -1,0 +1,176 @@
+import type { DisplayTarget, InputReadMode, Reading } from "./monitor";
+import type { InputProfile, ProfileAwakeMode, ProfileListing } from "./profiles";
+import type { MonitorAlias } from "./monitorAlias";
+import type { InputComputer } from "./inputComputer";
+import type { SwitchStatus, InputDestination } from "./inputSwitch";
+import type { UpdateStatus } from "./update";
+import type { SyncView } from "./sync";
+import type { ImageFeature, ImageLevels, ImageResult } from "./imageLevels";
+import type { AwakeManual, AwakeSettings, AwakeView } from "./awake";
+import type { AppShortcutAction, AppShortcuts } from "./shortcuts";
+import type { ComebackMode, ComebackView } from "./comeback";
+export const profileChannels = {
+  list: "profiles:list",
+  save: "profiles:save",
+  remove: "profiles:remove",
+  activate: "profiles:activate",
+  run: "profiles:run",
+  report: "profiles:report",
+  outcome: "profiles:outcome",
+  changed: "profiles:changed",
+  awake: "profiles:awake",
+} as const;
+export const aliasChannels = { list: "aliases:list", save: "aliases:save" } as const;
+export const inputComputerChannels = { list: "inputComputers:list", save: "inputComputers:save" } as const;
+export const chromeChannel = "window:appearance";
+export const versionChannel = "app:version";
+export const updateChannels = { status: "updates:status", check: "updates:check", install: "updates:install", changed: "updates:changed" } as const;
+export const displayChannels = {
+  list: "display:list",
+  probe: "display:probe",
+  switch: "display:switchInput",
+  changed: "display:changed",
+  remote: "display:remote",
+  known: "display:known",
+  knownChanged: "display:knownChanged",
+  reading: "display:reading",
+} as const;
+export const quickChannels = { size: "quick:size", hide: "quick:hide", openMain: "quick:openMain", shown: "quick:shown", switch: "quick:switch" } as const;
+export const awakeChannels = { view: "awake:view", set: "awake:set", update: "awake:update", changed: "awake:changed", programs: "awake:programs" } as const;
+export const preferenceChannels = { get: "preferences:get", set: "preferences:set", changed: "preferences:changed", shortcut: "preferences:shortcut", pause: "shortcuts:pause" } as const;
+export const pictureChannels = { read: "picture:read", set: "picture:set" } as const;
+export const comebackChannels = { view: "comeback:view", changed: "comeback:changed", restore: "comeback:restore", home: "comeback:home", dismiss: "comeback:dismiss" } as const;
+export const syncChannels = {
+  view: "sync:view",
+  changed: "sync:changed",
+  enable: "sync:enable",
+  pair: "sync:pair",
+  answer: "sync:answer",
+  unpair: "sync:unpair",
+  remote: "sync:switch",
+  rename: "sync:rename",
+} as const;
+/** A listed monitor with the input this computer last confirmed on it. */
+export interface KnownDisplay {
+  target: DisplayTarget;
+  input: number | null;
+  mappingIssue: boolean;
+  verifiedSamsungInputs?: true;
+  /** Inputs this computer may switch to on it: the verified Samsung pair, or the advertised list. */
+  ports: number[];
+  /** Windows changed the displays and the monitor was not listed again yet: nothing here may be switched. */
+  stale?: true;
+}
+/** How a profile ended when something other than the main window asked for it (the quick panel or the tray). */
+export interface ProfileOutcome {
+  id: string;
+  name: string;
+  confirmed: number;
+  total: number;
+  /** The main window was in the middle of something else and did not start the profile. */
+  busy?: boolean;
+}
+/** How a profile's Keep awake went on one computer it names. */
+export interface ProfileAwakeResult {
+  computer: string;
+  /** The paired computer's name; empty for this computer. */
+  name: string;
+  mode: ProfileAwakeMode;
+  status: "sending" | "done" | "offline" | "unpaired" | "noAnswer";
+}
+/** App behavior kept by the main process: closing and minimizing the window, starting with Windows. */
+export interface Preferences {
+  closeToTray: boolean;
+  minimizeToTray: boolean;
+  openAtLogin: boolean;
+  /** What coming back to this computer does when a monitor moved by itself meanwhile. */
+  comeback: ComebackMode;
+}
+export interface PreferenceView extends Preferences {
+  /** The tray icon exists (not in test instances). */
+  tray: boolean;
+  /** Starting with Windows applies to the installed app only. */
+  loginAvailable: boolean;
+  /** Global shortcuts of the app's own actions. */
+  shortcuts: AppShortcuts;
+  /** Actions whose combination Windows refused (another app holds it). */
+  refusedShortcuts: AppShortcutAction[];
+}
+/** Keep awake set here and, with "All", on each connected paired computer that answered. */
+export interface AwakeChange {
+  view: AwakeView;
+  peers: { id: string; name: string; done: boolean }[];
+}
+export type AwakePatch = Partial<Omit<AwakeSettings, "manual">>;
+/** A switch made outside the main window (a paired computer, the quick panel), as it ended. */
+export interface RemoteSwitch {
+  id: string;
+  input: number;
+  status: SwitchStatus;
+}
+
+export interface DeskSwitchApi {
+  listMonitorAliases(): Promise<MonitorAlias[]>;
+  saveMonitorAlias(path: string, name: string, alias: string): Promise<MonitorAlias[]>;
+  listInputComputers(): Promise<InputComputer[]>;
+  saveInputComputer(path: string, name: string, connector: number, input: number, computer: string): Promise<InputComputer[]>;
+  listProfiles(): Promise<ProfileListing>;
+  saveProfile(profile: InputProfile): Promise<ProfileListing>;
+  removeProfile(id: string): Promise<ProfileListing>;
+  onProfileActivate(callback: (id: string) => void): () => void;
+  runProfile(id: string): Promise<boolean>;
+  reportProfile(outcome: ProfileOutcome): Promise<void>;
+  onProfileOutcome(callback: (outcome: ProfileOutcome) => void): () => void;
+  onProfiles(callback: (listing: ProfileListing) => void): () => void;
+  /** Sets the Keep awake of a saved profile, here and on each paired computer it names. */
+  profileAwake(id: string): Promise<ProfileAwakeResult[]>;
+  setAppearance(dark: boolean, locale: string): Promise<void>;
+  getVersion(): Promise<string>;
+  listDisplays(): Promise<DisplayTarget[]>;
+  readInput(id: string, mode?: InputReadMode): Promise<Reading>;
+  switchInput(id: string, name: string, input: InputDestination): Promise<SwitchStatus>;
+  onTopologyChanged(callback: () => void): () => void;
+  getUpdateStatus(): Promise<UpdateStatus>;
+  checkForUpdates(): Promise<UpdateStatus>;
+  installUpdate(): Promise<boolean>;
+  onUpdateStatus(callback: (status: UpdateStatus) => void): () => void;
+  getSyncView(): Promise<SyncView>;
+  onSyncView(callback: (view: SyncView) => void): () => void;
+  setSyncEnabled(enabled: boolean): Promise<SyncView>;
+  startPairing(deviceId: string): Promise<SyncView>;
+  answerPairing(accept: boolean): Promise<SyncView>;
+  unpairComputer(peerId: string): Promise<SyncView>;
+  /** This computer's name: what paired computers see, and how it is called on the monitors' inputs. */
+  renameComputer(name: string): Promise<SyncView>;
+  remoteSwitch(peerId: string, physical: string, input: number): Promise<SwitchStatus>;
+  onRemoteSwitch(callback: (event: RemoteSwitch) => void): () => void;
+  readPicture(id: string, name: string): Promise<ImageLevels>;
+  setPicture(id: string, name: string, feature: ImageFeature, value: number): Promise<ImageResult>;
+  getKnownDisplays(): Promise<KnownDisplay[]>;
+  onKnownDisplays(callback: (displays: KnownDisplay[]) => void): () => void;
+  resizeQuick(height: number): Promise<void>;
+  hideQuick(): Promise<void>;
+  openMainWindow(): Promise<void>;
+  onQuickShown(callback: () => void): () => void;
+  /** An input key in the quick panel: the main process switches as it does for a paired computer. */
+  quickSwitch(id: string, name: string, input: number): Promise<SwitchStatus>;
+  getPreferences(): Promise<PreferenceView>;
+  setPreference<Key extends keyof Preferences>(key: Key, value: Preferences[Key]): Promise<PreferenceView>;
+  setShortcut(action: AppShortcutAction, accelerator: string | null): Promise<PreferenceView>;
+  /** While the owner records a combination, every global shortcut steps aside so the keys reach the page. */
+  pauseShortcuts(paused: boolean): Promise<void>;
+  onPreferences(callback: (view: PreferenceView) => void): () => void;
+  getAwake(): Promise<AwakeView>;
+  setAwake(manual: AwakeManual, everyone: boolean): Promise<AwakeChange>;
+  updateAwake(patch: AwakePatch): Promise<AwakeView>;
+  onAwake(callback: (view: AwakeView) => void): () => void;
+  runningPrograms(): Promise<string[]>;
+  onInputReading(callback: (event: { id: string; reading: Reading }) => void): () => void;
+  getComeback(): Promise<ComebackView>;
+  onComeback(callback: (view: ComebackView) => void): () => void;
+  /** Switches back what coming back found. */
+  restoreComeback(): Promise<void>;
+  /** Every screen to this computer: the input named after it, or the one it showed when the owner left. */
+  bringScreensHome(): Promise<void>;
+  dismissComeback(): Promise<void>;
+}

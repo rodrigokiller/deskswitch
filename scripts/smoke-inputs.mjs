@@ -1,0 +1,193 @@
+import assert from "node:assert/strict";
+
+const idle = (page) => page.waitForFunction(() => document.querySelector(".bar-tools .icon-btn")?.disabled === false);
+
+// The verified Samsung: DP and USB-C keys although its list advertises other codes. A key switches it; a profile never does.
+export async function testVerifiedSamsung(page, capture) {
+  const inspector = page.locator(".side .inspector");
+  const tile = page.locator(".tile").nth(0);
+  await page.locator(".rail button").nth(0).click();
+  await inspector.locator(".readout-value").getByText("USB-C", { exact: true }).waitFor();
+  assert.deepEqual(await tile.locator("button.key").allTextContents(), ["DP", "USB-C"]);
+  assert.equal(await page.getByText(/Entradas não identificadas|Inputs not identified|Troca desativada|esses códigos a portas/).count(), 0);
+  assert.equal(await page.getByText(/firmware/).count(), 0);
+  assert.equal(await inspector.getByRole("button", { name: /USB-C$/ }).isDisabled(), true);
+  assert.equal(await page.evaluate(() => window.api.switchInput("fixture:portrait", "Studio 27", 15)), "inputConflict");
+  // Computers by input: one form for both inputs, then the screen labels the confirmed one.
+  // The profile is shared between runs, so the second theme finds the names already saved.
+  const rows = inspector.locator(".computer-row dd");
+  await rows.first().waitFor();
+  if ((await rows.allTextContents()).join() !== "Desktop,Notebook") {
+    await inspector.getByRole("button", { name: /^(Editar|Edit): (Computadores por entrada|Computers by input)$/ }).click();
+    await inspector.getByLabel("DisplayPort", { exact: true }).fill("Desktop");
+    await inspector.getByLabel("USB-C", { exact: true }).fill("Notebook");
+    await inspector.getByRole("button", { name: /^(Salvar|Save)$/ }).click();
+  }
+  await tile.locator(".tile-pc").getByText("Notebook", { exact: true }).waitFor();
+  await inspector.locator(".readout-pc").getByText("Notebook", { exact: true }).waitFor();
+  assert.deepEqual(await inspector.locator(".computer-row dd").allTextContents(), ["Desktop", "Notebook"]);
+  // The portrait screen shares only its right edge, with the primary one.
+  assert.equal(await inspector.locator(".crossing").count(), 1);
+  await inspector
+    .locator(".crossing")
+    .getByText(/Direita|Right/)
+    .waitFor();
+  assert.equal(await page.locator(".crossing-line").count(), 1);
+  await capture("samsung");
+  await inspector.getByRole("button", { name: /DisplayPort$/ }).click();
+  await inspector
+    .locator(".switch-line")
+    .getByText(/Troca confirmada pela leitura|Switch confirmed by readback/)
+    .waitFor();
+  await inspector.locator(".readout-value").getByText("DisplayPort", { exact: true }).waitFor();
+  assert.equal(await tile.locator("button.key[data-current]").textContent(), "DP");
+  await tile.locator(".tile-pc").getByText("Desktop", { exact: true }).waitFor();
+  await idle(page);
+  // From the primary screen, the crossing to the left now leads to the desktop shown on the Samsung.
+  await page.locator(".rail button").nth(1).click();
+  await inspector
+    .locator(".crossing")
+    .filter({ hasText: /Esquerda|Left/ })
+    .getByText("Desktop", { exact: true })
+    .waitFor();
+}
+
+// Saved port lists: the first opening reads them in the background, later ones show the keys at once. A full read renews the list.
+export async function testPortCache(page) {
+  const inspector = page.locator(".side .inspector");
+  const listed = async () => (await page.evaluate(() => window.api.listDisplays())).find((target) => target.id === "fixture:primary");
+  const saved = (await listed()).cachedPorts;
+  const hdmi = inspector.getByRole("button", { name: /HDMI 1$/ });
+  await hdmi.waitFor();
+  assert.equal(await hdmi.getAttribute("aria-pressed"), "true");
+  assert.equal(await inspector.locator(".keys[data-stale]").count(), 0);
+  // The background queue reaches every monitor, the last one included.
+  await page.locator(".tile").nth(3).locator("button.key").first().waitFor();
+  await page.locator(".tab").nth(2).click();
+  await inspector.getByText(/Lista lida em|Port list read on/).waitFor();
+  if (saved) {
+    await inspector.getByRole("button", { name: /Ler diagnóstico DDC\/CI|Read DDC\/CI diagnostics/ }).click();
+    await page.waitForFunction(async (old) => (await window.api.listDisplays()).find((target) => target.id === "fixture:primary")?.cachedPorts?.at > old, saved.at);
+  } else assert.ok((await listed()).cachedPorts);
+  await page.locator(".tab").nth(0).click();
+}
+
+// The monitor reports a code outside its own list, or no usable code at all: no port names and no keys.
+export async function testUnmappedInputs(page, scenario, capture) {
+  const cold = scenario === "input-unverified";
+  const index = cold ? 0 : 1;
+  const target = cold ? ["fixture:portrait", "Studio 27"] : ["fixture:primary", "Panel 24"];
+  const inspector = page.locator(".side .inspector");
+  const tile = page.locator(".tile").nth(index);
+  await page.locator(".rail button").nth(index).click();
+  await inspector
+    .locator(".readout-value")
+    .getByText(cold ? /^(Desconhecido|Unknown)$/ : /Fonte não identificada|Source unidentified/)
+    .waitFor();
+  await tile.getByText(/Entradas não identificadas|Inputs not identified/).waitFor();
+  const reason = cold ? /Troca desativada até|Switching is disabled until/ : /esses códigos a portas|mapped to ports/;
+  await inspector.getByText(reason).waitFor();
+  for (const area of [inspector, tile]) {
+    assert.equal(await area.locator("button.key").count(), 0);
+    assert.equal(await area.getByText(/VGA 1|DVI 1/).count(), 0);
+  }
+  const other = page.locator(".tile").nth(cold ? 1 : 0);
+  assert.ok(await other.getByRole("button", { name: /DisplayPort 1$/ }).isEnabled());
+  assert.equal(await page.evaluate(([id, name]) => window.api.switchInput(id, name, 1), target), cold ? "inputUnverified" : "inputConflict");
+  if (cold) {
+    await inspector.locator(".readout").getByText("DisplayPort", { exact: true }).waitFor();
+    await inspector.getByText(/VCP 0x60\.$/).waitFor();
+  } else {
+    await inspector.getByText(/VCP 0x06$/).waitFor();
+  }
+  await capture(cold ? "unverified-input" : "unmapped-input");
+  await page.locator(".tab").nth(2).click();
+  await page.locator(".side .inspector .keys").getByText("VCP 0x01", { exact: true }).waitFor();
+  assert.deepEqual(await page.locator(".side .inspector .keys .key").allTextContents(), ["VCP 0x01", "VCP 0x03"]);
+  await page.locator(".tab").nth(1).click();
+  const bench = page.locator(".bench");
+  await page.getByRole("button", { name: /^(Criar perfil|Create profile)$/ }).click();
+  const row = bench.locator(".assign").nth(index);
+  assert.deepEqual((await row.locator("label.key:not(.skip)").allTextContents()).slice(0, 2), ["0x01", "0x03"]);
+  assert.ok(await row.locator("input[type=radio]:not([value=''])").evaluateAll((items) => items.every((item) => item.matches(":disabled"))));
+  await bench.getByRole("button", { name: /^(Cancelar|Cancel)$/ }).click();
+  await page.getByRole("button", { name: /^(Aplicar perfil|Apply profile): Studio QA$/ }).click();
+  await page.locator(".results").getByText(reason).waitFor();
+  if (cold) {
+    await page.locator(".tab").first().click();
+    // A blocked profile switch reads nothing back; a manual refresh brings the monitor out of the unverified state.
+    await page.locator(".bar-tools .icon-btn").click();
+    await inspector.locator(".readout-value").getByText("HDMI 1", { exact: true }).waitFor();
+    await idle(page);
+    assert.ok(await tile.getByRole("button", { name: /DisplayPort 1$/ }).isEnabled());
+    assert.equal(await page.evaluate(([id, name]) => window.api.switchInput(id, name, 17), target), "alreadyActive");
+  }
+}
+
+export async function testCodeWithoutPorts(page) {
+  const inspector = page.locator(".side .inspector");
+  await page.locator(".rail button").first().click();
+  await inspector
+    .locator(".readout-value")
+    .getByText(/Fonte não identificada|Source unidentified/)
+    .waitFor();
+  await inspector.getByText(/VCP 0x06$/).waitFor();
+  await inspector.getByText(/Não foi possível ler a lista de entradas|Could not read the input list/).waitFor();
+  await page
+    .locator(".tile")
+    .first()
+    .getByText(/Entradas não identificadas|Inputs not identified/)
+    .waitFor();
+  assert.equal(await inspector.locator("button.key").count(), 0);
+  assert.equal(await page.evaluate(() => window.api.switchInput("fixture:portrait", "Studio 27", 15)), "inputUnverified");
+  await page.locator(".tab").nth(2).click();
+  await page
+    .locator(".side .inspector")
+    .getByText(/^(Leitura recebida|Readback received)$/)
+    .waitFor();
+}
+
+// Computers on screens: two-line keys with the computer first, and unnamed inputs collapsed behind +N.
+// Runs after testVerifiedSamsung, with the Samsung on DP (Desktop) and USB-C (Notebook) named. Restores the defaults.
+export async function testComputerDisplay(page, capture) {
+  const settings = async (group, option) => {
+    await page.locator(".tab").nth(3).click();
+    await page.getByRole("group", { name: group }).getByRole("button", { name: option, exact: true }).click();
+    await page.locator(".tab").nth(0).click();
+  };
+  const samsung = page.locator(".tile").nth(0);
+  const primary = page.locator(".tile").nth(1);
+  const inspector = page.locator(".side .inspector");
+  await settings("Nas teclas", "Porta e computador");
+  await settings("Em destaque", "Computador");
+  await samsung.locator(".tile-input").getByText("Desktop", { exact: true }).waitFor();
+  assert.equal(await samsung.locator(".tile-pc").textContent(), "DP");
+  assert.deepEqual(await samsung.locator(".key-main").allTextContents(), ["Desktop", "Notebook"]);
+  assert.deepEqual(await samsung.locator(".key-sub").allTextContents(), ["DP", "USB-C"]);
+  // Name one input of the primary screen: its keys grow together and the unnamed ones can collapse.
+  await page.locator(".rail button").nth(1).click();
+  const rows = inspector.locator(".computer-row dd");
+  await rows.first().waitFor();
+  if (!(await rows.allTextContents()).includes("Notebook")) {
+    await inspector.getByRole("button", { name: /^(Editar|Edit): (Computadores por entrada|Computers by input)$/ }).click();
+    await inspector.getByLabel("HDMI 2", { exact: true }).fill("Notebook");
+    await inspector.getByRole("button", { name: /^(Salvar|Save)$/ }).click();
+  }
+  await primary.locator(".key-main").getByText("Notebook", { exact: true }).waitFor();
+  assert.equal(await primary.locator(".tile-keys[data-tall] button.key:not(.more)").count(), 3);
+  // The two inputs still without a computer carry the amber dot; the named one does not.
+  assert.equal(await primary.locator(".tile-keys button.key[data-unnamed]").count(), 2);
+  assert.equal(await primary.locator('.tile-keys button.key[data-unnamed][title*="Sem computador associado"]').count(), 2);
+  await settings("Entradas sem computador", "Recolher");
+  // HDMI 1 is the current input, so it stays; DP 1 waits behind +1.
+  assert.deepEqual(await primary.locator(".key-main").allTextContents(), ["HDMI 1", "Notebook"]);
+  await primary.getByRole("button", { name: /Mostrar entradas sem computador: 1$/ }).waitFor();
+  await capture("computer-display");
+  await primary.getByRole("button", { name: /Mostrar entradas sem computador: 1$/ }).click();
+  assert.equal(await primary.locator(".key-main").count(), 3);
+  await settings("Entradas sem computador", "Mostrar");
+  await settings("Em destaque", "Porta");
+  await settings("Nas teclas", "Porta");
+  await samsung.locator(".tile-input").getByText("DP", { exact: true }).waitFor();
+  assert.equal(await samsung.locator(".key-main").count(), 0);
+}

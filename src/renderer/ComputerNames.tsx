@@ -1,0 +1,125 @@
+import { useId, useState } from "react";
+import { availableComputerInputs, computerForInput } from "../shared/inputComputer";
+import type { InventoryEntry } from "../shared/monitor";
+import type { Messages } from "../shared/locale";
+import { maxAliasLength, validAliasText } from "../shared/monitorAlias";
+import { useInputComputerAssignments } from "./InputComputerAssignments";
+import { portName } from "./format";
+import { icons } from "./icons";
+import { useSync } from "./useSync";
+
+// The computer behind each input of this monitor, so a screen can say whose picture it shows.
+// Rows stay read-only; the pencil opens one form for every input. A blank name clears that association.
+export function ComputerNames({ entry, text }: { entry: InventoryEntry; text: Messages }) {
+  const { assignments, status, load, save } = useInputComputerAssignments();
+  const [drafts, setDrafts] = useState<Record<number, string> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const listId = useId();
+  const { view } = useSync();
+  // This computer, the paired ones and the names already in use: one keystroke picks the same spelling again.
+  const known = [...new Set([view.me.name, ...view.peers.map((peer) => peer.name), ...assignments.map((item) => item.computer)].filter(Boolean))];
+  const inputs = availableComputerInputs(entry);
+  if (!inputs.length) return null;
+  const saved = (input: number) => computerForInput(entry.target, input, assignments) ?? "";
+  const draft = (input: number) => drafts?.[input] ?? saved(input);
+  const changed = drafts ? inputs.filter((input) => draft(input).trim() !== saved(input)) : [];
+  const valid = inputs.every((input) => validAliasText(draft(input)));
+  const close = () => {
+    setDrafts(null);
+    setFailed(false);
+  };
+  return (
+    <div className="block">
+      <div className="block-head">
+        <h3 className="label">{text.inputComputers}</h3>
+        {status === "ready" && !drafts && (
+          <div className="block-tools">
+            <button className="icon-btn" type="button" aria-label={`${text.edit}: ${text.inputComputers}`} title={text.edit} onClick={() => setDrafts({})}>
+              {icons.pencil}
+            </button>
+          </div>
+        )}
+      </div>
+      {status === "loading" && <p className="fine">{text.loading}</p>}
+      {status === "failed" && (
+        <p className="notice warn" role="alert">
+          <span>{text.inputComputerLoadError}</span>
+          <button className="btn" type="button" onClick={() => void load()}>
+            {text.retry}
+          </button>
+        </p>
+      )}
+      {status === "ready" && !drafts && (
+        <dl className="computers">
+          {inputs.map((input) => (
+            <div key={input} className="computer-row">
+              <dt>
+                <span className="key">{portName(entry, input)}</span>
+              </dt>
+              <dd>{saved(input) || <span className="fine">{text.noComputer}</span>}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {drafts && (
+        <form
+          className="rename"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (saving || !valid || !changed.length) return;
+            setSaving(true);
+            setFailed(false);
+            try {
+              // The store saves one input at a time; each answer replaces the whole list.
+              for (const input of changed) await save(entry.target, input, draft(input).trim());
+              close();
+            } catch {
+              setFailed(true);
+            } finally {
+              setSaving(false);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !saving) close();
+          }}
+        >
+          {inputs.map((input, index) => (
+            <label key={input} className="rename-field">
+              <span className="label">{portName(entry, input)}</span>
+              <input
+                className="field"
+                autoFocus={index === 0}
+                value={draft(input)}
+                maxLength={maxAliasLength}
+                placeholder={text.noComputer}
+                list={listId}
+                disabled={saving}
+                onChange={(event) => setDrafts((previous) => ({ ...previous, [input]: event.target.value }))}
+              />
+            </label>
+          ))}
+          <datalist id={listId} aria-label={text.computerSuggestions}>
+            {known.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+          <p className="fine">{text.inputComputerHint}</p>
+          {failed && (
+            <p className="notice warn" role="alert">
+              <span>{text.inputComputerSaveError}</span>
+            </p>
+          )}
+          <div className="rename-actions">
+            <button className="btn primary" disabled={saving || !valid || !changed.length}>
+              {text.saveComputers}
+            </button>
+            <button className="btn" type="button" disabled={saving} onClick={close}>
+              {text.cancel}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

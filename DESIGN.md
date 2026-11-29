@@ -1,0 +1,112 @@
+# Design
+
+## Direção visual
+
+**O painel do comutador.** O DeskSwitch é um instrumento de bancada: mostra qual máquina cada tela está ouvindo. A interface se comporta como a placa frontal de um comutador de vídeo. Superfícies planas e neutras, rótulos gravados, leituras em fonte de largura fixa e uma única luz de seleção.
+
+O tema escuro é a placa do equipamento. O tema claro é a etiqueta impressa do mesmo equipamento. Os dois usam a mesma estrutura e os mesmos estados.
+
+A representação dos monitores ocupa a área principal. O restante da janela existe para ler e operar o que está no mapa.
+
+## Linguagem de traço
+
+A forma informa o estado antes da cor. Esta regra vale para telas do mapa, teclas de entrada e indicadores.
+
+- Traço contínuo ou preenchido: confirmado pelo hardware.
+- Traço tracejado: desconhecido, manual ou não confirmado.
+- Hachura: indisponível.
+- Vermelho: seleção atual e ações destrutivas. Nenhum outro uso.
+
+## Identidade
+
+- CSS puro com variáveis, cores em OKLCH, temas claro e escuro por `light-dark()`.
+- Neutros quentes, levemente tingidos. Nunca cinza puro.
+- Vermelho de sinalização reservado para seleção e ações destrutivas.
+- Duas luzes de estado com croma contido: verde para leitura confirmada e âmbar para falha de comunicação. Sempre acompanhadas de ícone e texto.
+- Tipografia Bahnschrift (DIN) em toda a interface, com rótulos em caixa alta e largura semicondensada. Fonte do Windows, sem arquivos embarcados.
+- Dados técnicos em Cascadia Mono: resoluções, frequências, códigos VCP, caminhos e ordinais.
+- Algarismos tabulares.
+- Ícones SVG próprios, traço de 1,5 px, terminais retos.
+- Cantos de 2 px. Sem sombras, sem gradientes decorativos, sem cartões genéricos.
+- Barra de título integrada com marca, navegação e ações. Barras de rolagem finas no tom das linhas.
+
+## Marca
+
+Uma chave ligada a duas telas (escolha do proprietário, H2, em 29/11/2026): a entrada chega pela esquerda a um pivô redondo, e uma linha curva, de pontas arredondadas, vai até a tela de cima ou a de baixo. As telas são retangulares, deitadas e de cantos suaves; a ligada acende no vermelho de seleção, a outra fica na tinta. Parada, a de cima está ligada. Mesmo desenho de 32 unidades na barra de título, no painel rápido, no ícone do app (sobre um ladrilho escuro arredondado) e na bandeja (sem ladrilho, em tinta clara para a barra escura do Windows e escura para a clara). Se um dia mudar, a versão reta (pivô quadrado, ângulos vivos) é a alternativa já aprovada para teste.
+
+## Tela principal
+
+- Mapa na proporção das coordenadas lógicas do Windows, com régua de escala. Cada tela mostra o ordinal e, em destaque, a entrada lida com a luz do seu estado. Uma faixa inferior, como a etiqueta de um monitor de parede, traz o nome e o modo.
+- O texto das telas mantém tamanho fixo. O conteúdo de cada tela se reduz conforme o espaço disponível, sem supor quantidade, posição ou orientação.
+- Trilho de ordinais para selecionar qualquer destino, inclusive os que não aparecem no mapa.
+- Teclas de entrada dentro de cada tela, como o menu de fontes de um monitor, sem redimensionar a tela nem repetir os monitores numa lista. Telas pequenas demais escondem as teclas; o painel lateral oferece as mesmas.
+- Painel lateral do destino selecionado, nesta ordem: leitura da entrada (com o computador associado, quando houver) e caminho do Windows, avisos, teclas de troca com o resultado da última troca, **Computadores por entrada**, **Prévia de passagem do cursor**, leitura DDC/CI e detalhes. O lápis ao lado do nome abre o apelido local; o lápis de Computadores por entrada abre um formulário único para todas as entradas.
+- Computador associado: na tela do mapa, uma etiqueta em versalete sob a entrada confirmada, como a etiqueta de fonte de um mural de monitores. Some enquanto a troca está pendente ou a entrada é desconhecida.
+- Passagem do cursor: as bordas que a tela selecionada compartilha com outras aparecem tracejadas em vermelho no vão entre as telas; o painel lista cada vizinha com a direção, o número, o nome e o computador que mostra agora.
+- Computadores nas telas (Configurações): as teclas podem mostrar só a porta, a porta com o computador em uma segunda linha menor, ou só o computador. Em duas linhas, todas as teclas do monitor crescem juntas, com ou sem nome, para a fileira ficar alinhada. "Em destaque" inverte a ordem: o computador vira o nome grande dentro da tela e a primeira linha da tecla, e a porta desce para a etiqueta. Entradas sem computador podem ficar atrás de uma tecla tracejada **+N**, que as revela; a entrada atual nunca é recolhida.
+- Atalho global: uma tecla em relevo (`kbd`) com a combinação (Win para a tecla do Windows), ao lado do nome do perfil; riscada quando o Windows recusou a combinação. O gravador é um campo claro com a tecla dentro; ao clicar, fica tracejado em vermelho e pede "Aperte a combinação…", como qualquer pedido ainda não confirmado. Um × ao lado remove. Recusas aparecem em âmbar sob o campo. Configurações → Atalhos lista as ações do app e, abaixo, um campo por perfil; o editor de perfil usa o mesmo campo.
+- Todos os monitores: uma tecla com a palavra **Todos**, um pouco afastada dos números do trilho. Selecionada, o mapa fica sem tela escolhida e o painel mostra **Todos os monitores**: o fader **Juntos** no topo e, em linhas pautadas, cada monitor com o número, o nome, a etiqueta gravada **HDR ligado** quando for o caso, a entrada confirmada à direita e seus faders de brilho e SDR.
+- Voltar ao computador: acima do mapa, uma faixa âmbar como os demais avisos, com o título "Enquanto você estava fora, mudou sozinho:", uma linha por monitor (nome em negrito, "porta antes → porta agora" em fonte de largura fixa) e, à direita, **Trazer de volta** (primário) e **Dispensar**. Depois, a mesma faixa neutra lista cada monitor com a luz do resultado. Perto do relógio, o mesmo aviso em uma notificação do Windows.
+- Este computador (Configurações): o campo do nome com **Salvar nome** na mesma linha, quantas entradas têm esse nome, a escolha **Ao voltar ao computador** em botões segmentados e **Trazer as telas agora** com a tecla do atalho ao lado.
+- Entrada sem computador: num monitor que já tem uma entrada com nome, as outras teclas levam um ponto âmbar de 5 px no canto superior direito, até receberem um nome.
+- Perfil em horário: no editor, **Aplicar sozinho** com Sim e Não na linha do título; ligado, as teclas dos dias (segunda a domingo, as mesmas do Manter acordado) e o campo de hora. Nos cartões, um selo com o relógio e "Dias úteis 22:30".
+- Manter acordado no perfil: depois dos monitores, uma linha por computador (este, os pareados e os que não estão mais pareados), com o olho no lugar do número e as mesmas teclas de opção das entradas: **Não incluir**, os modos e **Sempre**. Nos cartões, um selo com o olho, o computador e o modo; nos resultados, uma linha por computador.
+- Editor de perfil: em cada monitor, duas linhas sob rótulos gravados, **Entrada** com as teclas e **Imagem** com campos numéricos curtos em fonte de largura fixa, alinhados à direita, com o máximo do monitor ao lado e "manter" como texto de espera. Nos cartões, os níveis aparecem depois da entrada com um traço próprio (sol para brilho, círculo meio cheio para contraste, SDR em versalete). Nos resultados, cada nível ocupa uma linha sob o monitor, alinhada à coluna da entrada.
+- Imagem: aberta pelo ícone de controles no cabeçalho do painel, ao lado do lápis; fica aberta ao trocar de monitor até ser fechada. Faders com o valor e o máximo do monitor; o valor acompanha o arrasto e o estado mostra aplicando, confirmado ou o valor que o monitor manteve. Com HDR do Windows ligado, um aviso acima dos faders e o fader **Brilho SDR**, confirmado pelo Windows.
+- Painel rápido (bandeja): uma tira da mesma placa, 380 px de largura, sem moldura do Windows, com borda simples, que se ajusta à altura do conteúdo e se ancora perto do relógio. Cabeçalho com a marca e **Abrir DeskSwitch**; depois o quadro de todos os monitores, os perfis como teclas com o raio e o atalho, e o Manter acordado. Em cada monitor do quadro, entre o nome e os faders, as teclas de entrada compactas do mapa, com a confirmada acesa; ao lado do nome fica só o computador daquela entrada. Um resultado sem confirmação deixa uma linha sob as teclas.
+- Manter acordado: na barra de título, um olho como trava. Apagado (contorno) quando o Windows pode suspender; aceso, com a pupila na luz verde e a hora final em fonte de largura fixa, enquanto o computador é mantido acordado; pupila âmbar quando uma proteção pausa. Ele abre uma placa suspensa sob a barra, à direita, com **Aplicar em** (quando há pareados), os modos em botões segmentados, **Até as** com um campo de hora e as linhas pautadas de cada computador com sua luz. As opções ficam em Configurações; horários marcados mostram os dias como teclas segmentadas que travam, de segunda a domingo, e dois campos de hora.
+- Sincronização (Configurações): o interruptor na mesma linha do título; o pedido de pareamento é um cartão com borda vermelha e o código grande em monoespaçada, em dois grupos de três dígitos, com **Os códigos são iguais** e **Cancelar**. A barra inferior avisa um pedido recebido e leva às Configurações. Pareados e encontrados na rede ficam em linhas pautadas, com o estado em glifo.
+- Monitores de outros computadores: abaixo do mapa, uma linha por monitor que só um computador pareado alcança, com o nome, a entrada confirmada e as teclas daquele computador; o resultado da troca aparece na linha. No painel, **Em outros computadores** diz o que cada computador pareado vê do monitor selecionado.
+- Perfis rápidos como teclas de predefinição. Pressionar aplica o perfil e lista o resultado individual de cada destino.
+- Quando os códigos lidos não correspondem às portas anunciadas, a tela mostra "Entradas não identificadas" em uma etiqueta tracejada, sem teclas e sem nomes de portas presumidos.
+- Área de periféricos quando houver hardware compatível.
+
+## Navegação
+
+- Monitores
+- Perfis
+- Diagnóstico
+- Configurações
+
+Ajuda contextual acessível por um botão de interrogação à direita do bloco correspondente.
+
+## Estados
+
+| Estado                 | Forma                    | Cor          |
+| ---------------------- | ------------------------ | ------------ |
+| Confirmado             | Círculo preenchido       | Verde        |
+| Último valor conhecido | Círculo meio preenchido  | Neutro       |
+| Pendente               | Seta                     | Tinta        |
+| Em execução            | Arco em rotação          | Tinta        |
+| Desconhecido           | Círculo tracejado        | Neutro fraco |
+| Inativo                | Círculo vazio            | Neutro fraco |
+| Indisponível           | Círculo cortado, hachura | Neutro fraco |
+| Erro                   | Triângulo de atenção     | Âmbar        |
+
+Nenhuma operação deve apresentar sucesso sem distinguir comando enviado de estado confirmado.
+
+## Interação
+
+As operações de hardware são executadas fora da interface.
+
+Alterações em lote devem apresentar resultados individuais.
+
+Uma entrada solicitada e ainda não relida aparece em vermelho tracejado: a tecla, e na tela do mapa a entrada anterior seguida da solicitada. Só a releitura a torna contínua. No Diagnóstico, as entradas anunciadas são indicadores, não botões.
+
+Na abertura, só a marca ocupa a janela enquanto a primeira leitura acontece: a linha passa da tela de cima para a de baixo e volta, e a tela ligada acende, como a chave de duas posições; parada quando o Windows pede menos movimento, com o nome e a versão como um carimbo logo abaixo, sobre um trilho de progresso e o destino em leitura. Sem atraso artificial. Nas atualizações seguintes, o painel continua visível e o progresso fica na barra de estado.
+
+Diálogos próprios substituem alert, confirm e prompt.
+
+Um modal fecha pelo fundo somente quando o clique começa e termina no fundo.
+
+Animações curtas, apenas para estado em execução e para a abertura. Respeitar a preferência de movimento reduzido.
+
+## Localização
+
+Português do Brasil e inglês. Textos curtos e técnicos, sem emojis ou travessões.
+
+## Validação visual
+
+Capturas automatizadas das telas nos temas claro e escuro, utilizando dados de teste e configurações isoladas.
+
+A validação definitiva das telas dependentes de hardware exige execução com os monitores reais.

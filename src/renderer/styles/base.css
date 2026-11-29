@@ -1,0 +1,325 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 13.5px/1.4 var(--font);
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+#root {
+  display: flex;
+  flex-direction: column;
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul {
+  margin: 0;
+  padding: 0;
+}
+ul {
+  list-style: none;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  border-radius: var(--r);
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong) content-box;
+  border: 3px solid transparent;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ink-3);
+  border-width: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Engraved label: the small caps line above every block. */
+.label {
+  font-size: 11px;
+  font-weight: 500;
+  font-stretch: 87.5%;
+  line-height: 1.2;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.num {
+  font-family: var(--mono);
+  font-size: 0.875em;
+  letter-spacing: -0.01em;
+}
+.muted {
+  color: var(--ink-2);
+}
+.fine {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.selectable {
+  user-select: text;
+  cursor: auto;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: var(--control);
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease);
+}
+.btn:hover:not(:disabled) {
+  background: var(--well);
+  border-color: var(--ink-3);
+}
+.btn:active:not(:disabled) {
+  background: var(--line);
+}
+.btn:disabled {
+  border-color: var(--line);
+  color: var(--ink-3);
+}
+.btn.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.btn.primary:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--ink) 86%, var(--paper));
+  border-color: transparent;
+}
+.btn.primary:disabled {
+  background: var(--well);
+  border-color: var(--line);
+  color: var(--ink-3);
+}
+.btn.danger {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--on-red);
+}
+.btn.danger:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--red) 88%, var(--ink));
+  border-color: transparent;
+}
+.btn.quiet {
+  border-color: transparent;
+  background: none;
+}
+.btn.quiet:hover:not(:disabled) {
+  background: var(--well);
+  border-color: transparent;
+}
+.btn.wide {
+  width: 100%;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  color: var(--ink-2);
+  transition: background-color 120ms var(--ease);
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--well);
+  color: var(--ink);
+}
+.icon-btn:disabled {
+  color: var(--ink-3);
+}
+.icon-btn.help {
+  border: 1px solid var(--line);
+  font: 500 12px/1 var(--mono);
+  width: 24px;
+  height: 24px;
+}
+.icon-btn.help[aria-expanded="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--paper);
+}
+.seg button {
+  height: calc(var(--control) - 2px);
+  padding: 0 14px;
+  border-radius: 0;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.seg button + button {
+  border-left: 1px solid var(--line);
+}
+.seg button:hover {
+  background: var(--well);
+  color: var(--ink);
+}
+.seg button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 500;
+}
+
+.field {
+  height: var(--control);
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--screen);
+  user-select: text;
+}
+.field:hover {
+  border-color: var(--ink-3);
+}
+.field:focus-visible {
+  outline-offset: 0;
+  border-color: var(--ink);
+}
+
+/* State lamp with its label. Shape carries the meaning; color only reinforces it. */
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.state > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.glyph {
+  flex: none;
+  color: var(--ink-2);
+}
+[data-state="confirmed"] > .glyph {
+  color: var(--ok);
+}
+[data-state="error"] > .glyph {
+  color: var(--warn);
+}
+[data-state="pending"] > .glyph,
+[data-state="running"] > .glyph {
+  color: var(--ink);
+}
+[data-state="unknown"] > .glyph,
+[data-state="unavailable"] > .glyph,
+[data-state="idle"] > .glyph {
+  color: var(--ink-3);
+}
+[data-state="running"] > .glyph,
+.spin {
+  animation: turn 0.9s linear infinite;
+}
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-state="running"] > .glyph,
+  .spin {
+    animation-duration: 2.4s;
+  }
+  * {
+    transition: none !important;
+  }
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--line-strong);
+  background: var(--well);
+  font-size: 13px;
+  user-select: text;
+}
+.notice > .glyph {
+  margin-top: 1px;
+}
+.notice > span {
+  flex: 1;
+  min-width: 0;
+}
+.notice.warn {
+  border-left-color: var(--warn);
+  background: var(--warn-weak);
+}
+.hint {
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  user-select: text;
+}

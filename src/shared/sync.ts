@@ -1,0 +1,107 @@
+import { validInput } from "./inputSwitch";
+import { isAwakeSummary, type AwakeSummary } from "./awake";
+
+// DeskSwitch Sync as the renderer sees it, and the checks on what a paired computer sends about its monitors.
+// Monitors are matched across computers by their physical key (EDID manufacturer, product and serial), never by path.
+
+export interface SyncMonitor {
+  physical: string;
+  model: string;
+  alias?: string;
+  /** The input this computer confirmed by its last reading, or null. */
+  input: number | null;
+  /** Inputs this computer can switch to on that monitor. */
+  inputs: number[];
+  /** The verified Samsung: 15 and 27 mean DisplayPort and USB-C. */
+  verified?: true;
+  /** When that computer last sent a switch to it (absent before 0.24.0): a switch someone asked for. */
+  switchedAt?: number;
+}
+export interface SyncComputer {
+  physical: string;
+  input: number;
+  computer: string;
+}
+export interface PeerState {
+  monitors: SyncMonitor[];
+  computers: SyncComputer[];
+  /** Keep awake on that computer (absent from versions before 0.18.0). */
+  awake?: AwakeSummary;
+  at: number;
+}
+export interface SyncDevice {
+  id: string;
+  name: string;
+  address: string;
+  paired: boolean;
+}
+export interface SyncPeer {
+  id: string;
+  name: string;
+  online: boolean;
+  state: PeerState | null;
+}
+export interface SyncPairing {
+  id: string;
+  name: string;
+  role: "initiator" | "responder";
+  /** connecting → confirm (codes on both screens) → waiting (this side confirmed) → done or failed. */
+  stage: "connecting" | "confirm" | "waiting" | "done" | "failed";
+  code: string | null;
+}
+export interface SyncView {
+  enabled: boolean;
+  me: { id: string; name: string };
+  devices: SyncDevice[];
+  peers: SyncPeer[];
+  pairing: SyncPairing | null;
+  /** The network ports could not be opened (in use, or blocked). */
+  problem?: "network";
+}
+
+export const emptySyncView: SyncView = { enabled: false, me: { id: "", name: "" }, devices: [], peers: [], pairing: null };
+
+const text = (value: unknown, max: number): value is string => typeof value === "string" && value.length > 0 && value.length <= max;
+
+/** The state a peer sends, kept only if every field is in shape and within limits. */
+export function peerState(value: unknown): PeerState | null {
+  if (!value || typeof value !== "object") return null;
+  const item = value as Record<string, unknown>;
+  if (!Array.isArray(item.monitors) || item.monitors.length > 32 || !Array.isArray(item.computers) || item.computers.length > 256) return null;
+  if (typeof item.at !== "number" || !Number.isFinite(item.at)) return null;
+  const monitors: SyncMonitor[] = [];
+  for (const raw of item.monitors as Record<string, unknown>[]) {
+    if (!raw || !text(raw.physical, 96) || !text(raw.model, 128)) return null;
+    if (raw.alias !== undefined && !text(raw.alias, 64)) return null;
+    if (raw.input !== null && !validInput(raw.input)) return null;
+    if (!Array.isArray(raw.inputs) || raw.inputs.length > 32 || !raw.inputs.every(validInput)) return null;
+    if (raw.switchedAt !== undefined && (typeof raw.switchedAt !== "number" || !Number.isFinite(raw.switchedAt))) return null;
+    monitors.push({
+      physical: raw.physical,
+      model: raw.model,
+      ...(raw.alias ? { alias: raw.alias as string } : {}),
+      input: raw.input as number | null,
+      inputs: raw.inputs as number[],
+      ...(raw.verified === true ? { verified: true as const } : {}),
+      ...(typeof raw.switchedAt === "number" ? { switchedAt: raw.switchedAt } : {}),
+    });
+  }
+  const computers: SyncComputer[] = [];
+  for (const raw of item.computers as Record<string, unknown>[]) {
+    if (!raw || !text(raw.physical, 96) || !validInput(raw.input) || !text(raw.computer, 64)) return null;
+    computers.push({ physical: raw.physical, input: raw.input as number, computer: raw.computer });
+  }
+  if (item.awake !== undefined && !isAwakeSummary(item.awake)) return null;
+  const awake = item.awake as AwakeSummary | undefined;
+  return {
+    monitors,
+    computers,
+    ...(awake ? { awake: { active: awake.active, manual: awake.manual, until: awake.until, reasons: [...awake.reasons], blocked: awake.blocked } } : {}),
+    at: item.at,
+  };
+}
+
+/** The six digits as both screens show them: two groups of three. */
+export function pairingCode(code: string) {
+  return `${code.slice(0, 3)} ${code.slice(3)}`;
+}

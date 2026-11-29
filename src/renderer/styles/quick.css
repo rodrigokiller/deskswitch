@@ -1,0 +1,79 @@
+/* The quick panel by the clock: the same faceplate, cut down to a strip the window wraps around. */
+:root[data-view="quick"],
+:root[data-view="quick"] body,
+:root[data-view="quick"] #root {
+  height: auto;
+}
+:root[data-view="quick"] body {
+  background: var(--panel);
+}
+.quick-panel {
+  display: grid;
+  gap: 14px;
+  padding: 0 16px 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+}
+.quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  margin: 0 -16px;
+  padding: 0 10px 0 2px;
+  border-bottom: 1px solid var(--line);
+}
+.quick-head .brand {
+  padding-right: 0;
+}
+/* The narrow-window rule of the main bar hides the name; the panel always shows it. */
+.quick-head .brand > span {
+  display: inline;
+}
+.quick-profiles {
+  display: grid;
+  gap: 8px;
+}
+.quick-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.quick-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  font-weight: 500;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease);
+}
+.quick-key > svg {
+  flex: none;
+  color: var(--ink-2);
+}
+.quick-key > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-key:hover {
+  border-color: var(--ink-3);
+  background: var(--well);
+}
+.quick-key:active {
+  background: var(--line);
+}
+/* Input keys of each monitor, between its name and its brightness. */
+.board-row .tile-keys {
+  margin: 6px 0 2px;
+}
+.quick-key-result {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+}

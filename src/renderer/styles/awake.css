@@ -1,0 +1,186 @@
+/* DeskSwitch Awake. The latch in the bar: an eye whose pupil lights while the computer is held awake. */
+.awake-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  color: var(--ink-2);
+  -webkit-app-region: no-drag;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease);
+}
+.awake-btn:hover {
+  background: var(--well);
+  color: var(--ink);
+}
+.awake-btn .eye-pupil {
+  fill: none;
+}
+.awake-btn[data-active] {
+  border-color: var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+}
+.awake-btn[data-active] .eye-pupil {
+  fill: var(--ok);
+  stroke: var(--ok);
+}
+.awake-btn[data-blocked] .eye-pupil {
+  fill: none;
+  stroke: var(--warn);
+}
+.awake-btn[aria-expanded="true"] {
+  border-color: var(--ink-3);
+}
+.awake-btn-text {
+  font: 500 11px/1 var(--mono);
+  letter-spacing: -0.01em;
+}
+@media (max-width: 800px) {
+  .awake-btn-text {
+    display: none;
+  }
+}
+
+/* Its panel, hung under the bar on the right like a drop-down plate. */
+.awake-panel {
+  position: fixed;
+  z-index: 20;
+  top: calc(var(--bar) + 6px);
+  right: 12px;
+  display: grid;
+  gap: 10px;
+  width: min(392px, calc(100vw - 24px));
+  padding: 10px 16px 16px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+}
+
+.awake {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.awake .seg {
+  max-width: 100%;
+}
+.awake .seg button {
+  padding: 0 9px;
+}
+.awake-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.awake-until {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.awake-until .field {
+  width: 96px;
+}
+.awake-until .field::-webkit-calendar-picker-indicator {
+  filter: none;
+  opacity: 0.6;
+}
+.awake-computers {
+  justify-self: stretch;
+  border-bottom: 1px solid var(--line);
+}
+.awake-computers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 12px;
+  min-height: 34px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.awake-computers .state > span {
+  white-space: normal;
+}
+
+/* Settings: the triggers open their own detail under the row that turns them on. */
+.awake-settings h3.label {
+  margin-top: 6px;
+}
+.pref-detail {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 2px 0 12px;
+}
+.chip[data-on] {
+  border-color: var(--ok);
+}
+.chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: -3px;
+  color: var(--ink-3);
+}
+.chip-remove:hover {
+  background: var(--well);
+  color: var(--red);
+}
+.awake-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.awake-add .field {
+  width: 200px;
+}
+.awake-computer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+}
+select.field {
+  padding-right: 6px;
+  color: var(--ink);
+}
+
+.quick-awake {
+  display: grid;
+  gap: 8px;
+}
+/* Set hours: the days as a row of latching keys, then the two times. */
+.day-keys {
+  max-width: 100%;
+}
+.day-keys button {
+  min-width: 44px;
+  padding: 0 8px;
+}
+.awake-hours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+}
+.awake-hours label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.awake-hours .field {
+  width: 96px;
+}
+.awake-hours .field::-webkit-calendar-picker-indicator {
+  opacity: 0.6;
+}

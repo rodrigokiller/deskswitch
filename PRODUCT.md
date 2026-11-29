@@ -1,0 +1,143 @@
+# DeskSwitch
+
+## Produto
+
+Gerenciador local de monitores e periféricos para Windows 11.
+
+Permite compartilhar uma estação de trabalho entre computadores sem exigir uma topologia específica de vídeo ou periféricos.
+
+## Módulos
+
+A ordem de desenvolvimento é Core, Profiles, Sync, Input e USB opcional. O Awake entrou a pedido do proprietário, antes do Input.
+
+| Módulo              | Responsabilidade                                                                                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DeskSwitch Core     | Detecção, controle DDC/CI, identificação, topologia e diagnóstico de monitores, incluindo MST conforme a validação de hardware.                                                     |
+| DeskSwitch Profiles | Configurações da estação por monitor, acionamento manual, atalhos globais opcionais e futura restauração quando a montagem permitir.                                                |
+| DeskSwitch Sync     | Pareamento opcional na rede local. Sincroniza configurações e estados confirmados e permite delegar um comando à instância que alcança o monitor.                                   |
+| DeskSwitch Input    | Compartilha teclado e mouse entre computadores pareados. A rota do cursor usa a posição física configurada das telas e o computador associado à entrada confirmada de cada monitor. |
+| DeskSwitch USB      | Integração opcional com switches USB programáveis e KVMs compatíveis.                                                                                                               |
+| DeskSwitch Awake    | Mantém acordado o computador onde a instância roda, por tempo, até um horário, até desligar ou por gatilhos; cada instância decide por si e pode estender o modo aos pareados.     |
+
+O Core e os perfis manuais funcionam localmente. Ao trocar o Samsung de DP para USB-C, a futura rota do cursor poderá levar ao computador ligado à nova entrada depois da confirmação da troca. Entrada desconhecida ou associação ausente deixam o destino da passagem indeterminado.
+
+Referências por área. PowerToys PowerDisplay, Twinkle Tray, Monitorian, ControlMyMonitor, BetterDisplay e ddcutil para monitores, brilho e contraste. Mouse Without Borders, Deskflow, Synergy, Input Leap e Barrier para teclado e mouse. display-switch para a troca de entrada disparada por um dispositivo USB (módulo USB). Deskflow, Synergy, Input Leap, Barrier e ddcutil são GPL: estudar a arquitetura e o comportamento, sem copiar código. PowerToys (com PowerDisplay e Mouse Without Borders), Twinkle Tray, Monitorian e display-switch são MIT: um trecho só entra com o aviso de licença.
+
+## Monitores
+
+- Detectar monitores e identificar suas características.
+- Ao abrir, mostrar somente a tela da marca enquanto a primeira consulta de monitores, conexões e entradas atuais está em andamento. Mostrar o painel após o diagnóstico, inclusive com resultados parciais, nenhum destino ou erro. Atualizações posteriores não ocultam o painel. Portas anunciadas não comprovam que há uma fonte com sinal.
+- Exibir a lista salva por caminho, modelo e conector. Na abertura, ler a entrada atual e consultar a lista em segundo plano quando estiver ausente ou tiver sete dias. Atualizar e Reler portas permitem renovar a lista manualmente. O Diagnóstico exibe a data da última leitura da lista.
+- Trocar a entrada por DDC/CI imediatamente ao clicar na porta dentro da representação do monitor ou no painel lateral, sem diálogo nem segunda lista de monitores. Somente escrever em alvo físico identificado e em entrada anunciada. Reler para distinguir comando enviado de troca confirmada.
+- Exceção autorizada para o Samsung da [bancada local](./scripts/ddc/README.md#ensaio-de-escrita-no-samsung), apenas no caminho DP com serial verificado e firmware comunitário 1017.0 instalado. Oferecer no mapa e painel o destino comprovado por escrita, releitura e imagem. Manter a lista DDC original no Diagnóstico. A exceção se aplica à seleção individual.
+- Manter visíveis as portas já lidas do mesmo destino durante a troca e a atualização. Distinguir a entrada solicitada da confirmada pela releitura. A última lista conhecida não comprova uma conexão nem basta para autorizar uma escrita. Quando a lista e o código lido se contradisserem, mostrar os códigos no diagnóstico sem adivinhar a fonte física.
+- Representar a disposição dos monitores. A ajuda do mapa permite prever quais telas compartilham bordas na disposição do Windows e exibe o computador associado à entrada confirmada de cada destino. A prévia serve para inspecionar a configuração local.
+- Personalizar nomes de monitores e entradas.
+- Associar um nome de computador a cada entrada conhecida no painel local. Guardar por caminho, modelo, conector e código de entrada. Exibir o nome associado no painel e no mapa quando a entrada estiver confirmada. A associação local é informada pelo proprietário e não substitui a futura identidade do computador pareado.
+- O apelido do monitor é local e não substitui sua identidade técnica. O compartilhamento de apelidos entre computadores depende do futuro DeskSwitch Sync; não sincronizar por número de tela ou por coincidência de modelo.
+- Exibir limitações e erros de comunicação.
+
+## Topologia e compatibilidade
+
+- Prever HDMI e DisplayPort diretos, USB-C com DisplayPort Alt Mode, docks, adaptadores, DisplayPort MST e daisy chain, monitores com hub USB ou KVM, switches USB manuais ou programáveis, telas internas e displays virtuais. Prever não significa detectar, controlar ou certificar todas essas combinações.
+- Distinguir monitor físico (equipamento), display lógico (superfície apresentada pelo sistema), caminho de conexão (origem e destino observados) e entrada de vídeo do monitor. Um conector pode servir vários destinos. Um display virtual não exige um monitor físico correspondente.
+- Registrar separadamente capacidade de controle, estado da comunicação e dependências conhecidas entre dispositivos. Um caminho ativo não confirma suporte a DDC/CI, a entrada selecionada nem a fiação intermediária. Admitir dependências desconhecidas e futura associação manual.
+- A identidade persistente não pode depender apenas de `DISPLAYn`, ordem ou handle temporário. Conciliar evidências do equipamento e do caminho entre enumerações. Se forem insuficientes para distinguir dispositivos, não reassociar perfis por adivinhação.
+- Mudanças de entrada ou de conexão podem remover destinos a jusante em MST. Reenumerar quando necessário, distinguir indisponibilidade de exclusão e preservar nomes e perfis. Não reutilizar handles de uma enumeração invalidada.
+- A interface futura deve se adaptar à quantidade, posição e orientação dos displays, sem supor uma grade fixa ou codificar modelos. Todas as funções de vídeo devem operar sem integração USB.
+
+Cenário de validação ainda não comprovado: desktop com RX 6900 XT ligado aos quatro monitores conforme as portas disponíveis; Latitude 3420 por USB-C ao Samsung LS27A600U vertical, deste por DP Out/MST ao Iiyama G2730HSU-B1 à direita, e por HDMI direto do notebook ao ASUS VG279QM principal. O ASUS VG248 superior fica inicialmente apenas no desktop. Este cenário não é uma lista de compatibilidade nem uma regra de implementação.
+
+Referência para o diagnóstico futuro: [PowerToys PowerDisplay: design](https://microsoft.github.io/PowerToys/modules/powerdisplay/design/). Consultar os caminhos de origem/destino com `QueryDisplayConfig` e os nomes/caminhos com `DisplayConfigGetDeviceInfo`; tratar a consulta como um retrato mutável, não como inventário físico completo. Na camada DDC/CI, um `HMONITOR` pode corresponder a vários monitores físicos. Liberar os handles físicos adquiridos com a função correspondente de Dxva2, inclusive se a comunicação falhar.
+
+## Perfis
+
+- Definir, para cada monitor, a entrada desejada e os níveis de imagem (brilho, contraste e brilho SDR nas telas com HDR). Cada item é opcional: o que fica em branco é mantido. Um perfil só com imagem é um perfil de brilho.
+- Opcionalmente, dias da semana e horário em que o perfil se aplica sozinho, enquanto o aplicativo estiver aberto, pelas mesmas regras do clique. Desligado em cada perfil até o proprietário ligar. Um horário que passou com o computador desligado, suspenso ou o app fechado não é aplicado depois; se a janela estiver ocupada, o app tenta mais três vezes, a cada meio minuto.
+- Opcionalmente, o modo do Manter acordado que o perfil define neste computador e em cada computador pareado (desligado, 30 min a 4 h, ou sempre). Um perfil pode ter só isso. Ao aplicar, as entradas e a imagem vêm primeiro; depois este computador muda na hora e cada pareado conectado recebe o pedido e responde. O resultado lista cada computador.
+- Ao aplicar, ajustar a imagem antes das entradas, enquanto o monitor ainda responde pela conexão deste computador, e mostrar o resultado de cada nível e de cada troca.
+- Criar, editar e remover perfis.
+- Aplicar perfis manualmente, sem revisão intermediária, com resultado por monitor. Criar, salvar, abrir o aplicativo e atualizar a topologia nunca aplicam um perfil. Cada perfil pode ter um atalho global gravado pelo proprietário (Ctrl, Alt ou Win com outra tecla; F13 a F24 sozinhas), válido enquanto o aplicativo estiver aberto, inclusive na bandeja. O atalho aplica as mesmas regras do botão. Perfis antigos com Ctrl+Alt+Shift+1 a 9 mantêm o atalho. Uma combinação não serve a duas ações do app; a interface indica quando o Windows não a disponibiliza.
+- Permitir distribuições diferentes entre computadores.
+- Restaurar o estado anterior quando tecnicamente possível.
+
+## Periféricos
+
+Integração futura com switches USB programáveis e monitores com KVM integrado.
+
+O destino dos periféricos deve ser independente das entradas de vídeo, quando suportado pelo hardware.
+
+A implementação dependerá da validação de equipamentos compatíveis.
+
+## Regras
+
+- Exibir o estado atual antes dos controles.
+- Diferenciar estado confirmado, último estado conhecido e estado desconhecido.
+- Não executar alterações automáticas por padrão.
+- Não garantir reversibilidade sem suporte confirmado.
+- Falhas individuais não impedem operações nos demais dispositivos.
+- Monitores incompatíveis continuam visíveis com o motivo.
+- Operações de hardware não bloqueiam a interface.
+- Funcionamento local, sem conta ou telemetria.
+- Português do Brasil e inglês.
+
+## Escopo da versão local
+
+Detecção, diagnóstico automático de leitura, controles individuais de entrada e aplicação manual de perfis de entradas. Não altera resolução, posição nem tela principal.
+
+Teste relatado pelo proprietário com ControlMyMonitor: a troca de entrada funcionou no Iiyama G2730HSU-B1, com o desktop em DisplayPort (VCP 0x60, valor decimal 15) e o notebook em HDMI (17). O retorno por uma fonte inativa segue em validação. Ao desconectar outro monitor, o Iiyama passou de DISPLAY3 para DISPLAY2. Essa observação não comprova o controle pelo DeskSwitch, os demais monitores nem a cadeia MST. Não há retorno automático.
+
+## Imagem
+
+- Brilho (VCP 0x10) e contraste (0x12) por monitor, só quando o painel de imagem está aberto. Abrir lê; nada é escrito sem mover um controle. Um processo próprio mantém os monitores abertos, envia o valor mais recente durante o arrasto, uma escrita por vez e com intervalo entre comandos ao mesmo monitor, e confere por releitura.
+- Com o HDR do Windows ligado numa tela, avisar que o brilho por DDC/CI pode não mudar a luz de fundo e oferecer o brilho SDR do Windows (o controle de Configurações → Tela → HDR), lido pela API documentada e escrito pela chamada não documentada que as ferramentas da comunidade usam, sempre conferido por releitura. O HDR é detectado pelo modo de cor ativo (Windows 11 24H2), que separa HDR de verdade do gerenciamento automático de cor.
+- Todos os monitores juntos: a tecla **Todos** no trilho de números troca o painel pelo brilho de cada monitor e o controle **Juntos**, que leva cada um à mesma proporção da sua faixa. O mesmo quadro abre no painel rápido da bandeja.
+
+## Sincronização (DeskSwitch Sync)
+
+- Desligada por padrão. Ligada, anuncia o computador na rede local por UDP (identificador, nome e porta; portas 47820 e 47821) e aceita conexões TCP só de computadores pareados. Não usa servidor externo nem a internet.
+- O pareamento exige o mesmo código de seis dígitos confirmado nos dois computadores. Cada computador guarda a chave pública do outro em `sync.json`; a chave privada nunca sai do computador. Cada conexão troca chaves X25519 novas e cifra as mensagens com AES-256-GCM.
+- Os computadores pareados compartilham os monitores que veem, a entrada confirmada de cada um e os nomes de computador por entrada. O mesmo monitor é reconhecido pela chave física do EDID (fabricante, produto e série), não pelo caminho do Windows.
+- Um computador pode pedir a outro a troca de um monitor que só o outro alcança. A troca segue as mesmas regras do clique local, e o resultado vem da releitura de quem a fez.
+- Um nome de computador salvo localmente vale sobre o recebido. Desfazer o pareamento num lado remove nos dois.
+- O estado do Manter acordado de cada computador viaja junto, e um pareado pode pedir o modo manual de outro (veja Manter acordado).
+
+## Bandeja e painel rápido
+
+- Um ícone na bandeja do Windows enquanto o app roda. Clique: painel rápido com o brilho de todos os monitores, os perfis e o Manter acordado. Botão direito: abrir, painel rápido, perfis, Manter acordado e Sair. Atalho global `Ctrl+Alt+Shift+0` para o painel, que pode ser desligado.
+- O painel rápido lê o que o processo principal já sabe (monitores e entradas confirmadas) e relê os níveis ao abrir. As teclas de entrada de cada monitor trocam pelo mesmo caminho de um pedido de computador pareado, com as mesmas regras do clique no mapa (inclusive as entradas comprovadas do Samsung), e a janela principal mostra o resultado como se fosse sua tecla. Um perfil acionado ali é aplicado pela janela principal, com as mesmas regras do clique, e o painel mostra quantas mudanças foram confirmadas. O painel só alcança os canais do que mostra.
+- Fechar a janela mantém o app na bandeja, por escolha do proprietário; na primeira vez o ícone avisa. **Sair**, no menu do ícone, encerra tudo. Opcional: minimizar também manda a janela para a bandeja.
+- Atalhos globais configuráveis em Configurações → Atalhos: abrir o painel rápido (`Ctrl+Alt+Shift+0` de início), abrir o DeskSwitch, ligar e desligar o Manter acordado e um por perfil. Enquanto uma combinação é gravada, todos os atalhos do app se afastam para as teclas chegarem à página. Instâncias de teste nunca registram atalhos no Windows.
+- Uma instância por computador: abrir de novo traz a janela de volta. O instalador é por usuário e instala em `%LOCALAPPDATA%\Programs\DeskSwitch`; os dados ficam em `%APPDATA%\DeskSwitch`. Iniciar com o Windows (app instalado) abre direto na bandeja. Abrir o app de novo traz a janela de volta.
+
+## Este computador e voltar a ele
+
+- Nome deste computador em Configurações (de início, o nome do Windows): é o nome que os pareados veem, e as entradas com o mesmo nome são as que mostram este computador. O "na tela" do Manter acordado usa esse nome quando nenhum outro foi escolhido.
+- Voltar ao computador: alguns monitores trocam de entrada sozinhos quando a imagem deste computador some (telas apagadas por inatividade, suspensão). Depois de um minuto sem uso, o app lê a entrada de cada monitor; ao voltar (depois de pelo menos dois minutos fora, de bloquear ou de suspender), lê de novo. Monitores em outra entrada, sem uma troca pedida pelo DeskSwitch neste ou num computador pareado, são o que mudou sozinho.
+- O que fazer é escolha do proprietário: **Avisar** (padrão; nada é enviado aos monitores), **Trazer as telas de volta** (troca de volta sozinho e avisa) ou **Nada**. O aviso aparece acima do mapa e perto do relógio; um clique no aviso traz de volta.
+- **Trazer as telas para este computador** (atalho `Ctrl+Alt+Shift+Home`, menu da bandeja, Configurações): leva cada monitor à entrada com o nome deste computador ou, sem ela, à entrada que mostrava quando o proprietário saiu. Funciona sem nenhuma tela à vista e é um pedido do proprietário, então vale também sobre trocas pedidas.
+- Instâncias de teste nunca observam a presença real: um cenário simulado representa a ausência.
+
+## Manter acordado (DeskSwitch Awake)
+
+- Modos manuais: desligado, 30 min, 1 h, 2 h, 4 h, até um horário ou sempre; com a tela ligada ou só o computador. Um modo com tempo termina sozinho e fica desligado depois de reabrir.
+- Gatilhos automáticos, que valem mesmo com o modo desligado: enquanto um programa escolhido estiver aberto; enquanto um monitor mostrar este computador (entrada confirmada cujo computador associado tem o nome escolhido; com o gatilho ligado, as entradas são relidas a cada minuto); e em horários marcados (dias da semana e uma faixa de horas no relógio local, que pode passar da meia-noite).
+- Proteções nos computadores com bateria: só na tomada, e parar abaixo de 20%.
+- Usa o pedido de energia do Windows (powerSaveBlocker do Electron), que some quando o app sai. Instâncias de teste nunca fazem esse pedido.
+- Cada instância decide por si. Com a Sincronização, **Todos** envia o mesmo modo manual aos pareados conectados, e cada um responde; os gatilhos e as proteções ficam em cada computador. Cada computador mostra o estado dos outros.
+
+## Fora do escopo
+
+- Acesso remoto.
+- Captura ou transmissão de tela.
+- Compartilhamento de arquivos e área de transferência.
+- **DeskSwitch Input** é uma ideia futura e separada: compartilhar teclado e mouse entre computadores autorizados de acordo com a distribuição das telas. O aplicativo local e as funções de vídeo devem continuar independentes dos módulos de rede. Não implementar rede nem captura de entrada nesta etapa.
+- Serviços em nuvem.
+
+## Stack
+
+Electron, electron-vite, React, TypeScript estrito, CSS puro e koffi.
+
+APIs nativas: Dxva2.dll e user32.dll.
+
+Distribuição com electron-builder, instalador NSIS por usuário e electron-updater. O canal de atualização é o GitHub Releases do repositório público rodrigokiller/deskswitch. Publicar exige pedido explícito do proprietário e passa por `npm run release`, que confirma antes de enviar. O app instalado procura atualização pouco depois de abrir e a cada quatro horas, baixa sozinho e instala ao fechar ou em **Reiniciar e atualizar**. O build de desenvolvimento e as instâncias de teste não procuram atualizações.

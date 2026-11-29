@@ -1,0 +1,161 @@
+// Two DeskSwitch instances on this machine, each with its own temporary profile and fixture monitors, paired over
+// loopback only (no network, no firewall prompt). The "Notebook" instance sees the portrait screen of the "Desktop"
+// instance under another path, plus a screen only it reaches. Run after npm run build: node scripts/smoke-sync.mjs
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright-core";
+import electron from "electron";
+
+const base = 42000 + Math.floor(Math.random() * 6000);
+const launched = [];
+
+async function launch(name, topology, index, theme) {
+  const profile = await mkdtemp(join(tmpdir(), `deskswitch-sync-${index}-`));
+  const env = {
+    ...process.env,
+    DESKSWITCH_TEST_USER_DATA: profile,
+    DESKSWITCH_FIXTURE: "1",
+    DESKSWITCH_FIXTURE_TOPOLOGY: topology,
+    DESKSWITCH_SYNC_HOST: "127.0.0.1",
+    DESKSWITCH_SYNC_PORT: String(base + index),
+    DESKSWITCH_SYNC_DISCOVERY_PORT: String(base + 10 + index),
+    DESKSWITCH_SYNC_TARGETS: `127.0.0.1:${base + 10 + (1 - index)}`,
+    DESKSWITCH_SYNC_NAME: name,
+  };
+  delete env.ELECTRON_RUN_AS_NODE;
+  delete env.ELECTRON_RENDERER_URL;
+  const child = spawn(electron, [".", `--user-data-dir=${profile}`, "--remote-debugging-port=0"], { env, windowsHide: true });
+  const side = { name, child, profile, exit: once(child, "exit"), page: null };
+  launched.push(side);
+  const endpoint = await new Promise((resolve, reject) => {
+    let output = "";
+    const read = (chunk) => {
+      output = (output + chunk).slice(-16000);
+      const match = output.match(/DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[\da-f-]+)\s/);
+      if (match) resolve(match[1]);
+    };
+    child.stdout.on("data", read);
+    child.stderr.on("data", read);
+    child.once("exit", (code) => reject(new Error(`${name} exited (${code}): ${output}`)));
+    setTimeout(() => reject(new Error(`${name}: no DevTools endpoint`)), 30000);
+  });
+  const browser = await chromium.connectOverCDP(endpoint);
+  const context = browser.contexts()[0];
+  const page = context.pages()[0] ?? (await context.waitForEvent("page", { timeout: 10000 }));
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+  await page.locator(".bar").waitFor({ timeout: 20000 });
+  await page.locator(".tab").nth(3).click();
+  await page.getByRole("button", { name: "Português do Brasil" }).click();
+  side.page = page;
+  return side;
+}
+const shot = async (page, file) => {
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: `validation/${file}.png` });
+};
+
+try {
+  await mkdir("validation", { recursive: true });
+  const [a, b] = await Promise.all([launch("Desktop", "monitors", 0, "light"), launch("Notebook", "sync-peer", 1, "dark")]);
+  const syncA = a.page.locator(".sync"),
+    syncB = b.page.locator(".sync");
+  for (const side of [a, b]) await side.page.getByRole("group", { name: "Sincronização" }).getByRole("button", { name: "Ligada", exact: true }).click();
+
+  // Pairing: the same six digits on both screens, confirmed on both.
+  await syncA.locator(".sync-row").filter({ hasText: "Notebook" }).getByRole("button", { name: "Parear" }).click({ timeout: 20000 });
+  await Promise.all([syncA.locator(".pairing-code").waitFor(), syncB.locator(".pairing-code").waitFor()]);
+  const code = await syncA.locator(".pairing-code").textContent();
+  assert.match(code, /^\d{3} \d{3}$/);
+  assert.equal(await syncB.locator(".pairing-code").textContent(), code);
+  await b.page.locator(".status").getByText("Pedido de pareamento: Desktop").waitFor();
+  await shot(b.page, "sync-pairing-dark");
+  await syncA.getByRole("button", { name: "Os códigos são iguais" }).click();
+  await syncA.getByText("Aguardando a confirmação no outro computador.").waitFor();
+  await syncB.getByRole("button", { name: "Os códigos são iguais" }).click();
+  await syncA.locator(".sync-row").filter({ hasText: "Notebook" }).getByText("Conectado").waitFor({ timeout: 20000 });
+  await syncB.locator(".sync-row").filter({ hasText: "Desktop" }).getByText("Conectado").waitFor({ timeout: 20000 });
+  await shot(a.page, "sync-settings-light");
+
+  // A screen only the Notebook reaches: the Desktop asks for the switch, the Notebook makes it and confirms it.
+  await a.page.locator(".tab").nth(0).click();
+  const field = a.page.locator(".remote-row").filter({ hasText: "Field 15" });
+  await field.waitFor({ timeout: 20000 });
+  assert.equal(await field.locator(".remote-input").textContent(), "HDMI 1");
+  await field.getByRole("button", { name: /DisplayPort 1$/ }).click();
+  await field.locator(".switch-line").getByText("Troca confirmada pela leitura").waitFor({ timeout: 30000 });
+  await field.locator(".remote-input").getByText("DisplayPort 1").waitFor({ timeout: 15000 });
+  await b.page.locator(".tab").nth(0).click();
+  await b.page.locator(".tile").filter({ hasText: "Field 15" }).locator(".tile-input").getByText("DP 1").waitFor({ timeout: 15000 });
+
+  // The shared portrait screen, matched by its EDID key: the Desktop's panel says what the Notebook sees.
+  await a.page.locator(".rail button").nth(0).click();
+  await a.page.locator(".side .inspector .computer-row").filter({ hasText: "Notebook" }).getByText("vê HDMI 1").waitFor({ timeout: 15000 });
+  // A computer name saved on the Notebook appears on the Desktop's screen for the same input.
+  await b.page.evaluate(() => window.api.saveInputComputer("fixture:peer-portrait", "Studio 27", 18, 17, "Notebook"));
+  await a.page.locator(".tile").nth(0).locator(".tile-pc").getByText("Notebook", { exact: true }).waitFor({ timeout: 15000 });
+  await shot(a.page, "sync-monitors-light");
+
+  // Keep awake for all: the Desktop sets one hour on both, and each panel shows how the other stands.
+  await a.page.locator(".awake-btn").click();
+  const awakeA = a.page.getByRole("dialog", { name: "Manter acordado" });
+  await awakeA.getByRole("group", { name: "Aplicar em" }).getByRole("button", { name: "Todos", exact: true }).click();
+  await awakeA.getByRole("button", { name: "1 h", exact: true }).click();
+  await b.page.locator(".awake-btn[data-active]").waitFor({ timeout: 15000 });
+  assert.equal((await b.page.evaluate(() => window.api.getAwake())).settings.manual.mode, "until");
+  await awakeA
+    .locator(".awake-computers li")
+    .filter({ hasText: "Notebook" })
+    .getByText(/^Acordado até \d\d:\d\d$/)
+    .waitFor({ timeout: 15000 });
+  await shot(a.page, "sync-awake-light");
+  // The Notebook turns only itself off; the Desktop stays awake and sees the change.
+  await b.page.locator(".awake-btn").click();
+  await b.page.getByRole("dialog", { name: "Manter acordado" }).getByRole("button", { name: "Desligado", exact: true }).click();
+  await awakeA.locator(".awake-computers li").filter({ hasText: "Notebook" }).getByText("Repouso normal do Windows").waitFor({ timeout: 15000 });
+  assert.equal((await a.page.evaluate(() => window.api.getAwake())).state.active, true);
+  await awakeA.getByRole("group", { name: "Aplicar em" }).getByRole("button", { name: "Este computador", exact: true }).click();
+  await awakeA.getByRole("button", { name: "Desligado", exact: true }).click();
+  await a.page.keyboard.press("Escape");
+  await b.page.keyboard.press("Escape");
+
+  // A profile on the Desktop that keeps the Notebook awake: applied here, set there, reported per computer.
+  const notebookId = (await a.page.evaluate(() => window.api.getSyncView())).peers.find((peer) => peer.name === "Notebook").id;
+  await a.page.evaluate((id) => window.api.saveProfile({ id: "notebook", name: "Noturno", targets: [], awake: [{ computer: id, name: "Notebook", mode: "on" }] }), notebookId);
+  await a.page.locator(".tab").nth(1).click();
+  await a.page.locator(".profile").filter({ hasText: "Noturno" }).getByRole("button", { name: "Aplicar perfil: Noturno" }).click();
+  await a.page.locator(".results .result-row").filter({ hasText: "Notebook" }).getByText("Aplicado", { exact: true }).waitFor({ timeout: 15000 });
+  await b.page.locator(".awake-btn[data-active]").waitFor({ timeout: 15000 });
+  assert.equal((await b.page.evaluate(() => window.api.getAwake())).settings.manual.mode, "on");
+  assert.equal((await a.page.evaluate(() => window.api.getAwake())).state.active, false);
+  await shot(a.page, "sync-profile-awake-light");
+  await b.page.evaluate(() => window.api.setAwake({ mode: "off" }, false));
+  await a.page.evaluate(() => window.api.removeProfile("notebook"));
+
+  // A new name for the Notebook reaches the Desktop: the sessions start again and greet with it.
+  assert.equal(await b.page.evaluate(() => window.api.renameComputer("Notebook pessoal").then((view) => view.me.name)), "Notebook pessoal");
+  await a.page.waitForFunction(() => window.api.getSyncView().then((view) => view.peers.some((peer) => peer.name === "Notebook pessoal" && peer.online)), null, { timeout: 20000, polling: 250 });
+
+  // Unpairing on one side removes the pairing on both.
+  await a.page.locator(".tab").nth(3).click();
+  await syncA.locator(".sync-row").filter({ hasText: "Notebook pessoal" }).getByRole("button", { name: "Desfazer pareamento" }).click();
+  await b.page.locator(".tab").nth(3).click();
+  await syncB.getByText("Nenhum computador pareado.").waitFor({ timeout: 15000 });
+  await syncA.getByText("Nenhum computador pareado.").waitFor();
+  for (const side of [a, b]) {
+    await side.page.evaluate(() => setTimeout(() => window.close(), 0));
+    assert.equal((await side.exit)[0], 0);
+  }
+  console.log("sync: pairing, remote switch, shared screen, shared names, keep awake for all, a profile keeping the other awake, renaming and unpairing OK");
+} finally {
+  for (const side of launched) {
+    if (side.child.exitCode === null && side.child.signalCode === null && side.child.pid) {
+      execFileSync("taskkill", ["/PID", String(side.child.pid), "/T", "/F"], { windowsHide: true });
+      await side.exit;
+    }
+    await rm(side.profile, { recursive: true, force: true, maxRetries: 5 });
+  }
+}

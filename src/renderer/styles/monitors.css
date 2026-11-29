@@ -1,0 +1,711 @@
+.stage-col,
+.diag-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 20px 20px;
+}
+
+/* Ordinal keys */
+.rail {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.rail button {
+  min-width: 30px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  font: 500 11px/1 var(--mono);
+  color: var(--ink-2);
+}
+.rail button:hover {
+  border-color: var(--ink-3);
+  background: var(--well);
+  color: var(--ink);
+}
+.rail button[data-offline] {
+  border-style: dashed;
+}
+/* All monitors: a word key after the ordinals, a little apart from them. */
+.rail .rail-all {
+  margin-left: 6px;
+  padding: 0 8px;
+  font: 500 10.5px/1 var(--font);
+  font-stretch: 87.5%;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.rail button[aria-pressed="true"] {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-red);
+}
+
+/* The well where the desktop is drawn to scale. */
+/* The map keeps a working height; below it the column scrolls instead of squeezing the screens out of their keys. */
+.stage {
+  position: relative;
+  flex: 1 0 340px;
+  min-height: 0;
+  padding: 26px 30px 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background-color: var(--well);
+  background-image: radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 1.4px);
+  background-size: 20px 20px;
+}
+.stage.empty {
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+}
+.stage-fit {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+}
+.wall {
+  position: relative;
+  aspect-ratio: var(--ratio);
+  width: min(100cqw, calc(100cqh * var(--ratio)));
+}
+/* A screen of the wall. The whole face selects it; its input keys sit above that layer. */
+.tile {
+  position: absolute;
+  padding: 2px;
+}
+/* Under the face: the face lets clicks through to it, except on the keys. */
+.tile-hit {
+  position: absolute;
+  inset: 2px;
+  z-index: 0;
+  border-radius: var(--r);
+}
+.tile-hit:focus-visible {
+  outline-offset: 1px;
+}
+.tile:has(.tile-hit:focus-visible),
+.tile[data-selected] {
+  z-index: 2;
+}
+.tile-face {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid var(--ink-3);
+  border-radius: var(--r);
+  background: var(--screen);
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+  transition: border-color 120ms var(--ease);
+}
+.tile:hover .tile-face {
+  border-color: var(--ink);
+}
+.tile[data-selected] .tile-face {
+  border-color: var(--red);
+  outline: 1.5px solid var(--red);
+}
+.stage[data-unconfirmed] .tile-face {
+  border-style: dashed;
+}
+.tile-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 0;
+  padding: 7px 9px 8px;
+  overflow: hidden;
+}
+.tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+.tile-ord {
+  padding: 2px 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  font: 500 11px/1.1 var(--mono);
+  color: var(--ink-2);
+}
+.tile[data-selected] .tile-ord {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-red);
+}
+.tile-flag {
+  font-size: 10px;
+  white-space: nowrap;
+}
+/* What the screen is listening to: the input it reports, with the lamp of its state. */
+.tile-read {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 7px;
+  max-width: 100%;
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 19px;
+  font-weight: 600;
+  font-stretch: 87.5%;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.tile-read[data-state="unknown"],
+.tile-read[data-state="unavailable"],
+.tile-read[data-state="running"] {
+  font-size: 13.5px;
+  font-weight: 400;
+  font-stretch: 100%;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.tile-read[data-state="error"] {
+  font-size: 14px;
+  font-weight: 500;
+  font-stretch: 100%;
+  line-height: 1.55;
+}
+.tile-input {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tile-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-size: 19px;
+  font-weight: 600;
+  font-stretch: 87.5%;
+  line-height: 1.15;
+  color: var(--ink);
+}
+/* A requested input stays big but dashed underneath until the monitor reports it back. */
+.tile-read:has(.tile-next) {
+  font-size: 19px;
+  font-weight: 600;
+  font-stretch: 87.5%;
+  line-height: 1.15;
+}
+.tile-read:has(.tile-next) .tile-input {
+  color: var(--ink-3);
+}
+.tile-next > svg {
+  color: var(--ink-3);
+}
+.tile-next {
+  text-decoration: underline dashed var(--red) 1.5px;
+  text-underline-offset: 4px;
+}
+/* Label strip under the screen, as on a monitor wall. */
+.tile-umd {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 25px;
+  padding: 0 9px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.tile-name {
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tile-mode {
+  flex: none;
+  font: 10.5px/1 var(--mono);
+  color: var(--ink-2);
+}
+@container (max-width: 208px) {
+  .tile-mode {
+    display: none;
+  }
+}
+@container (max-width: 150px) {
+  .tile-read,
+  .tile-next {
+    font-size: 16px;
+  }
+}
+@container (max-width: 108px) {
+  .tile-flag {
+    display: none;
+  }
+}
+/* Screens too small for their keys fall back to the side panel. */
+@container (max-height: 98px) or (max-width: 90px) {
+  .tile-body .tile-keys {
+    display: none;
+  }
+}
+@container (max-height: 88px) {
+  .tile-flag,
+  .tile-umd {
+    display: none;
+  }
+}
+@container (max-height: 58px) {
+  .tile-body {
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+    padding: 3px 5px;
+  }
+  .tile-top {
+    width: auto;
+  }
+  .tile-read {
+    margin: 0;
+    padding: 0;
+    font-size: 13px;
+  }
+}
+@container (max-width: 84px) {
+  .tile-input,
+  .tile-next,
+  .tile-umd {
+    display: none;
+  }
+  .tile-body {
+    padding: 4px;
+  }
+}
+.scale {
+  position: absolute;
+  top: calc(100% + 13px);
+  left: 2px;
+  height: 5px;
+  border: solid var(--ink-3);
+  border-width: 0 1px 1px;
+}
+.scale > span {
+  position: absolute;
+  top: -5px;
+  left: calc(100% + 7px);
+  font: 10.5px/1 var(--mono);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* Inspector of the selected target */
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.insp-head {
+  display: grid;
+  gap: 3px;
+}
+.insp-head .block-head {
+  min-width: 0;
+}
+.insp-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.insp-title h2 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.insp-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  color: var(--ink-2);
+}
+.insp-head .hint {
+  margin-top: 6px;
+}
+.readout {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--screen);
+}
+.readout[data-input="unknown"],
+.readout[data-input="stale"] {
+  border-style: dashed;
+}
+.readout-main {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px 13px;
+}
+.readout-value {
+  font-size: 30px;
+  font-weight: 600;
+  font-stretch: 87.5%;
+  line-height: 1.05;
+}
+.readout[data-input="unknown"] .readout-value {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.readout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-top: 1px solid var(--line);
+}
+.readout-row dt {
+  flex: none;
+}
+.readout-row dd {
+  min-width: 0;
+  font-weight: 500;
+  text-align: right;
+}
+.readout-row .state > span {
+  white-space: normal;
+}
+
+/* Input keys. Indicators in the inspector, radio keys in the profile editor. */
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.key {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.keys[data-stale] .key,
+.key[data-manual] {
+  border-style: dashed;
+  color: var(--ink-2);
+}
+.key[data-current] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+.key[data-current]::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok-lit);
+}
+.keys[data-stale] .key[data-current] {
+  border-color: var(--ink-2);
+  background: none;
+  color: var(--ink);
+}
+.keys[data-stale] .key[data-current]::before {
+  background: none;
+  border: 1.5px solid var(--ink-2);
+}
+label.key {
+  cursor: pointer;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease);
+}
+label.key:hover {
+  border-color: var(--ink-3);
+  background: var(--well);
+  color: var(--ink);
+}
+label.key:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+label.key:has(:checked) {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-red);
+}
+/* A manual choice stays dashed when selected: chosen by the user, never confirmed by the monitor. */
+label.key[data-manual]:has(:checked) {
+  background: var(--red-weak);
+  color: var(--ink);
+}
+label.key.skip {
+  color: var(--ink-2);
+}
+label.key.skip:has(:checked) {
+  border-color: var(--ink-2);
+  background: var(--well);
+  color: var(--ink);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.facts dt,
+.facts dd {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.facts dt {
+  padding-right: 14px;
+  color: var(--ink-2);
+}
+.facts dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Diagnostics table */
+.diag-col {
+  container-type: inline-size;
+}
+.targets-head,
+.target-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1.1fr) minmax(0, 0.95fr) minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  column-gap: 14px;
+  padding: 0 12px 0 10px;
+}
+.targets-head {
+  height: 30px;
+  border-bottom: 1px solid var(--line-strong);
+}
+.target-row {
+  width: 100%;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+  transition: background-color 120ms var(--ease);
+}
+.target-row:hover {
+  background: var(--panel);
+}
+.target-row[aria-pressed="true"] {
+  background: var(--panel);
+  box-shadow: inset 2px 0 var(--red);
+}
+.target-row:focus-visible {
+  outline-offset: -2px;
+}
+.target-name {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+.target-name strong {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.target-name small {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.target-row > .num {
+  color: var(--ink-2);
+}
+@container (max-width: 640px) {
+  .targets-head,
+  .target-row {
+    grid-template-columns: 30px minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  .wide-only {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .stage {
+    flex: none;
+    height: 320px;
+  }
+}
+
+/* The computer behind the confirmed input, as the source label on a monitor wall. */
+.tile-pc {
+  max-width: 100%;
+  margin-top: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-stretch: 87.5%;
+  line-height: 1.2;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-height: 88px) or (max-width: 84px) {
+  .tile-pc {
+    display: none;
+  }
+}
+/* Shared edges of the selected screen: where the cursor would cross. Drawn in the gap between two screens. */
+.crossing-line {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+.crossing-line[data-axis="y"] {
+  width: 0;
+  translate: -1.5px 0;
+  border-left: 3px dashed var(--red);
+}
+.crossing-line[data-axis="x"] {
+  height: 0;
+  translate: 0 -1.5px;
+  border-top: 3px dashed var(--red);
+}
+
+/* Computers by input and cursor crossings: ruled rows, like the details of the target. */
+.computers,
+.crossings {
+  display: grid;
+  list-style: none;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.computer-row,
+.crossing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+}
+.computer-row .key {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.computer-row dd {
+  margin-left: auto;
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.crossing-edge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-width: 82px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.crossing-edge > svg {
+  color: var(--red);
+}
+.crossing-edge[data-edge="left"] > svg {
+  rotate: 180deg;
+}
+.crossing-edge[data-edge="top"] > svg {
+  rotate: -90deg;
+}
+.crossing-edge[data-edge="bottom"] > svg {
+  rotate: 90deg;
+}
+.crossing-name {
+  min-width: 0;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crossing-pc {
+  flex: none;
+  margin-left: auto;
+  text-align: right;
+}
+.readout-pc {
+  font-weight: 600;
+}
+
+/* Monitors only a paired computer reaches: one row each, with that computer's keys. */
+.remote {
+  flex: none;
+}
+.remote-list {
+  display: grid;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+}
+.remote-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.remote-id {
+  display: grid;
+  min-width: 0;
+}
+.remote-id strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.remote-input {
+  font-size: 15px;
+  font-weight: 600;
+  font-stretch: 87.5%;
+}
+.remote-row .keys,
+.remote-row .switch-line {
+  grid-column: 1 / -1;
+}
+.elsewhere-input {
+  margin-left: auto;
+  color: var(--ink-2);
+}

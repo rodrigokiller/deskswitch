@@ -1,0 +1,706 @@
+import { app, autoUpdater, BrowserWindow, globalShortcut, nativeTheme, powerMonitor, powerSaveBlocker, screen, type MenuItemConstructorOptions } from "electron";
+import { join } from "node:path";
+import {
+  aliasChannels,
+  awakeChannels,
+  comebackChannels,
+  chromeChannel,
+  profileChannels,
+  displayChannels,
+  inputComputerChannels,
+  pictureChannels,
+  preferenceChannels,
+  quickChannels,
+  syncChannels,
+  updateChannels,
+  versionChannel,
+  type AwakeChange,
+  type PreferenceView,
+  type ProfileAwakeResult,
+  type ProfileOutcome,
+} from "../shared/api";
+import { dictionaries, resolveLocale } from "../shared/locale";
+import { SyncService } from "./sync/service";
+import { SyncStore } from "./sync/store";
+import { PictureService } from "./pictureService";
+import { MonitorLocks } from "./monitorLocks";
+import { fixturePicture, fixtureSetPicture } from "./fixturePicture";
+import { imageResult, isDdcFeature, isImageFeature, isLevelValue, noLevels } from "../shared/imageLevels";
+import { Updates } from "./updater";
+import { ProfileStore } from "./profileStore";
+import { GlobalShortcuts, type ShortcutSystem } from "./globalShortcuts";
+import { dueProfiles, profileAwakeManual, thisComputer, type InputProfile, type ProfileListing } from "../shared/profiles";
+import { appShortcutActions, defaultAppShortcuts, normalizeShortcut, type AppShortcutAction } from "../shared/shortcuts";
+import { MonitorAliasStore } from "./monitorAliasStore";
+import { MonitorService } from "./monitorService";
+import { MonitorPortCache } from "./monitorPortCache";
+import { InputComputerStore } from "./inputComputerStore";
+import { samsungDestination, validInput, type SwitchStatus } from "../shared/inputSwitch";
+import type { DisplayTarget } from "../shared/monitor";
+import { Displays } from "./displays";
+import { Handlers, Pages, both, mainOnly, pageUrl } from "./pages";
+import { PreferenceStore } from "./preferences";
+import { QuickPanel } from "./quickPanel";
+import { AppTray } from "./tray";
+import { AwakeService, type AwakeSystem } from "./awake";
+import { awakeDurations, isAwakeManual, liveManual, untilIn, type AwakeManual, type AwakeView } from "../shared/awake";
+import { computerForInput, type InputComputer } from "../shared/inputComputer";
+import { ComebackService, type ComebackSystem } from "./comeback";
+import { defaultComeback, isComebackMode, type ComebackView } from "../shared/comeback";
+import { inputLabel, samsungInputLabel } from "../shared/monitor";
+
+// The bar itself is painted by the renderer; the overlay only draws the window buttons over it.
+const overlay = (dark: boolean) => ({ height: 40, color: "#00000000", symbolColor: dark ? "#edebe7" : "#2a2826" });
+const surface = (dark: boolean) => (dark ? "#181716" : "#f8f7f4");
+const icon = join(__dirname, "../../build/icon.png");
+
+const profile = process.env.DESKSWITCH_TEST_USER_DATA;
+if (profile) app.setPath("userData", profile);
+// One data folder for the development build and the installed app, whatever the launch folder or package name.
+else app.setPath("userData", join(app.getPath("appData"), "DeskSwitch"));
+// Started by Windows at sign-in: stay in the tray until called.
+const loginArgs = ["--hidden"];
+const startHidden = process.argv.includes("--hidden");
+
+let mainWindow: BrowserWindow | null = null;
+function showMain() {
+  const window = mainWindow;
+  if (!window || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
+async function start() {
+  const fixture = !!profile && process.env.DESKSWITCH_FIXTURE === "1";
+  const folder = app.getPath("userData");
+  const pages = new Pages();
+  const handlers = new Handlers(pages);
+  // Test instances start with the window closing the app and no tray notice on the owner's desktop.
+  const preferences = new PreferenceStore(folder, {
+    closeToTray: !profile,
+    minimizeToTray: false,
+    openAtLogin: false,
+    comeback: defaultComeback,
+    trayHintShown: !!profile,
+    shortcuts: { ...defaultAppShortcuts },
+  });
+  await preferences.load();
+  // A test instance never shows a tray icon or holds a global shortcut on the owner's desktop, unless a test asks.
+  const trayAllowed = !profile || process.env.DESKSWITCH_TEST_TRAY === "1";
+  const loginAvailable = app.isPackaged && !profile;
+  let locale = resolveLocale(app.getLocale());
+  let quitting = false;
+
+  const service = new MonitorService();
+  const picture = new PictureService();
+  // Inputs and picture levels take turns on each monitor; see MonitorLocks.
+  const locks = new MonitorLocks();
+  const portCache = new MonitorPortCache(folder);
+  const aliases = new MonitorAliasStore(folder);
+  const inputComputers = new InputComputerStore(folder);
+  const profiles = new ProfileStore(folder);
+  let knownTimer: ReturnType<typeof setTimeout> | null = null;
+  const displays = new Displays({
+    service,
+    portCache,
+    locks,
+    picture,
+    fixture,
+    cacheEnabled: !fixture || process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "port-cache",
+    stateChanged: () => {
+      sync.localChanged();
+      if (knownTimer) return;
+      knownTimer = setTimeout(() => {
+        knownTimer = null;
+        pages.send("quick", displayChannels.knownChanged, displays.known());
+        void awake.check();
+      }, 300);
+    },
+    topologyChanged: () => pages.send("main", displayChannels.changed),
+  });
+  // Only the installed app updates itself; a development build or a test instance has no feed to follow.
+  const updates = new Updates(app.isPackaged && !profile, (status) => pages.send("main", updateChannels.changed, status));
+  // DeskSwitch Sync stays off until the owner turns it on. A test instance keeps to loopback unless a test sets the host.
+  const sync = new SyncService(
+    new SyncStore(folder),
+    {
+      host: process.env.DESKSWITCH_SYNC_HOST ?? (profile ? "127.0.0.1" : "0.0.0.0"),
+      port: Number(process.env.DESKSWITCH_SYNC_PORT) || 47821,
+      discoveryPort: Number(process.env.DESKSWITCH_SYNC_DISCOVERY_PORT) || 47820,
+      targets: process.env.DESKSWITCH_SYNC_TARGETS?.split(",").filter(Boolean) ?? null,
+    },
+    {
+      localState: async () => {
+        const [savedAliases, computers] = await Promise.all([aliases.list().catch(() => []), inputComputers.list().catch(() => [])]);
+        return { ...displays.syncState(savedAliases, computers), awake: awake.summary() };
+      },
+      runAwake: (manual) => awake.setManual(manual).then(() => true),
+      runSwitch: async (physical, input) => {
+        const display = displays.byPhysical(physical);
+        if (!display || (profile && !fixture)) return "missingTarget";
+        return switchHere(display, input);
+      },
+      publish: (view) => pages.send("all", syncChannels.changed, view),
+    },
+    process.env.DESKSWITCH_SYNC_NAME,
+  );
+
+  // A switch asked from outside the main window (a paired computer, the quick panel): the same path as a key there,
+  // the verified Samsung pair included. The main window shows the result as if its own key had done it, and an
+  // unconfirmed result is read again once.
+  async function switchHere(display: DisplayTarget, input: number): Promise<SwitchStatus> {
+    const history = displays.history(display);
+    const status = await displays.switchTarget(display.id, display.name, (history?.verifiedSamsungInputs && samsungDestination(input)) || input);
+    pages.send("main", displayChannels.remote, { id: display.id, input, status });
+    if (status === "reportedOtherInput" || status === "sentUnconfirmed" || status === "deliveryUnknown") {
+      const reading = await displays.probe(display.id, "current").catch(() => null);
+      if (reading) pages.send("main", displayChannels.reading, { id: display.id, reading });
+    }
+    return status;
+  }
+
+  // DeskSwitch Awake. A test instance never holds a real power request; its power and programs are simulated.
+  const native = profile ? null : await import("./native/system");
+  const awakeSystem: AwakeSystem = native
+    ? {
+        hold: (display) => {
+          const id = powerSaveBlocker.start(display ? "prevent-display-sleep" : "prevent-app-suspension");
+          return () => {
+            if (powerSaveBlocker.isStarted(id)) powerSaveBlocker.stop(id);
+          };
+        },
+        power: () => native.powerFacts(),
+        running: () => picture.programs(),
+      }
+    : { hold: () => () => {}, power: () => ({ battery: true, ac: true, percent: 80 }), running: async () => ["explorer.exe", "obs64.exe"] };
+  // Input associations here first, then the names paired computers gave, mapped onto the same monitors.
+  const allAssignments = async (): Promise<InputComputer[]> => {
+    const local = await inputComputers.list().catch(() => []);
+    const targets = displays.targets();
+    const remote = sync
+      .view()
+      .peers.flatMap((peer) =>
+        (peer.state?.computers ?? []).flatMap((item) =>
+          targets
+            .filter((target) => target.physical === item.physical && target.name)
+            .map((target) => ({ path: target.id, model: target.name, connector: target.connector, input: item.input, computer: item.computer })),
+        ),
+      );
+    return [...local, ...remote];
+  };
+  const awake: AwakeService = new AwakeService(folder, awakeSystem, {
+    onScreen: async (computer) => {
+      const shown = displays.known().filter((item) => item.input !== null);
+      if (!shown.length) return null;
+      const assignments = await allAssignments();
+      return shown.some((item) => computerForInput(item.target, item.input!, assignments) === computer);
+    },
+    computers: async () => [...new Set((await allAssignments()).map((item) => item.computer))].sort((a, b) => a.localeCompare(b)),
+    thisName: () => sync.view().me.name || null,
+    readInputs: async () => {
+      for (const item of displays.known()) {
+        if (displays.busy()) return;
+        const reading = await displays.probe(item.target.id, "current").catch(() => null);
+        if (reading) pages.send("main", displayChannels.reading, { id: item.target.id, reading });
+      }
+    },
+    publish: (view) => {
+      pages.send("all", awakeChannels.changed, view);
+      tray?.tooltip(awakeTooltip(view));
+      sync.localChanged();
+    },
+  });
+  // Coming back to this computer. A test instance never watches the owner's real presence: the comeback scenario plays
+  // one absence (untouched from 8 s to 14 s after start) while its portrait screen hops to another input by itself.
+  const comebackScript = fixture && process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "comeback";
+  const started = Date.now();
+  const comebackSystem: ComebackSystem = profile
+    ? {
+        idleSeconds: () => {
+          const elapsed = Date.now() - started;
+          return comebackScript && elapsed > 8_000 && elapsed < 14_000 ? 600 : 0;
+        },
+        watch: () => () => {},
+      }
+    : {
+        idleSeconds: () => powerMonitor.getSystemIdleTime(),
+        watch: (away, back) => {
+          const events = [
+            ["lock-screen", away],
+            ["suspend", away],
+            ["unlock-screen", back],
+            ["resume", back],
+          ] as const;
+          for (const [event, listener] of events) powerMonitor.on(event as "lock-screen", listener);
+          return () => {
+            for (const [event, listener] of events) powerMonitor.off(event as "lock-screen", listener);
+          };
+        },
+      };
+  const portLabel = (id: string, input: number) => {
+    const display = displays.target(id);
+    return (display && displays.history(display)?.verifiedSamsungInputs && samsungInputLabel(input)) || inputLabel(input, false);
+  };
+  const screenName = async (id: string, name: string) => (await aliases.list().catch(() => [])).find((item) => item.path === id && item.name === name)?.alias || name;
+  const comeback: ComebackService = new ComebackService(
+    comebackSystem,
+    {
+      mode: () => preferences.get().comeback,
+      known: () =>
+        displays
+          .known()
+          .filter((item) => item.target.name && !item.stale)
+          .map((item) => ({ id: item.target.id, name: item.target.name, ...(item.target.physical ? { physical: item.target.physical } : {}), input: item.input })),
+      read: async (id) => {
+        const reading = await displays.probe(id, "current").catch(() => null);
+        if (!reading) return null;
+        pages.send("main", displayChannels.reading, { id, reading });
+        return reading.issue || !validInput(reading.input) ? null : reading.input;
+      },
+      // Asked here (a key, a profile, a paired computer through this one), or by a paired computer on its own cable.
+      asked: (screen, since) =>
+        displays.switchedAt(screen.id) > since || sync.view().peers.some((peer) => peer.state?.monitors.some((monitor) => monitor.physical === screen.physical && (monitor.switchedAt ?? 0) > since)),
+      home: async () => {
+        const me = sync.view().me.name.toLocaleLowerCase();
+        const named = new Map<string, number>();
+        for (const item of await allAssignments()) {
+          const display = displays.target(item.path) ?? displays.targets().find((target) => target.id.toLowerCase() === item.path.toLowerCase());
+          if (!display || display.name !== item.model || item.computer.toLocaleLowerCase() !== me || named.has(display.id)) continue;
+          if (displays.switchablePorts(display).includes(item.input)) named.set(display.id, item.input);
+        }
+        return named;
+      },
+      switch: async (id, name, input) => {
+        const display = displays.target(id);
+        if ((profile && !fixture) || !display || display.name !== name) return "missingTarget";
+        return switchHere(display, input);
+      },
+      busy: () => displays.busy(),
+      publish: (view) => pages.send("all", comebackChannels.changed, view),
+      notify: (view) => void comebackNotice(view),
+    },
+    profile ? { tickMs: 500, settleMs: 300, retryMs: 300, attempts: 2 } : undefined,
+  );
+  // The notice by the clock: what moved, or what came back. A click on a "moved" notice brings it back.
+  async function comebackNotice(view: ComebackView) {
+    if (!tray || !view.changes.length) return;
+    const lines = await Promise.all(
+      view.changes.map(async (change) => `${await screenName(change.id, change.name)}: ${change.to === null ? "?" : portLabel(change.id, change.to)} → ${portLabel(change.id, change.from)}`),
+    );
+    if (view.stage === "found") tray.balloon(text().comebackFoundTitle, `${lines.join("\n")}\n${text().comebackFoundClick}`);
+    else {
+      const failed = view.changes.filter((change) => change.status !== "switchConfirmed" && change.status !== "alreadyActive").length;
+      tray.balloon(failed ? text().comebackSomeFailed : text().comebackDoneTitle, lines.join("\n"));
+    }
+  }
+  const clock = (at: number) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  const awakeTooltip = (view: AwakeView) => (view.state.active ? `DeskSwitch · ${view.state.until !== null ? `${text().awakeOnUntil} ${clock(view.state.until)}` : text().awakeOn}` : "DeskSwitch");
+  // Sync starts only now: the first state it sends to a paired computer carries the Keep awake summary.
+  void sync.start().catch((error) => console.error("Sync:", error));
+  // "All" sends the same manual mode to every connected paired computer; each answers for itself.
+  async function setAwake(manual: AwakeManual, everyone: boolean): Promise<AwakeChange> {
+    const view = await awake.setManual(manual);
+    const online = everyone ? sync.view().peers.filter((peer) => peer.online) : [];
+    const peers = await Promise.all(online.map(async (peer) => ({ id: peer.id, name: peer.name, done: await sync.remoteAwake(peer.id, manual) })));
+    return { view, peers };
+  }
+
+  // Profiles: a global shortcut, the quick panel and the tray all hand the profile to the main window, which applies
+  // it as a click would and reports how it ended.
+  const runProfile = (id: string) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    pages.send("main", profileChannels.activate, id);
+    return true;
+  };
+  const quickTest = !!profile && process.env.DESKSWITCH_TEST_QUICK === "1";
+  const quick = new QuickPanel(pages, surface, !quickTest);
+  // Global shortcuts: the app's own actions first, then the profiles. A test instance never takes a combination on
+  // the owner's desktop: a stand-in accepts every one but Ctrl+Alt+F12, which plays a combination another app holds.
+  const shortcutSystem: ShortcutSystem = profile ? { register: (accelerator) => accelerator !== "Ctrl+Alt+F12", unregister: () => {} } : globalShortcut;
+  const shortcuts = new GlobalShortcuts(shortcutSystem);
+  let profileList: InputProfile[] = [];
+  const appActions: Record<AppShortcutAction, () => void> = {
+    quick: () => quick.toggle(tray?.bounds()),
+    open: showMain,
+    awake: () => void setAwake(liveManual(awake.view().settings.manual, Date.now()).mode === "off" ? { mode: "on" } : { mode: "off" }, false),
+    home: () => void comeback.bringHome(),
+  };
+  function applyShortcuts(): ProfileListing {
+    const own = appShortcutActions.flatMap((action) => {
+      const accelerator = preferences.get().shortcuts[action];
+      return accelerator ? [{ id: `app:${action}`, accelerator, run: appActions[action] }] : [];
+    });
+    const profileShortcuts = profileList.flatMap((item) => (item.shortcut ? [{ id: `profile:${item.id}`, accelerator: item.shortcut, run: () => void runProfile(item.id) }] : []));
+    const refused = shortcuts.update([...own, ...profileShortcuts]);
+    return { profiles: profileList, unavailableShortcuts: refused.filter((id) => id.startsWith("profile:")).map((id) => id.slice(8)) };
+  }
+  let profileJobs = Promise.resolve();
+  function withProfiles(load: () => Promise<InputProfile[]>) {
+    const job = profileJobs.then(load).then((items) => {
+      profileList = items;
+      const listing = applyShortcuts();
+      pages.send("all", profileChannels.changed, listing);
+      pages.send("main", preferenceChannels.changed, preferenceView());
+      return listing;
+    });
+    profileJobs = job.then(
+      () => {},
+      () => {},
+    );
+    return job;
+  }
+
+  // Profiles with set hours apply themselves while the app runs, through the main window like a click. A busy window
+  // gets three more tries, half a minute apart; a time that passed while the app was closed or asleep is let go.
+  let scheduleLook = Date.now();
+  const scheduleRetries = new Map<string, { tries: number; timer: ReturnType<typeof setTimeout> | null }>();
+  const scheduleTimer = setInterval(() => {
+    const now = Date.now();
+    for (const item of dueProfiles(profileList, scheduleLook, now)) {
+      scheduleRetries.set(item.id, { tries: 0, timer: null });
+      void runProfile(item.id);
+    }
+    scheduleLook = now;
+  }, 20_000);
+  const scheduledOutcome = (outcome: ProfileOutcome) => {
+    const retry = scheduleRetries.get(outcome.id);
+    if (!retry) return;
+    if (!outcome.busy || retry.tries >= 3) return void scheduleRetries.delete(outcome.id);
+    retry.tries++;
+    retry.timer = setTimeout(() => void runProfile(outcome.id), 30_000);
+  };
+  const text = () => dictionaries[locale];
+  const trayMenu = (): MenuItemConstructorOptions[] => [
+    { label: text().trayOpen, click: showMain },
+    { label: text().trayQuick, accelerator: preferences.get().shortcuts.quick ?? undefined, click: () => quick.show(tray?.bounds()) },
+    { label: text().shortcutHome, accelerator: preferences.get().shortcuts.home ?? undefined, click: () => void comeback.bringHome() },
+    { type: "separator" },
+    {
+      label: text().trayProfiles,
+      submenu: profileList.length
+        ? profileList.map((item) => ({ label: item.name, accelerator: item.shortcut, click: () => void runProfile(item.id) }))
+        : [{ label: text().trayNoProfiles, enabled: false }],
+    },
+    {
+      label: text().awakeTitle,
+      submenu: (() => {
+        const manual = liveManual(awake.view().settings.manual, Date.now());
+        const item = (label: string, next: () => AwakeManual, checked: boolean): MenuItemConstructorOptions => ({ label, type: "radio", checked, click: () => void setAwake(next(), false) });
+        const durations = { 30: text().awake30, 60: text().awake60, 120: text().awake120, 240: text().awake240 } as const;
+        return [
+          item(text().awakeOff, () => ({ mode: "off" }), manual.mode === "off"),
+          ...awakeDurations.map((minutes) => item(durations[minutes], () => untilIn(Date.now(), minutes), false)),
+          item(text().awakeAlways, () => ({ mode: "on" }), manual.mode === "on"),
+          ...(manual.mode === "until" ? [{ label: `${text().awakeOnUntil} ${clock(manual.until)}`, type: "radio" as const, checked: true, enabled: false }] : []),
+        ];
+      })(),
+    },
+    { type: "separator" },
+    { label: text().trayQuit, click: () => app.quit() },
+  ];
+  const tray = trayAllowed
+    ? new AppTray(join(__dirname, "../../build"), {
+        quick: (anchor) => quick.toggle(anchor),
+        menu: trayMenu,
+        balloonClick: () => {
+          if (comeback.view().stage === "found") void comeback.restore();
+        },
+      })
+    : null;
+  void withProfiles(() => profiles.list()).catch(() => {});
+
+  function preferenceView(): PreferenceView {
+    const { closeToTray, minimizeToTray, openAtLogin, comeback: comebackMode, shortcuts: own } = preferences.get();
+    const refused = shortcuts.refusedIds();
+    return {
+      closeToTray: closeToTray && !!tray,
+      minimizeToTray: minimizeToTray && !!tray,
+      openAtLogin: loginAvailable ? app.getLoginItemSettings({ args: loginArgs }).openAtLogin : openAtLogin,
+      comeback: comebackMode,
+      tray: !!tray,
+      loginAvailable,
+      shortcuts: own,
+      refusedShortcuts: appShortcutActions.filter((action) => refused.includes(`app:${action}`)),
+    };
+  }
+
+  // The main window.
+  const url = pageUrl();
+  const window = new BrowserWindow({
+    title: "DeskSwitch",
+    titleBarStyle: "hidden",
+    backgroundColor: surface(nativeTheme.shouldUseDarkColors),
+    titleBarOverlay: overlay(nativeTheme.shouldUseDarkColors),
+    icon,
+    width: 1100,
+    height: 760,
+    minWidth: 480,
+    minHeight: 420,
+    show: false,
+    autoHideMenuBar: true,
+    // Shortcuts and the quick panel apply profiles through this page while it sits hidden in the tray.
+    webPreferences: { preload: join(__dirname, "../preload/index.js"), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+  });
+  mainWindow = window;
+  window.setMenu(null);
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("will-navigate", (event) => event.preventDefault());
+  pages.add(window.webContents, "main", url.href);
+  // Closing keeps the app in the tray when the owner chose so; the first time, the icon says where it went.
+  window.on("close", (event) => {
+    if (quitting || !tray || !preferences.get().closeToTray) return;
+    event.preventDefault();
+    window.hide();
+    if (!preferences.get().trayHintShown) {
+      tray.balloon(text().trayHintTitle, text().trayHint);
+      void preferences.set("trayHintShown", true).catch(() => {});
+    }
+  });
+  // Minimizing can send the window to the tray too, when the owner asks for it.
+  window.on("minimize", () => {
+    if (tray && preferences.get().minimizeToTray) window.hide();
+  });
+  window.once("closed", () => {
+    mainWindow = null;
+    app.quit();
+  });
+
+  // Every handler checks its sender; the quick panel reaches only what it shows.
+  handlers.handle(versionChannel, both, () => app.getVersion());
+  handlers.handle(updateChannels.status, mainOnly, () => updates.current());
+  handlers.handle(updateChannels.check, mainOnly, () => updates.check());
+  handlers.handle(updateChannels.install, mainOnly, () => updates.install());
+  handlers.handle(pictureChannels.read, both, async (id, name) => {
+    if (!displays.listedName(id, name)) return { ...noLevels };
+    return fixture ? fixturePicture(id, name as string) : locks.run(id, () => picture.read(id, name as string)).catch(() => ({ ...noLevels }));
+  });
+  handlers.handle(pictureChannels.set, both, async (id, name, feature, value) => {
+    if (profile && !fixture) throw new Error("Hardware writes disabled for test instances");
+    if (!isImageFeature(feature) || !isLevelValue(value)) throw new Error("Invalid picture level");
+    if (!displays.listedName(id, name)) return imageResult("missingTarget");
+    if (fixture) return fixtureSetPicture(id, name as string, feature, value);
+    // SDR brightness goes to Windows, not over the monitor's DDC/CI bus: it does not wait for the monitor's turn.
+    const job = () => picture.set({ action: "set", id, name: name as string, feature, value });
+    return (isDdcFeature(feature) ? locks.run(id, job) : job()).catch(() => imageResult("deliveryUnknown"));
+  });
+  handlers.handle(syncChannels.view, both, () => sync.view());
+  handlers.handle(syncChannels.enable, mainOnly, (enabled) => {
+    if (typeof enabled !== "boolean") throw new Error("Invalid sync switch");
+    return sync.setEnabled(enabled);
+  });
+  handlers.handle(syncChannels.pair, mainOnly, (deviceId) => {
+    if (typeof deviceId !== "string") throw new Error("Invalid device");
+    return sync.startPairing(deviceId);
+  });
+  handlers.handle(syncChannels.answer, mainOnly, (accept) => {
+    if (typeof accept !== "boolean") throw new Error("Invalid answer");
+    return sync.answerPairing(accept);
+  });
+  handlers.handle(syncChannels.rename, mainOnly, async (name) => {
+    if (typeof name !== "string") throw new Error("Invalid computer name");
+    const view = await sync.rename(name);
+    void awake.check();
+    return view;
+  });
+  handlers.handle(syncChannels.unpair, mainOnly, (peerId) => {
+    if (typeof peerId !== "string") throw new Error("Invalid peer");
+    return sync.unpair(peerId);
+  });
+  handlers.handle(syncChannels.remote, mainOnly, (peerId, physical, input) => {
+    if (typeof peerId !== "string" || typeof physical !== "string" || !validInput(input)) throw new Error("Invalid remote switch");
+    return sync.remoteSwitch(peerId, physical, input);
+  });
+  handlers.handle(aliasChannels.list, both, () => aliases.list());
+  handlers.handle(aliasChannels.save, mainOnly, (path, name, alias) => {
+    if (typeof path !== "string" || typeof name !== "string" || !name.trim() || !displays.listedName(path, name)) throw new Error("Unlisted monitor identity");
+    return aliases.save(path, name, alias).then((saved) => {
+      sync.localChanged();
+      return saved;
+    });
+  });
+  handlers.handle(inputComputerChannels.list, both, () => inputComputers.list());
+  handlers.handle(inputComputerChannels.save, mainOnly, (path, name, connector, input, computer) => {
+    const display = displays.listedComputerTarget(path, name, connector);
+    if (!validInput(input) || !displays.switchablePorts(display).includes(input)) throw new Error("Unlisted input");
+    return inputComputers.save(display, input, computer).then((saved) => {
+      sync.localChanged();
+      return saved;
+    });
+  });
+  handlers.handle(profileChannels.list, both, () => withProfiles(() => profiles.list()));
+  handlers.handle(profileChannels.save, mainOnly, (value) => {
+    const wanted = value && typeof value === "object" ? normalizeShortcut((value as InputProfile).shortcut) : null;
+    if (wanted && appShortcutActions.some((action) => preferences.get().shortcuts[action] === wanted)) throw new Error("Shortcut taken");
+    return withProfiles(() => profiles.change("save", value));
+  });
+  handlers.handle(profileChannels.remove, mainOnly, (id) => withProfiles(() => profiles.change("remove", id)));
+  handlers.handle(profileChannels.run, both, (id) => {
+    if (typeof id !== "string" || !profileList.some((item) => item.id === id)) throw new Error("Unknown profile");
+    return runProfile(id);
+  });
+  // A profile's Keep awake, read from the saved profile only: this computer at once, each paired computer by request.
+  handlers.handle(profileChannels.awake, mainOnly, async (id) => {
+    const item = profileList.find((candidate) => candidate.id === id);
+    if (!item) throw new Error("Unknown profile");
+    const now = Date.now();
+    const peers = sync.view().peers;
+    return Promise.all(
+      (item.awake ?? []).map(async ({ computer, name, mode }): Promise<ProfileAwakeResult> => {
+        const manual = profileAwakeManual(mode, now);
+        if (computer === thisComputer) {
+          await awake.setManual(manual);
+          return { computer, name: "", mode, status: "done" };
+        }
+        const peer = peers.find((candidate) => candidate.id === computer);
+        const result = { computer, name: peer?.name ?? name ?? "", mode };
+        if (!peer) return { ...result, status: "unpaired" };
+        if (!peer.online) return { ...result, status: "offline" };
+        return { ...result, status: (await sync.remoteAwake(peer.id, manual)) ? "done" : "noAnswer" };
+      }),
+    );
+  });
+  handlers.handle(profileChannels.report, mainOnly, (outcome) => {
+    const item = outcome as ProfileOutcome;
+    const count = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1024;
+    if (!item || typeof item.id !== "string" || typeof item.name !== "string" || item.name.length > 64 || !count(item.confirmed) || !count(item.total)) throw new Error("Invalid outcome");
+    pages.send("quick", profileChannels.outcome, { id: item.id, name: item.name, confirmed: item.confirmed, total: item.total, ...(item.busy ? { busy: true } : {}) });
+    scheduledOutcome(item);
+  });
+  handlers.handle(chromeChannel, mainOnly, (dark, language) => {
+    if (typeof dark !== "boolean" || typeof language !== "string") throw new Error("Invalid appearance");
+    locale = resolveLocale(language);
+    window.setTitleBarOverlay(overlay(dark));
+    window.setBackgroundColor(surface(dark));
+  });
+  handlers.handle(displayChannels.list, mainOnly, () => displays.list());
+  handlers.handle(displayChannels.probe, mainOnly, (id, mode = "full") => {
+    if (typeof id !== "string" || !displays.target(id)) throw new Error("Unlisted target");
+    if (mode !== "full" && mode !== "current" && mode !== "ports") throw new Error("Invalid input read");
+    return displays.probe(id, mode);
+  });
+  handlers.handle(displayChannels.switch, mainOnly, (id, name, input) => {
+    if (profile && !fixture) throw new Error("Hardware writes disabled for test instances");
+    if (typeof id !== "string" || typeof name !== "string" || (input !== "verified-dp" && input !== "verified-usbc" && !validInput(input))) throw new Error("Invalid input switch");
+    return displays.switchTarget(id, name, input);
+  });
+  handlers.handle(displayChannels.known, both, () => displays.known());
+  handlers.handle(awakeChannels.view, both, () => awake.view());
+  handlers.handle(awakeChannels.set, both, (manual, everyone) => {
+    if (!isAwakeManual(manual) || typeof everyone !== "boolean") throw new Error("Invalid keep awake");
+    return setAwake(manual, everyone);
+  });
+  handlers.handle(awakeChannels.update, mainOnly, (patch) => awake.update(patch));
+  handlers.handle(awakeChannels.programs, mainOnly, () => awakeSystem.running());
+  handlers.handle(comebackChannels.view, both, () => comeback.view());
+  handlers.handle(comebackChannels.restore, both, () => comeback.restore());
+  handlers.handle(comebackChannels.home, both, () => comeback.bringHome());
+  handlers.handle(comebackChannels.dismiss, mainOnly, () => comeback.dismiss());
+  handlers.handle(quickChannels.size, ["quick"], (height) => quick.resize(height));
+  handlers.handle(quickChannels.hide, ["quick"], () => quick.hide());
+  handlers.handle(quickChannels.switch, ["quick"], (id, name, input) => {
+    if (profile && !fixture) throw new Error("Hardware writes disabled for test instances");
+    if (!displays.listedName(id, name) || !validInput(input)) throw new Error("Invalid input switch");
+    const display = displays.target(id)!;
+    if (!displays.switchablePorts(display).includes(input)) throw new Error("Unlisted input");
+    return switchHere(display, input);
+  });
+  handlers.handle(quickChannels.openMain, ["quick"], () => {
+    quick.hide();
+    showMain();
+  });
+  handlers.handle(preferenceChannels.get, mainOnly, () => preferenceView());
+  handlers.handle(preferenceChannels.set, mainOnly, async (key, value) => {
+    if (key === "comeback") {
+      if (!isComebackMode(value)) throw new Error("Invalid preference");
+      await preferences.setComeback(value);
+      comeback.modeChanged();
+      const view = preferenceView();
+      pages.send("main", preferenceChannels.changed, view);
+      return view;
+    }
+    if ((key !== "closeToTray" && key !== "minimizeToTray" && key !== "openAtLogin") || typeof value !== "boolean") throw new Error("Invalid preference");
+    if (key === "openAtLogin") {
+      if (!loginAvailable) throw new Error("Start with Windows applies to the installed app");
+      app.setLoginItemSettings({ openAtLogin: value, args: loginArgs });
+    }
+    await preferences.set(key, value);
+    const view = preferenceView();
+    pages.send("main", preferenceChannels.changed, view);
+    return view;
+  });
+  // A combination for one of the app's actions; one already used by another action or a profile is refused.
+  handlers.handle(preferenceChannels.shortcut, mainOnly, async (action, accelerator) => {
+    if (!appShortcutActions.includes(action as AppShortcutAction)) throw new Error("Invalid shortcut action");
+    const wanted = accelerator === null ? null : normalizeShortcut(accelerator);
+    if (accelerator !== null && !wanted) throw new Error("Invalid shortcut");
+    const current = preferences.get().shortcuts;
+    if (wanted && (profileList.some((item) => item.shortcut === wanted) || appShortcutActions.some((other) => other !== action && current[other] === wanted))) throw new Error("Shortcut taken");
+    await preferences.setShortcuts({ ...current, [action as AppShortcutAction]: wanted });
+    pages.send("all", profileChannels.changed, applyShortcuts());
+    const view = preferenceView();
+    pages.send("main", preferenceChannels.changed, view);
+    return view;
+  });
+  handlers.handle(preferenceChannels.pause, mainOnly, (paused) => {
+    if (typeof paused !== "boolean") throw new Error("Invalid pause");
+    shortcuts.pause(paused);
+    if (!paused) pages.send("main", preferenceChannels.changed, preferenceView());
+  });
+
+  const changed = () => displays.changed();
+  if (!fixture) screen.on("display-added", changed).on("display-removed", changed).on("display-metrics-changed", changed);
+  // Everything this function opened, released once: on Quit, on an update install, or when the window closes for good.
+  const markQuitting = () => {
+    quitting = true;
+  };
+  let shut = false;
+  const shutdown = () => {
+    if (shut) return;
+    shut = true;
+    quitting = true;
+    screen.off("display-added", changed).off("display-removed", changed).off("display-metrics-changed", changed);
+    autoUpdater.off("before-quit-for-update", markQuitting);
+    app.off("before-quit", markQuitting);
+    if (knownTimer) clearTimeout(knownTimer);
+    clearInterval(scheduleTimer);
+    for (const retry of scheduleRetries.values()) if (retry.timer) clearTimeout(retry.timer);
+    scheduleRetries.clear();
+    handlers.dispose();
+    shortcuts.close();
+    service.close();
+    updates.close();
+    sync.close();
+    awake.close();
+    comeback.close();
+    picture.close();
+    quick.close();
+    tray?.close();
+  };
+  app.on("before-quit", markQuitting);
+  autoUpdater.on("before-quit-for-update", markQuitting);
+  app.once("will-quit", shutdown);
+
+  void awake.start().catch((error) => console.error("Keep awake:", error));
+  comeback.start();
+  window.once("ready-to-show", () => {
+    if (!(startHidden && tray)) window.show();
+  });
+  // Test hook: the quick panel opens once the main window is on screen (opening it earlier, the window would take the
+  // focus and the panel would hide, as it does for the owner).
+  if (quickTest) window.once("show", () => setTimeout(() => quick.show(), 300));
+  await window.loadURL(url.href);
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on("second-instance", showMain);
+  app
+    .whenReady()
+    .then(start)
+    .catch((error) => {
+      console.error(error);
+      app.exit(1);
+    });
+  app.on("window-all-closed", () => app.quit());
+}

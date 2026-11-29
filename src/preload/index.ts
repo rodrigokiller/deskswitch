@@ -1,0 +1,87 @@
+import { contextBridge, ipcRenderer } from "electron";
+import {
+  aliasChannels,
+  awakeChannels,
+  chromeChannel,
+  profileChannels,
+  displayChannels,
+  inputComputerChannels,
+  pictureChannels,
+  preferenceChannels,
+  quickChannels,
+  comebackChannels,
+  syncChannels,
+  updateChannels,
+  versionChannel,
+  type DeskSwitchApi,
+} from "../shared/api";
+
+// Each subscription removes only its own listener.
+function subscribe<Payload>(channel: string, callback: (payload: Payload) => void) {
+  const notify = (_event: Electron.IpcRendererEvent, payload: Payload) => callback(payload);
+  ipcRenderer.on(channel, notify);
+  return () => {
+    ipcRenderer.off(channel, notify);
+  };
+}
+
+const api: DeskSwitchApi = {
+  listMonitorAliases: () => ipcRenderer.invoke(aliasChannels.list),
+  saveMonitorAlias: (path, name, alias) => ipcRenderer.invoke(aliasChannels.save, path, name, alias),
+  listInputComputers: () => ipcRenderer.invoke(inputComputerChannels.list),
+  saveInputComputer: (path, name, connector, input, computer) => ipcRenderer.invoke(inputComputerChannels.save, path, name, connector, input, computer),
+  listProfiles: () => ipcRenderer.invoke(profileChannels.list),
+  saveProfile: (profile) => ipcRenderer.invoke(profileChannels.save, profile),
+  removeProfile: (id) => ipcRenderer.invoke(profileChannels.remove, id),
+  onProfileActivate: (callback) => subscribe(profileChannels.activate, callback),
+  runProfile: (id) => ipcRenderer.invoke(profileChannels.run, id),
+  reportProfile: (outcome) => ipcRenderer.invoke(profileChannels.report, outcome),
+  onProfileOutcome: (callback) => subscribe(profileChannels.outcome, callback),
+  onProfiles: (callback) => subscribe(profileChannels.changed, callback),
+  profileAwake: (id) => ipcRenderer.invoke(profileChannels.awake, id),
+  setAppearance: (dark, locale) => ipcRenderer.invoke(chromeChannel, dark, locale),
+  getVersion: () => ipcRenderer.invoke(versionChannel),
+  listDisplays: () => ipcRenderer.invoke(displayChannels.list),
+  readInput: (id, mode) => ipcRenderer.invoke(displayChannels.probe, id, mode),
+  switchInput: (id, name, input) => ipcRenderer.invoke(displayChannels.switch, id, name, input),
+  onTopologyChanged: (callback) => subscribe(displayChannels.changed, () => callback()),
+  getUpdateStatus: () => ipcRenderer.invoke(updateChannels.status),
+  checkForUpdates: () => ipcRenderer.invoke(updateChannels.check),
+  installUpdate: () => ipcRenderer.invoke(updateChannels.install),
+  onUpdateStatus: (callback) => subscribe(updateChannels.changed, callback),
+  getSyncView: () => ipcRenderer.invoke(syncChannels.view),
+  onSyncView: (callback) => subscribe(syncChannels.changed, callback),
+  setSyncEnabled: (enabled) => ipcRenderer.invoke(syncChannels.enable, enabled),
+  startPairing: (deviceId) => ipcRenderer.invoke(syncChannels.pair, deviceId),
+  answerPairing: (accept) => ipcRenderer.invoke(syncChannels.answer, accept),
+  unpairComputer: (peerId) => ipcRenderer.invoke(syncChannels.unpair, peerId),
+  renameComputer: (name) => ipcRenderer.invoke(syncChannels.rename, name),
+  remoteSwitch: (peerId, physical, input) => ipcRenderer.invoke(syncChannels.remote, peerId, physical, input),
+  onRemoteSwitch: (callback) => subscribe(displayChannels.remote, callback),
+  readPicture: (id, name) => ipcRenderer.invoke(pictureChannels.read, id, name),
+  setPicture: (id, name, feature, value) => ipcRenderer.invoke(pictureChannels.set, id, name, feature, value),
+  getKnownDisplays: () => ipcRenderer.invoke(displayChannels.known),
+  onKnownDisplays: (callback) => subscribe(displayChannels.knownChanged, callback),
+  resizeQuick: (height) => ipcRenderer.invoke(quickChannels.size, height),
+  hideQuick: () => ipcRenderer.invoke(quickChannels.hide),
+  openMainWindow: () => ipcRenderer.invoke(quickChannels.openMain),
+  onQuickShown: (callback) => subscribe(quickChannels.shown, () => callback()),
+  quickSwitch: (id, name, input) => ipcRenderer.invoke(quickChannels.switch, id, name, input),
+  getPreferences: () => ipcRenderer.invoke(preferenceChannels.get),
+  setPreference: (key, value) => ipcRenderer.invoke(preferenceChannels.set, key, value),
+  setShortcut: (action, accelerator) => ipcRenderer.invoke(preferenceChannels.shortcut, action, accelerator),
+  pauseShortcuts: (paused) => ipcRenderer.invoke(preferenceChannels.pause, paused),
+  onPreferences: (callback) => subscribe(preferenceChannels.changed, callback),
+  getAwake: () => ipcRenderer.invoke(awakeChannels.view),
+  setAwake: (manual, everyone) => ipcRenderer.invoke(awakeChannels.set, manual, everyone),
+  updateAwake: (patch) => ipcRenderer.invoke(awakeChannels.update, patch),
+  onAwake: (callback) => subscribe(awakeChannels.changed, callback),
+  runningPrograms: () => ipcRenderer.invoke(awakeChannels.programs),
+  onInputReading: (callback) => subscribe(displayChannels.reading, callback),
+  getComeback: () => ipcRenderer.invoke(comebackChannels.view),
+  onComeback: (callback) => subscribe(comebackChannels.changed, callback),
+  restoreComeback: () => ipcRenderer.invoke(comebackChannels.restore),
+  bringScreensHome: () => ipcRenderer.invoke(comebackChannels.home),
+  dismissComeback: () => ipcRenderer.invoke(comebackChannels.dismiss),
+};
+contextBridge.exposeInMainWorld("api", api);
