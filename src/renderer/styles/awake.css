@@ -188,7 +188,8 @@ select.field {
 .input-settings h3.label {
   margin-top: 6px;
 }
-.input-state {
+.input-state,
+.clip-state {
   margin: 0;
 }
 .input-peers,

@@ -15,13 +15,15 @@ import { isAwakeManual, type AwakeManual, type AwakeSummary } from "../../shared
 // Sync is turned off, and both tolerate repeated calls.
 
 export interface SyncHooks {
-  localState(): Promise<{ monitors: SyncMonitor[]; computers: SyncComputer[]; awake?: AwakeSummary; input?: { accepts: boolean } }>;
+  localState(): Promise<{ monitors: SyncMonitor[]; computers: SyncComputer[]; awake?: AwakeSummary; input?: { accepts: boolean }; clipboard?: { accepts: boolean } }>;
   runSwitch(physical: string, input: number): Promise<SwitchStatus>;
   /** A paired computer set Keep awake on this one; true when it took. */
   runAwake?(manual: AwakeManual): Promise<boolean>;
   publish(view: SyncView): void;
   /** DeskSwitch Input: a keyboard and mouse message from a paired computer. */
   input?(peerId: string, message: Message): void;
+  /** DeskSwitch Clipboard: a copy, or part of one, from a paired computer. */
+  clipboard?(peerId: string, message: Message): void;
   /** A paired computer's session closed. */
   peerGone?(peerId: string): void;
 }
@@ -184,9 +186,13 @@ export class SyncService {
     });
   }
 
-  /** DeskSwitch Input: a message on the open session with a paired computer; false when there is none. */
-  sendInput(peerId: string, message: Message) {
+  /** Input and Clipboard: a message on the open session with a paired computer; false when there is none. */
+  sendTo(peerId: string, message: Message) {
     return this.sessions.get(peerId)?.send(message) ?? false;
+  }
+  /** Bytes still queued on the session with that computer. */
+  backlog(peerId: string) {
+    return this.sessions.get(peerId)?.backlog() ?? 0;
   }
 
   /** Asks a paired computer to set its Keep awake; false when it did not answer or refused. */
@@ -434,6 +440,7 @@ export class SyncService {
       request.resolve(message.done === true);
     } else if (message.t === "unpair") void this.forget(peerId);
     else if (message.t.startsWith("input-")) this.hooks.input?.(peerId, message);
+    else if (message.t.startsWith("clip-")) this.hooks.clipboard?.(peerId, message);
   }
 
   private async forget(peerId: string) {

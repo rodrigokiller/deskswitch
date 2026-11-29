@@ -28,12 +28,38 @@ export function isMonitorAlias(value: unknown): value is MonitorAlias {
 export function aliasKey(path: string, name: string) {
   return JSON.stringify([path.toLowerCase(), name]);
 }
-export function monitorNames(aliases: MonitorAlias[]) {
+// Brands by the EDID manufacturer code, for screens nobody has named. Panel makers inside notebooks are left out.
+const brands: Partial<Record<string, string>> = {
+  ACI: "ASUS",
+  ACR: "Acer",
+  AOC: "AOC",
+  AUS: "ASUS",
+  BNQ: "BenQ",
+  DEL: "Dell",
+  GBT: "Gigabyte",
+  GSM: "LG",
+  HPN: "HP",
+  HWP: "HP",
+  IVM: "Iiyama",
+  LEN: "Lenovo",
+  MSI: "MSI",
+  PHL: "Philips",
+  SAM: "Samsung",
+  VSC: "ViewSonic",
+};
+export function brandedName(name: string, physical?: string) {
+  const brand = physical ? brands[physical.slice(0, 3)] : undefined;
+  return brand && name && !name.toLowerCase().includes(brand.toLowerCase()) ? `${brand} ${name}` : name;
+}
+
+/** Local names first; then the name a paired computer gave the same physical screen; then brand and model. */
+export function monitorNames(aliases: MonitorAlias[], shared: ReadonlyMap<string, string> = new Map()) {
   const names = new Map(aliases.map((item) => [aliasKey(item.path, item.name), item.alias]));
   const saved = (path: string, name: string) => names.get(aliasKey(path, name));
   return {
     saved,
-    forTarget: (target: Pick<DisplayTarget, "pathKnown" | "id" | "name">) => (target.pathKnown && saved(target.id, target.name)) || target.name,
+    forTarget: (target: Pick<DisplayTarget, "pathKnown" | "id" | "name" | "physical">) =>
+      (target.pathKnown && saved(target.id, target.name)) || (target.physical && shared.get(target.physical)) || brandedName(target.name, target.physical),
     forAssignment: (item: Pick<MonitorAlias, "path" | "name">) => saved(item.path, item.name) || item.name,
   };
 }

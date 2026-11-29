@@ -29,12 +29,12 @@ Referências por área. PowerToys PowerDisplay, Twinkle Tray, Monitorian, Contro
 - Ao abrir, mostrar somente a tela da marca enquanto a primeira consulta de monitores, conexões e entradas atuais está em andamento. Mostrar o painel após o diagnóstico, inclusive com resultados parciais, nenhum destino ou erro. Atualizações posteriores não ocultam o painel. Portas anunciadas não comprovam que há uma fonte com sinal.
 - Exibir a lista salva por caminho, modelo e conector. Na abertura, ler a entrada atual e consultar a lista em segundo plano quando estiver ausente ou tiver sete dias. Atualizar e Reler portas permitem renovar a lista manualmente. O Diagnóstico exibe a data da última leitura da lista.
 - Trocar a entrada por DDC/CI imediatamente ao clicar na porta dentro da representação do monitor ou no painel lateral, sem diálogo nem segunda lista de monitores. Somente escrever em alvo físico identificado e em entrada anunciada. Reler para distinguir comando enviado de troca confirmada.
-- Exceção autorizada para o Samsung da [bancada local](./scripts/ddc/README.md#ensaio-de-escrita-no-samsung), apenas no caminho DP com serial verificado e firmware comunitário 1017.0 instalado. Oferecer no mapa e painel o destino comprovado por escrita, releitura e imagem. Manter a lista DDC original no Diagnóstico. A exceção se aplica à seleção individual.
+- Exceção autorizada para o Samsung da [bancada local](./scripts/ddc/README.md#ensaio-de-escrita-no-samsung), apenas pelo DisplayPort, direto ou levado pelo cabo USB-C (como num notebook), com o serial lido do EDID da conexão e firmware comunitário 1017.0 instalado. Oferecer no mapa e painel o destino comprovado por escrita, releitura e imagem. Manter a lista DDC original no Diagnóstico. A exceção se aplica à seleção individual.
 - Manter visíveis as portas já lidas do mesmo destino durante a troca e a atualização. Distinguir a entrada solicitada da confirmada pela releitura. A última lista conhecida não comprova uma conexão nem basta para autorizar uma escrita. Quando a lista e o código lido se contradisserem, mostrar os códigos no diagnóstico sem adivinhar a fonte física.
 - Representar a disposição dos monitores. A ajuda do mapa permite prever quais telas compartilham bordas na disposição do Windows e exibe o computador associado à entrada confirmada de cada destino. A prévia serve para inspecionar a configuração local.
 - Personalizar nomes de monitores e entradas.
 - Associar um nome de computador a cada entrada conhecida no painel local. Guardar por caminho, modelo, conector e código de entrada. Exibir o nome associado no painel e no mapa quando a entrada estiver confirmada. A associação local é informada pelo proprietário e não substitui a futura identidade do computador pareado.
-- O apelido do monitor é local e não substitui sua identidade técnica. O compartilhamento de apelidos entre computadores depende do futuro DeskSwitch Sync; não sincronizar por número de tela ou por coincidência de modelo.
+- O apelido do monitor é local e não substitui sua identidade técnica. Com a Sincronização, o apelido que um computador pareado deu a uma tela aparece nos outros para a mesma tela física, pela chave do EDID, até que eles deem o seu; o apelido local vem sempre primeiro. Nunca associar por número de tela ou por coincidência de modelo. Sem apelido, a tela mostra a marca (pelo código do fabricante no EDID) e o modelo.
 - Exibir limitações e erros de comunicação.
 
 ## Topologia e compatibilidade
@@ -138,12 +138,19 @@ Teste relatado pelo proprietário com ControlMyMonitor: a troca de entrada funci
 - Limites do Windows: teclas enviadas não chegam à tela de bloqueio, ao Ctrl+Alt+Del nem a janelas de administrador do outro computador (o DeskSwitch roda sem privilégios). Enviando, este computador conta como ausente para o Voltar ao computador.
 - Instâncias de teste nunca instalam os hooks nem pressionam teclas na área de trabalho do proprietário: um substituto faz uma viagem com roteiro e outro só registra.
 
+## Área de transferência (DeskSwitch Clipboard)
+
+- Desligada por padrão. Em cada computador: **Desligada**, **Só receber** (as cópias dos computadores pareados vão para a área de transferência deste) ou **Enviar e receber** (o que se copia aqui também vai para eles). Só entre computadores pareados, pela conexão cifrada da Sincronização; cada computador diz aos pareados se recebe.
+- Vão texto, HTML, RTF e imagens (PNG e bitmap do Windows), byte a byte, sem reprocessar. Arquivos ficam onde estão.
+- Nunca saem do computador: cópias que o programa marca como privadas para o Windows (fora do histórico, da nuvem ou de ferramentas de área de transferência), como fazem os gerenciadores de senha; o que já estava copiado antes da conexão; uma cópia que passe de 24 MB compactada mesmo sem as imagens (as imagens saem primeiro).
+- Uma cópia grande vai em partes pequenas, para não atrasar o teclado e o mouse na mesma conexão; uma cópia nova substitui a que ainda está a caminho. Quem envia só mostra **colocada** quando o outro computador confirma que a pôs na área de transferência; se não confirmar, mostra que não chegou.
+- A leitura e a gravação ficam num processo próprio, para uma imagem grande não travar a janela. Instâncias de teste nunca leem nem gravam a área de transferência do proprietário.
+
 ## Fora do escopo
 
 - Acesso remoto.
 - Captura ou transmissão de tela.
-- Compartilhamento de arquivos e área de transferência.
-- Área de transferência e arrastar arquivos entre computadores (o DeskSwitch Input leva só teclado e mouse).
+- Compartilhamento e arrasto de arquivos entre computadores.
 - Serviços em nuvem.
 
 ## Stack

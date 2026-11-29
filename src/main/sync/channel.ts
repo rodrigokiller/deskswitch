@@ -101,6 +101,11 @@ export class Channel extends EventEmitter {
     return true;
   }
 
+  /** Bytes written but not yet handed to the network. */
+  backlog() {
+    return this.socket.writableLength;
+  }
+
   /** Lets the queued frames go out, then closes; destroys the socket if the other side does not answer in time. */
   finish(reason = "closed") {
     if (this.state === "closed") return;

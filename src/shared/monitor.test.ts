@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { finishInputRequest, inputLabel, inputReading, inspectInputs, reconcile, vcpInputs, withReading, type DisplayTarget } from "./monitor";
+import { finishInputRequest, inputLabel, inputReading, inspectInputs, isVerifiedSamsungTarget, reconcile, vcpInputs, withReading, type DisplayTarget } from "./monitor";
 
 const target = (id: string, pathKnown = true): DisplayTarget => ({ id, pathKnown, name: "Identical 24", source: "DISPLAY1", connector: 10, hz: null, rotation: 1, bounds: null });
 test("requests the capability list before VCP 60, once each, including on a partial read", () => {
@@ -151,4 +151,12 @@ test("a raw source without a port list confirms receipt of a code, not a physica
   assert.equal(raw.mappingIssue, "inputUnverified");
   assert.equal(withReading(raw, inputReading(6, [1, 3], 2)).mappingIssue, "inputConflict");
   assert.equal(withReading(raw, inputReading(15, [15, 17], 2)).mappingIssue, null);
+});
+test("the bench Samsung is known by its EDID on DisplayPort, straight or over USB-C, and nowhere else", () => {
+  const samsung = { physical: "SAM7173:HNMX200072", name: "LS27A600U" };
+  assert.equal(isVerifiedSamsungTarget({ ...samsung, connector: 10 }), true);
+  assert.equal(isVerifiedSamsungTarget({ ...samsung, connector: 18 }), true);
+  assert.equal(isVerifiedSamsungTarget({ ...samsung, connector: 5 }), false);
+  assert.equal(isVerifiedSamsungTarget({ ...samsung, physical: "SAM7173:HNMX200073", connector: 10 }), false);
+  assert.equal(isVerifiedSamsungTarget({ name: "LS27A600U", connector: 10 }), false);
 });

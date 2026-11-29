@@ -29,6 +29,8 @@ export interface PeerState {
   awake?: AwakeSummary;
   /** DeskSwitch Input: that computer takes keyboard and mouse from paired computers (absent before 0.28.0). */
   input?: { accepts: boolean };
+  /** DeskSwitch Clipboard: that computer takes copies from paired computers (absent before 0.29.0). */
+  clipboard?: { accepts: boolean };
   at: number;
 }
 export interface SyncDevice {
@@ -96,12 +98,15 @@ export function peerState(value: unknown): PeerState | null {
   if (item.awake !== undefined && !isAwakeSummary(item.awake)) return null;
   const input = item.input as Record<string, unknown> | undefined;
   if (input !== undefined && (!input || typeof input !== "object" || typeof input.accepts !== "boolean")) return null;
+  const clipboard = item.clipboard as Record<string, unknown> | undefined;
+  if (clipboard !== undefined && (!clipboard || typeof clipboard !== "object" || typeof clipboard.accepts !== "boolean")) return null;
   const awake = item.awake as AwakeSummary | undefined;
   return {
     monitors,
     computers,
     ...(awake ? { awake: { active: awake.active, manual: awake.manual, until: awake.until, reasons: [...awake.reasons], blocked: awake.blocked } } : {}),
     ...(input ? { input: { accepts: input.accepts as boolean } } : {}),
+    ...(clipboard ? { clipboard: { accepts: clipboard.accepts as boolean } } : {}),
     at: item.at,
   };
 }

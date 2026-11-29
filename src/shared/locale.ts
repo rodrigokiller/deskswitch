@@ -5,6 +5,7 @@ import { shortcutMessages } from "./messages/shortcuts";
 import { computerMessages } from "./messages/computer";
 import { profileMessages } from "./messages/profiles";
 import { inputMessages } from "./messages/input";
+import { clipboardMessages } from "./messages/clipboard";
 
 const corePt = {
   profileShortcut: "Atalho global",
@@ -460,12 +461,29 @@ const coreEn = {
 } satisfies Record<keyof typeof corePt, string>;
 
 // Newer areas keep their messages in their own files; the test checks that no key appears in two of them.
-export const messageGroups = [{ ptBR: corePt, en: coreEn }, levelMessages, trayMessages, awakeMessages, shortcutMessages, computerMessages, profileMessages, inputMessages];
-const ptBR = { ...corePt, ...levelMessages.ptBR, ...trayMessages.ptBR, ...awakeMessages.ptBR, ...shortcutMessages.ptBR, ...computerMessages.ptBR, ...profileMessages.ptBR, ...inputMessages.ptBR };
-const en = { ...coreEn, ...levelMessages.en, ...trayMessages.en, ...awakeMessages.en, ...shortcutMessages.en, ...computerMessages.en, ...profileMessages.en, ...inputMessages.en } satisfies Record<
-  keyof typeof ptBR,
-  string
->;
+export const messageGroups = [{ ptBR: corePt, en: coreEn }, levelMessages, trayMessages, awakeMessages, shortcutMessages, computerMessages, profileMessages, inputMessages, clipboardMessages];
+const ptBR = {
+  ...corePt,
+  ...levelMessages.ptBR,
+  ...trayMessages.ptBR,
+  ...awakeMessages.ptBR,
+  ...shortcutMessages.ptBR,
+  ...computerMessages.ptBR,
+  ...profileMessages.ptBR,
+  ...inputMessages.ptBR,
+  ...clipboardMessages.ptBR,
+};
+const en = {
+  ...coreEn,
+  ...levelMessages.en,
+  ...trayMessages.en,
+  ...awakeMessages.en,
+  ...shortcutMessages.en,
+  ...computerMessages.en,
+  ...profileMessages.en,
+  ...inputMessages.en,
+  ...clipboardMessages.en,
+} satisfies Record<keyof typeof ptBR, string>;
 
 export type Messages = typeof ptBR;
 

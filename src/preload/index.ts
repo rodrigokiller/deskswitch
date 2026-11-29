@@ -11,6 +11,7 @@ import {
   quickChannels,
   comebackChannels,
   inputChannels,
+  clipboardChannels,
   syncChannels,
   updateChannels,
   versionChannel,
@@ -87,5 +88,8 @@ const api: DeskSwitchApi = {
   getInput: () => ipcRenderer.invoke(inputChannels.view),
   setInput: (patch) => ipcRenderer.invoke(inputChannels.set, patch),
   onInput: (callback) => subscribe(inputChannels.changed, callback),
+  getClipboard: () => ipcRenderer.invoke(clipboardChannels.view),
+  setClipboard: (patch) => ipcRenderer.invoke(clipboardChannels.set, patch),
+  onClipboard: (callback) => subscribe(clipboardChannels.changed, callback),
 };
 contextBridge.exposeInMainWorld("api", api);

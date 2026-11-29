@@ -30,7 +30,7 @@ export function PanelHead({ entry, index, text, tools, children }: { entry: Inve
       <p className="insp-mode">
         <span className="num">{mode(target, text)}</span>
         {isPrimary(target) && <span className="label">{text.main}</span>}
-        {shown !== target.name && target.name && <span className="muted">{target.name}</span>}
+        {target.name && !shown.includes(target.name) && <span className="muted">{target.name}</span>}
       </p>
       {children}
     </div>

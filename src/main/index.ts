@@ -5,6 +5,7 @@ import {
   awakeChannels,
   comebackChannels,
   inputChannels,
+  clipboardChannels,
   chromeChannel,
   profileChannels,
   displayChannels,
@@ -49,6 +50,8 @@ import { computerForInput, type InputComputer } from "../shared/inputComputer";
 import { ComebackService, type ComebackSystem } from "./comeback";
 import { InputService } from "./input";
 import { ProcessCapture, RecordedInject, ScriptedCapture } from "./inputCapture";
+import { ClipboardService } from "./clipboard";
+import { ProcessClipboard, ScriptedClipboard } from "./clipboardSystem";
 import { followTarget, type Portal, type ScreenRect } from "../shared/input";
 import { defaultComeback, isComebackMode, type ComebackView } from "../shared/comeback";
 import { inputLabel, samsungInputLabel } from "../shared/monitor";
@@ -96,6 +99,7 @@ async function start() {
   let locale = resolveLocale(app.getLocale());
   let quitting = false;
   let input: InputService | null = null;
+  let clipboard: ClipboardService | null = null;
 
   const service = new MonitorService();
   const picture = new PictureService();
@@ -139,7 +143,7 @@ async function start() {
     {
       localState: async () => {
         const [savedAliases, computers] = await Promise.all([aliases.list().catch(() => []), inputComputers.list().catch(() => [])]);
-        return { ...displays.syncState(savedAliases, computers), awake: awake.summary(), input: { accepts: !!input?.accepts() } };
+        return { ...displays.syncState(savedAliases, computers), awake: awake.summary(), input: { accepts: !!input?.accepts() }, clipboard: { accepts: !!clipboard?.accepts() } };
       },
       runAwake: (manual) => awake.setManual(manual).then(() => true),
       runSwitch: async (physical, input) => {
@@ -150,9 +154,14 @@ async function start() {
       publish: (view) => {
         pages.send("all", syncChannels.changed, view);
         refreshInput();
+        clipboard?.refresh();
       },
       input: (peerId, message) => input?.message(peerId, message),
-      peerGone: (peerId) => input?.peerGone(peerId),
+      clipboard: (peerId, message) => clipboard?.message(peerId, message),
+      peerGone: (peerId) => {
+        input?.peerGone(peerId);
+        clipboard?.peerGone(peerId);
+      },
     },
     process.env.DESKSWITCH_SYNC_NAME,
   );
@@ -332,7 +341,7 @@ async function start() {
       : new RecordedInject(screenRects),
     {
       peers: inputPeers,
-      send: (peerId, message) => sync.sendInput(peerId, message),
+      send: (peerId, message) => sync.sendTo(peerId, message),
       screens: () => inputRoutes,
       follow: () => followTarget(inputRoutes.shown, sync.view().me.name, inputPeers()),
       homeAccelerator: () => preferences.get().shortcuts.home ?? defaultAppShortcuts.home,
@@ -369,7 +378,16 @@ async function start() {
     const state = input?.view().state;
     tray?.tooltip(state?.role === "sending" ? `DeskSwitch · ${text().inputTooltipSending} ${state.name}` : awakeTooltip(awake.view()));
   }
-  // Sync starts only now: the first state it sends to a paired computer carries Keep awake and Input.
+  // DeskSwitch Clipboard. A test instance never reads or writes the owner's clipboard: a stand-in copies scripted text
+  // (DESKSWITCH_TEST_CLIP=play) and takes what arrives without touching Windows.
+  clipboard = new ClipboardService(folder, profile ? new ScriptedClipboard(process.env.DESKSWITCH_TEST_CLIP === "play") : new ProcessClipboard(), {
+    peers: () => sync.view().peers.map((peer) => ({ id: peer.id, name: peer.name, online: peer.online, accepts: !!peer.state?.clipboard?.accepts })),
+    send: (peerId, message) => sync.sendTo(peerId, message),
+    backlog: (peerId) => sync.backlog(peerId),
+    publish: (view) => pages.send("all", clipboardChannels.changed, view),
+  });
+  await clipboard.start();
+  // Sync starts only now: the first state it sends to a paired computer carries Keep awake, Input and Clipboard.
   void sync.start().catch((error) => console.error("Sync:", error));
   // "All" sends the same manual mode to every connected paired computer; each answers for itself.
   async function setAwake(manual: AwakeManual, everyone: boolean): Promise<AwakeChange> {
@@ -672,6 +690,12 @@ async function start() {
     sync.localChanged();
     return view;
   });
+  handlers.handle(clipboardChannels.view, mainOnly, () => clipboard!.view());
+  handlers.handle(clipboardChannels.set, mainOnly, async (patch) => {
+    const view = await clipboard!.update(patch);
+    sync.localChanged();
+    return view;
+  });
   handlers.handle(comebackChannels.view, both, () => comeback.view());
   handlers.handle(comebackChannels.restore, both, () => comeback.restore());
   handlers.handle(comebackChannels.home, both, () => comeback.bringHome());
@@ -754,6 +778,7 @@ async function start() {
     awake.close();
     comeback.close();
     input?.close();
+    clipboard?.close();
     picture.close();
     quick.close();
     tray?.close();

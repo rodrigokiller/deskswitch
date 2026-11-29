@@ -26,7 +26,7 @@ async function launch(name, topology, index, theme) {
     DESKSWITCH_SYNC_TARGETS: `127.0.0.1:${base + 10 + (1 - index)}`,
     DESKSWITCH_SYNC_NAME: name,
     // The Desktop's keyboard and mouse stand-in plays one scripted trip to the computer on its right.
-    ...(index === 0 ? { DESKSWITCH_TEST_INPUT: "play" } : {}),
+    ...(index === 0 ? { DESKSWITCH_TEST_INPUT: "play", DESKSWITCH_TEST_CLIP: "play" } : {}),
   };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ELECTRON_RENDERER_URL;
@@ -109,6 +109,9 @@ try {
   await b.page.evaluate(() => window.api.saveInputComputer("fixture:peer-portrait", "Studio 27", 18, 17, "Notebook"));
   await a.page.locator(".tile").nth(0).locator(".tile-pc").getByText("Notebook", { exact: true }).waitFor({ timeout: 15000 });
   await shot(a.page, "sync-monitors-light");
+  // A name the Desktop gives the shared portrait screen shows on the Notebook too, which has not named it.
+  await a.page.evaluate(() => window.api.saveMonitorAlias("fixture:portrait", "Studio 27", "Retrato"));
+  await b.page.locator(".tile").filter({ hasText: "Retrato" }).first().waitFor({ timeout: 15000 });
 
   // Keep awake for all: the Desktop sets one hour on both, and each panel shows how the other stands.
   await a.page.locator(".awake-btn").click();
@@ -171,6 +174,31 @@ try {
   await inputA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligado", exact: true }).click();
   await inputB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligado", exact: true }).click();
 
+  // DeskSwitch Clipboard: the Notebook only takes copies; the Desktop's stand-in "copies" a line every 1.5 s. The copy
+  // goes over the session, the Notebook's stand-in takes it, and the Desktop hears it was placed. Neither side reads or
+  // writes this desktop's clipboard.
+  const clipB = b.page.locator(".clip-settings");
+  await clipB.scrollIntoViewIfNeeded();
+  await clipB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Só receber", exact: true }).click();
+  const clipA = a.page.locator(".clip-settings");
+  await clipA.scrollIntoViewIfNeeded();
+  await clipA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Enviar e receber", exact: true }).click();
+  await clipA.getByText("Compartilhada com Notebook").waitFor({ timeout: 15000 });
+  await until(b.page, () => window.api.getClipboard().then((view) => view.last?.role === "received" && view.last.confirmed), 20000);
+  const copied = await b.page.evaluate(() => window.api.getClipboard());
+  assert.equal(copied.last.name, "Desktop");
+  assert.deepEqual(copied.last.kinds, ["text"]);
+  await until(a.page, () => window.api.getClipboard().then((view) => view.last?.role === "sent" && view.last.confirmed), 15000);
+  await clipA.getByText("Cópia colocada na área de transferência de Notebook", { exact: false }).waitFor();
+  await clipB.getByText("Cópia recebida de Desktop", { exact: false }).waitFor();
+  await clipA.scrollIntoViewIfNeeded();
+  await shot(a.page, "clipboard-settings-light");
+  await a.page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await shot(a.page, "clipboard-settings-dark");
+  await a.page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await clipA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligada", exact: true }).click();
+  await clipB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligada", exact: true }).click();
+
   // A new name for the Notebook reaches the Desktop: the sessions start again and greet with it.
   assert.equal(await b.page.evaluate(() => window.api.renameComputer("Notebook pessoal").then((view) => view.me.name)), "Notebook pessoal");
   await until(a.page, () => window.api.getSyncView().then((view) => view.peers.some((peer) => peer.name === "Notebook pessoal" && peer.online)), 20000);
@@ -185,7 +213,9 @@ try {
     await side.page.evaluate(() => setTimeout(() => window.close(), 0));
     assert.equal((await side.exit)[0], 0);
   }
-  console.log("sync: pairing, remote switch, shared screen, shared names, keep awake for all, a profile keeping the other awake, keyboard and mouse across, renaming and unpairing OK");
+  console.log(
+    "sync: pairing, remote switch, shared screen, shared names, keep awake for all, a profile keeping the other awake, keyboard and mouse across, clipboard across, renaming and unpairing OK",
+  );
 } finally {
   for (const side of launched) {
     if (side.child.exitCode === null && side.child.signalCode === null && side.child.pid) {

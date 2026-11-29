@@ -86,6 +86,9 @@ const api = [
   "getInput",
   "setInput",
   "onInput",
+  "getClipboard",
+  "setClipboard",
+  "onClipboard",
 ];
 
 async function openAndClose(theme, scenario = "monitors") {
