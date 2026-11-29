@@ -1,0 +1,324 @@
+import { randomUUID } from "node:crypto";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  HeldInput,
+  acceleratorKeys,
+  backSide,
+  defaultInput,
+  entryPoint,
+  inputMessage,
+  inputSettings,
+  matchesAccelerator,
+  remoteMove,
+  returnPoint,
+  type Crossing,
+  type InputMessage,
+  type InputSettings,
+  type InputState,
+  type InputView,
+  type KeyStroke,
+  type MouseButton,
+  type Point,
+  type Portal,
+  type ScreenRect,
+  type Side,
+} from "../shared/input";
+import type { CaptureEvent, Zones } from "./inputWorker";
+
+/** The hooks of the computer in use (the input process in the app, a script in tests). */
+export interface CaptureSystem {
+  start(listener: (event: CaptureEvent) => void): void;
+  zones(zones: Zones): void;
+  forward(park: Point): void;
+  stop(place: Point | null): void;
+  arm(on: boolean): void;
+  close(): void;
+}
+/** Plays events on the computer receiving them (SendInput in the app, a record in tests). */
+export interface InjectSystem {
+  screens(): ScreenRect[];
+  cursor(): Point;
+  move(point: Point): void;
+  button(button: MouseButton, down: boolean): void;
+  wheel(delta: number, horizontal: boolean): void;
+  key(key: KeyStroke, down: boolean): void;
+}
+export interface InputPeer {
+  id: string;
+  name: string;
+  online: boolean;
+  /** It takes keyboard and mouse from paired computers. */
+  accepts: boolean;
+}
+export interface InputHooks {
+  peers(): InputPeer[];
+  send(peerId: string, message: InputMessage): boolean;
+  /** This computer's screens and the ones among them that show a paired computer. */
+  screens(): { screens: ScreenRect[]; portals: Portal[] };
+  /** The paired computer every screen shows now, when none shows this one. */
+  follow(): string | null;
+  homeAccelerator(): string | null;
+  bringHome(): void;
+  publish(view: InputView): void;
+}
+const answerMs = 2_000;
+
+// DeskSwitch Input on this computer: settings in input.json, at most one session at a time, sending or receiving.
+// Sending, every event goes to the other computer and nothing reaches this one; the session ends when the other gives
+// the cursor back through its edge, when it refuses or does not answer, when a screen shows this computer again
+// (following), on the way home combination or when the connection drops. Receiving, everything held down is released
+// whenever the session ends. close() ends both and stops the hooks; it tolerates repeated calls.
+export class InputService {
+  private settings: InputSettings = defaultInput;
+  private state: InputState = { role: "idle" };
+  private session: { sid: string; crossing: Crossing | null; events: number; answer: ReturnType<typeof setTimeout> | null } | null = null;
+  private receiving: { sid: string; back: Side | null; screens: ScreenRect[]; held: HeldInput; events: number } | null = null;
+  private capturing = false;
+  private problem: InputView["problem"] = null;
+  private last: InputView["last"] = null;
+  private portals: Portal[] = [];
+  private readonly keysDown = new Set<number>();
+  private saving: Promise<unknown> = Promise.resolve();
+  private closed = false;
+  private readonly file: string;
+
+  constructor(
+    folder: string,
+    private readonly capture: CaptureSystem,
+    private readonly inject: InjectSystem,
+    private readonly hooks: InputHooks,
+  ) {
+    this.file = join(folder, "input.json");
+  }
+
+  async start() {
+    try {
+      this.settings = inputSettings(JSON.parse(await readFile(this.file, "utf8"))) ?? defaultInput;
+    } catch {}
+    if (!this.closed) this.apply();
+  }
+
+  view(): InputView {
+    const peers = this.hooks.peers();
+    const name = (id: string) => peers.find((peer) => peer.id === id)?.name ?? "";
+    return {
+      settings: this.settings,
+      state: this.state,
+      portals: this.portals.map((portal) => ({ screen: portal.screen.id, model: portal.screen.name ?? "", peer: portal.peer, name: name(portal.peer) })),
+      problem: this.problem,
+      last: this.last,
+    };
+  }
+  sending() {
+    return this.state.role === "sending";
+  }
+  /** This computer takes keyboard and mouse: paired computers learn it with the rest of its state. */
+  accepts() {
+    return this.settings.mode !== "off";
+  }
+
+  async update(patch: unknown) {
+    const next = inputSettings({ ...this.settings, ...(patch && typeof patch === "object" ? patch : {}) });
+    if (!next) throw new Error("Invalid input settings");
+    await this.persist(next);
+    if (next.mode === "off") this.endReceiving(true);
+    this.apply();
+    return this.view();
+  }
+
+  /** Something the routes depend on changed: screens, their computers, paired computers coming and going. */
+  refresh() {
+    if (this.closed) return;
+    const peers = this.hooks.peers();
+    const live = (id: string) => peers.some((peer) => peer.id === id && peer.online && peer.accepts);
+    if (this.state.role === "sending" && !live(this.state.peer)) this.endSending(null);
+    if (this.state.role === "receiving" && !peers.some((peer) => peer.id === (this.state as { peer: string }).peer && peer.online)) this.endReceiving(false);
+    const { screens, portals } = this.hooks.screens();
+    this.portals = portals.filter((portal) => live(portal.peer));
+    if (this.capturing) {
+      const neighbors = Object.entries(this.settings.neighbors)
+        .filter(([id]) => live(id))
+        .map(([peer, side]) => ({ peer, side }));
+      this.capture.zones({ screens, portals: this.portals, neighbors });
+      const follow = this.settings.follow ? this.hooks.follow() : null;
+      if (this.state.role === "sending" && this.state.how === "follow" && !follow) this.endSending(null);
+      this.capture.arm(this.state.role === "idle" && !!follow && live(follow));
+    }
+    this.publish();
+  }
+
+  /** A message from a paired computer's session. */
+  message(peerId: string, raw: unknown) {
+    const message = inputMessage(raw);
+    if (!message || this.closed) return;
+    if (message.t === "input-enter") return this.enter(peerId, message.sid, message.entry);
+    if (message.t === "input-entered" || message.t === "input-leave") {
+      if (this.state.role !== "sending" || this.state.peer !== peerId || this.session?.sid !== message.sid) return;
+      if (message.t === "input-entered") {
+        if (this.session.answer) clearTimeout(this.session.answer);
+        this.session.answer = null;
+        if (!message.ok) this.endSending(null);
+        return;
+      }
+      const { crossing } = this.session;
+      const { screens } = this.hooks.screens();
+      return this.endSending(crossing ? returnPoint(screens, this.portals, crossing, message.ratio) : null, false);
+    }
+    const receiving = this.receiving;
+    if (!receiving || this.state.role !== "receiving" || this.state.peer !== peerId || receiving.sid !== message.sid) return;
+    receiving.events++;
+    if (message.t === "input-move") {
+      const moved = remoteMove(receiving.screens, this.inject.cursor(), message.dx, message.dy, receiving.back);
+      if ("to" in moved) return this.inject.move(moved.to);
+      this.hooks.send(peerId, { t: "input-leave", sid: message.sid, ratio: moved.leave.ratio });
+      return this.endReceiving(false);
+    }
+    if (message.t === "input-button") {
+      receiving.held.button(message.button, message.down);
+      return this.inject.button(message.button, message.down);
+    }
+    if (message.t === "input-wheel") return this.inject.wheel(message.delta, message.horizontal);
+    if (message.t === "input-key") {
+      receiving.held.key(message.key, message.down);
+      return this.inject.key(message.key, message.down);
+    }
+    if (message.t === "input-release") this.endReceiving(false);
+  }
+
+  /** A paired computer's session closed. */
+  peerGone(peerId: string) {
+    if (this.state.role === "sending" && this.state.peer === peerId) this.endSending(null);
+    if (this.state.role === "receiving" && this.state.peer === peerId) this.endReceiving(false);
+    this.refresh();
+  }
+
+  close() {
+    if (this.closed) return;
+    if (this.state.role === "sending") this.endSending(null);
+    this.endReceiving(true);
+    this.closed = true;
+    this.capture.close();
+    this.capturing = false;
+  }
+
+  private apply() {
+    const capture = this.settings.mode === "both";
+    if (capture && !this.capturing) {
+      this.capturing = true;
+      this.problem = null;
+      this.capture.start((event) => this.captured(event));
+    } else if (!capture && this.capturing) {
+      if (this.state.role === "sending") this.endSending(null);
+      this.capture.close();
+      this.capturing = false;
+    }
+    this.refresh();
+  }
+
+  private captured(event: CaptureEvent) {
+    if (this.closed) return;
+    if (event.k === "failed") {
+      this.problem = "capture";
+      this.capturing = false;
+      return this.publish();
+    }
+    if (event.k === "ready") return this.refresh();
+    if (event.k === "cross") return this.beginSending(event.crossing.peer, event.crossing.entry.kind === "screen" ? "screen" : "side", event.crossing);
+    if (event.k === "touch") {
+      const target = this.settings.follow ? this.hooks.follow() : null;
+      if (!target) return this.capture.stop(null);
+      return this.beginSending(target, "follow", null);
+    }
+    if (this.state.role !== "sending" || !this.session) return;
+    const { peer } = this.state;
+    const sid = this.session.sid;
+    this.session.events++;
+    if (event.k === "delta") return void this.hooks.send(peer, { t: "input-move", sid, dx: event.dx, dy: event.dy });
+    if (event.k === "button") return void this.hooks.send(peer, { t: "input-button", sid, button: event.button, down: event.down });
+    if (event.k === "wheel") return void this.hooks.send(peer, { t: "input-wheel", sid, delta: event.delta, horizontal: event.horizontal });
+    // The way home, among the keys being sent: everything back to this computer, the screens too.
+    if (event.down && matchesAccelerator(acceleratorKeys(this.hooks.homeAccelerator()), event.key.vk, this.keysDown)) {
+      this.endSending(null);
+      return this.hooks.bringHome();
+    }
+    if (event.down) this.keysDown.add(event.key.vk);
+    else this.keysDown.delete(event.key.vk);
+    this.hooks.send(peer, { t: "input-key", sid, key: event.key, down: event.down });
+  }
+
+  private beginSending(peerId: string, how: "screen" | "side" | "follow", crossing: Crossing | null) {
+    const peer = this.hooks.peers().find((item) => item.id === peerId && item.online && item.accepts);
+    if (this.state.role !== "idle" || !peer) return this.capture.stop(crossing?.park ?? null);
+    const sid = randomUUID().slice(0, 18);
+    this.keysDown.clear();
+    this.session = {
+      sid,
+      crossing,
+      events: 0,
+      // A computer that never answers gets nothing more: the cursor comes back.
+      answer: setTimeout(() => this.endSending(null), answerMs),
+    };
+    this.state = { role: "sending", peer: peer.id, name: peer.name, how, since: Date.now() };
+    if (!this.hooks.send(peer.id, { t: "input-enter", sid, entry: crossing?.entry ?? { kind: "follow" } })) return this.endSending(null);
+    this.publish();
+  }
+
+  /** Back to this computer: the cursor at `place`, or where it waited. The other side is told unless it ended it. */
+  private endSending(place: Point | null, tell = true) {
+    if (this.state.role !== "sending" || !this.session) return;
+    const { peer, name } = this.state;
+    if (this.session.answer) clearTimeout(this.session.answer);
+    if (tell) this.hooks.send(peer, { t: "input-release", sid: this.session.sid });
+    this.capture.stop(place ?? this.session.crossing?.park ?? null);
+    this.last = { name, role: "sent", events: this.session.events, ended: Date.now() };
+    this.session = null;
+    this.keysDown.clear();
+    this.state = { role: "idle" };
+    this.refresh();
+  }
+
+  private enter(peerId: string, sid: string, entry: Parameters<typeof entryPoint>[1]) {
+    const peer = this.hooks.peers().find((item) => item.id === peerId);
+    if (!peer || this.settings.mode === "off" || this.state.role === "sending") return void this.hooks.send(peerId, { t: "input-entered", sid, ok: false });
+    this.endReceiving(false);
+    const screens = this.inject.screens();
+    this.receiving = { sid, back: backSide(entry), screens, held: new HeldInput(), events: 0 };
+    this.state = { role: "receiving", peer: peer.id, name: peer.name, since: Date.now() };
+    this.inject.move(entryPoint(screens, entry));
+    this.hooks.send(peerId, { t: "input-entered", sid, ok: true });
+    this.publish();
+  }
+
+  /** Releases whatever the other computer left held down. */
+  private endReceiving(quiet: boolean) {
+    const receiving = this.receiving;
+    if (!receiving) return;
+    const { keys, buttons } = receiving.held.drain();
+    for (const key of keys) this.inject.key(key, false);
+    for (const button of buttons) this.inject.button(button, false);
+    if (this.state.role === "receiving") this.last = { name: this.state.name, role: "received", events: receiving.events, ended: Date.now() };
+    this.receiving = null;
+    this.state = { role: "idle" };
+    if (!quiet) this.publish();
+  }
+
+  private publish() {
+    if (!this.closed) this.hooks.publish(this.view());
+  }
+
+  private persist(next: InputSettings) {
+    this.settings = next;
+    const job = this.saving.then(async () => {
+      const temporary = `${this.file}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(temporary, JSON.stringify(next), "utf8");
+        await rename(temporary, this.file);
+      } finally {
+        await rm(temporary, { force: true });
+      }
+    });
+    this.saving = job.catch(() => {});
+    return job;
+  }
+}

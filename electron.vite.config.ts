@@ -2,7 +2,7 @@ import { defineConfig } from "electron-vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
-  main: { build: { rollupOptions: { input: { index: "src/main/index.ts", monitorWorker: "src/main/monitorWorker.ts", pictureWorker: "src/main/pictureWorker.ts" }, external: ["koffi", "electron-updater"] } } },
+  main: { build: { rollupOptions: { input: { index: "src/main/index.ts", monitorWorker: "src/main/monitorWorker.ts", pictureWorker: "src/main/pictureWorker.ts", inputWorker: "src/main/inputWorker.ts" }, external: ["koffi", "electron-updater"] } } },
   preload: {},
   renderer: {
     server: { host: "127.0.0.1" },

@@ -4,11 +4,13 @@ import { awakeMessages } from "./messages/awake";
 import { shortcutMessages } from "./messages/shortcuts";
 import { computerMessages } from "./messages/computer";
 import { profileMessages } from "./messages/profiles";
+import { inputMessages } from "./messages/input";
 
 const corePt = {
   profileShortcut: "Atalho global",
-  cursorPreview: "Prévia de passagem do cursor",
-  cursorPreviewHint: "Os traços indicam bordas em comum na disposição do Windows. O destino usa a associação da entrada confirmada. Esta é só uma simulação.",
+  cursorPreview: "Passagem do cursor",
+  cursorPreviewHint:
+    "Os traços indicam bordas em comum na disposição do Windows; o destino é o computador da entrada confirmada. Com Teclado e mouse ligado em Configurações, o cursor passa por essas bordas para o computador da outra tela.",
   cursorNoNeighbor: "Nenhuma tela compartilha uma borda com a selecionada.",
   cursorSelect: "Selecione uma tela que apareça no mapa.",
   cursorLeft: "Esquerda",
@@ -232,8 +234,9 @@ const corePt = {
 };
 const coreEn = {
   profileShortcut: "Global shortcut",
-  cursorPreview: "Cursor crossing preview",
-  cursorPreviewHint: "Dashed lines show shared edges in the Windows layout. The destination uses the confirmed input assignment. This is a preview only.",
+  cursorPreview: "Cursor crossing",
+  cursorPreviewHint:
+    "Dashed lines show shared edges in the Windows layout; the destination is the computer of the confirmed input. With Keyboard and mouse on in Settings, the cursor crosses those edges to the computer on the other screen.",
   cursorNoNeighbor: "No display shares an edge with the selected display.",
   cursorSelect: "Select a display shown on the map.",
   cursorLeft: "Left",
@@ -457,9 +460,9 @@ const coreEn = {
 } satisfies Record<keyof typeof corePt, string>;
 
 // Newer areas keep their messages in their own files; the test checks that no key appears in two of them.
-export const messageGroups = [{ ptBR: corePt, en: coreEn }, levelMessages, trayMessages, awakeMessages, shortcutMessages, computerMessages, profileMessages];
-const ptBR = { ...corePt, ...levelMessages.ptBR, ...trayMessages.ptBR, ...awakeMessages.ptBR, ...shortcutMessages.ptBR, ...computerMessages.ptBR, ...profileMessages.ptBR };
-const en = { ...coreEn, ...levelMessages.en, ...trayMessages.en, ...awakeMessages.en, ...shortcutMessages.en, ...computerMessages.en, ...profileMessages.en } satisfies Record<
+export const messageGroups = [{ ptBR: corePt, en: coreEn }, levelMessages, trayMessages, awakeMessages, shortcutMessages, computerMessages, profileMessages, inputMessages];
+const ptBR = { ...corePt, ...levelMessages.ptBR, ...trayMessages.ptBR, ...awakeMessages.ptBR, ...shortcutMessages.ptBR, ...computerMessages.ptBR, ...profileMessages.ptBR, ...inputMessages.ptBR };
+const en = { ...coreEn, ...levelMessages.en, ...trayMessages.en, ...awakeMessages.en, ...shortcutMessages.en, ...computerMessages.en, ...profileMessages.en, ...inputMessages.en } satisfies Record<
   keyof typeof ptBR,
   string
 >;

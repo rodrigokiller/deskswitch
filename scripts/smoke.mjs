@@ -83,6 +83,9 @@ const api = [
   "restoreComeback",
   "bringScreensHome",
   "dismissComeback",
+  "getInput",
+  "setInput",
+  "onInput",
 ];
 
 async function openAndClose(theme, scenario = "monitors") {

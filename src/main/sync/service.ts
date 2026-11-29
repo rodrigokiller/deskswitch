@@ -15,11 +15,15 @@ import { isAwakeManual, type AwakeManual, type AwakeSummary } from "../../shared
 // Sync is turned off, and both tolerate repeated calls.
 
 export interface SyncHooks {
-  localState(): Promise<{ monitors: SyncMonitor[]; computers: SyncComputer[]; awake?: AwakeSummary }>;
+  localState(): Promise<{ monitors: SyncMonitor[]; computers: SyncComputer[]; awake?: AwakeSummary; input?: { accepts: boolean } }>;
   runSwitch(physical: string, input: number): Promise<SwitchStatus>;
   /** A paired computer set Keep awake on this one; true when it took. */
   runAwake?(manual: AwakeManual): Promise<boolean>;
   publish(view: SyncView): void;
+  /** DeskSwitch Input: a keyboard and mouse message from a paired computer. */
+  input?(peerId: string, message: Message): void;
+  /** A paired computer's session closed. */
+  peerGone?(peerId: string): void;
 }
 export interface SyncNetwork {
   /** 0.0.0.0 on the local network; 127.0.0.1 keeps a test instance off the network (and off the Windows firewall). */
@@ -178,6 +182,11 @@ export class SyncService {
         resolve("deliveryUnknown");
       }
     });
+  }
+
+  /** DeskSwitch Input: a message on the open session with a paired computer; false when there is none. */
+  sendInput(peerId: string, message: Message) {
+    return this.sessions.get(peerId)?.send(message) ?? false;
   }
 
   /** Asks a paired computer to set its Keep awake; false when it did not answer or refused. */
@@ -371,6 +380,7 @@ export class SyncService {
       if (this.sessions.get(hello.id) !== channel) return;
       this.sessions.delete(hello.id);
       this.states.delete(hello.id);
+      this.hooks.peerGone?.(hello.id);
       this.publish();
     });
     const peer = this.settings!.peers.find((item) => item.id === hello.id);
@@ -423,6 +433,7 @@ export class SyncService {
       this.awakeRequests.delete(message.req as string);
       request.resolve(message.done === true);
     } else if (message.t === "unpair") void this.forget(peerId);
+    else if (message.t.startsWith("input-")) this.hooks.input?.(peerId, message);
   }
 
   private async forget(peerId: string) {

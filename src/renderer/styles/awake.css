@@ -184,3 +184,35 @@ select.field {
 .awake-hours .field::-webkit-calendar-picker-indicator {
   opacity: 0.6;
 }
+/* Keyboard and mouse: each paired computer on its own ruled line, with where it sits on the right. */
+.input-settings h3.label {
+  margin-top: 6px;
+}
+.input-state {
+  margin: 0;
+}
+.input-peers,
+.input-portals {
+  border-bottom: 1px solid var(--line);
+}
+.input-peers li,
+.input-portals li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 38px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.input-peer {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.input-peers .field {
+  width: 180px;
+}

@@ -10,6 +10,7 @@ import {
   preferenceChannels,
   quickChannels,
   comebackChannels,
+  inputChannels,
   syncChannels,
   updateChannels,
   versionChannel,
@@ -83,5 +84,8 @@ const api: DeskSwitchApi = {
   restoreComeback: () => ipcRenderer.invoke(comebackChannels.restore),
   bringScreensHome: () => ipcRenderer.invoke(comebackChannels.home),
   dismissComeback: () => ipcRenderer.invoke(comebackChannels.dismiss),
+  getInput: () => ipcRenderer.invoke(inputChannels.view),
+  setInput: (patch) => ipcRenderer.invoke(inputChannels.set, patch),
+  onInput: (callback) => subscribe(inputChannels.changed, callback),
 };
 contextBridge.exposeInMainWorld("api", api);

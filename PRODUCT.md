@@ -126,12 +126,24 @@ Teste relatado pelo proprietário com ControlMyMonitor: a troca de entrada funci
 - Usa o pedido de energia do Windows (powerSaveBlocker do Electron), que some quando o app sai. Instâncias de teste nunca fazem esse pedido.
 - Cada instância decide por si. Com a Sincronização, **Todos** envia o mesmo modo manual aos pareados conectados, e cada um responde; os gatilhos e as proteções ficam em cada computador. Cada computador mostra o estado dos outros.
 
+## Teclado e mouse (DeskSwitch Input)
+
+- Desligado por padrão. Em cada computador: **Desligado**, **Só receber** (outros computadores pareados usam este) ou **Enviar e receber** (o teclado e o mouse deste computador também vão para os outros). Só entre computadores pareados, pela conexão cifrada da Sincronização; cada computador diz aos pareados se recebe.
+- Três caminhos, que podem conviver:
+  - **Pelas telas:** uma tela da disposição deste computador cuja entrada confirmada tem o nome de um computador pareado leva a ele. O cursor aparece no outro computador na mesma tela física (pela chave do EDID), no mesmo ponto; se ele não vê essa tela, pela borda por onde o cursor entrou.
+  - **Pelo lado:** o proprietário diz onde cada pareado fica (esquerda, direita, acima, abaixo); empurrar o cursor além dessa borda externa passa para ele, na mesma proporção da borda.
+  - **Seguindo as telas:** quando nenhuma tela mostra mais este computador (por exemplo, um monitor que trocou de entrada sozinho), o primeiro toque no teclado ou no mouse vai para o computador que as telas mostram. Não segue se alguma tela estiver numa entrada confirmada sem nome.
+- Quem recebe é dono do próprio cursor e devolve o controle quando o cursor sai pela borda por onde entrou. Quem envia segura os eventos (nada chega aos próprios programas) e mantém o cursor parado onde saiu.
+- Segurança e falhas: uma sessão por vez; se o outro não responde em 2 s, o controle volta; se a conexão cai, quem recebia solta as teclas e os botões que estavam apertados; `Ctrl+Alt+Shift+Home` (o atalho de trazer as telas) volta tudo, inclusive as telas. Não passa enquanto um botão do mouse está apertado.
+- Limites do Windows: teclas enviadas não chegam à tela de bloqueio, ao Ctrl+Alt+Del nem a janelas de administrador do outro computador (o DeskSwitch roda sem privilégios). Enviando, este computador conta como ausente para o Voltar ao computador.
+- Instâncias de teste nunca instalam os hooks nem pressionam teclas na área de trabalho do proprietário: um substituto faz uma viagem com roteiro e outro só registra.
+
 ## Fora do escopo
 
 - Acesso remoto.
 - Captura ou transmissão de tela.
 - Compartilhamento de arquivos e área de transferência.
-- **DeskSwitch Input** é uma ideia futura e separada: compartilhar teclado e mouse entre computadores autorizados de acordo com a distribuição das telas. O aplicativo local e as funções de vídeo devem continuar independentes dos módulos de rede. Não implementar rede nem captura de entrada nesta etapa.
+- Área de transferência e arrastar arquivos entre computadores (o DeskSwitch Input leva só teclado e mouse).
 - Serviços em nuvem.
 
 ## Stack

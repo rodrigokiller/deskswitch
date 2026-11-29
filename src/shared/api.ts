@@ -9,6 +9,7 @@ import type { ImageFeature, ImageLevels, ImageResult } from "./imageLevels";
 import type { AwakeManual, AwakeSettings, AwakeView } from "./awake";
 import type { AppShortcutAction, AppShortcuts } from "./shortcuts";
 import type { ComebackMode, ComebackView } from "./comeback";
+import type { InputSettings, InputView } from "./input";
 export const profileChannels = {
   list: "profiles:list",
   save: "profiles:save",
@@ -39,6 +40,7 @@ export const quickChannels = { size: "quick:size", hide: "quick:hide", openMain:
 export const awakeChannels = { view: "awake:view", set: "awake:set", update: "awake:update", changed: "awake:changed", programs: "awake:programs" } as const;
 export const preferenceChannels = { get: "preferences:get", set: "preferences:set", changed: "preferences:changed", shortcut: "preferences:shortcut", pause: "shortcuts:pause" } as const;
 export const pictureChannels = { read: "picture:read", set: "picture:set" } as const;
+export const inputChannels = { view: "input:view", set: "input:set", changed: "input:changed" } as const;
 export const comebackChannels = { view: "comeback:view", changed: "comeback:changed", restore: "comeback:restore", home: "comeback:home", dismiss: "comeback:dismiss" } as const;
 export const syncChannels = {
   view: "sync:view",
@@ -173,4 +175,7 @@ export interface DeskSwitchApi {
   /** Every screen to this computer: the input named after it, or the one it showed when the owner left. */
   bringScreensHome(): Promise<void>;
   dismissComeback(): Promise<void>;
+  getInput(): Promise<InputView>;
+  setInput(patch: Partial<InputSettings>): Promise<InputView>;
+  onInput(callback: (view: InputView) => void): () => void;
 }

@@ -6,6 +6,7 @@ import type { Updates } from "./useUpdates";
 import type { Sync } from "./useSync";
 import { SyncSettings } from "./SyncSettings";
 import { ComputerSettings } from "./ComputerSettings";
+import { InputSettings } from "./InputSettings";
 import { WindowSettings } from "./WindowSettings";
 import { ShortcutSettings } from "./ShortcutSettings";
 import { usePreferenceView } from "./usePreferences";
@@ -115,6 +116,7 @@ export function Settings({
         <ShortcutSettings prefs={prefs} profiles={profiles} text={text} />
         <AwakeSettings awake={awake} sync={sync.view} text={text} />
         <SyncSettings sync={sync} text={text} />
+        <InputSettings sync={sync.view} text={text} />
         <section className="block">
           <h2 className="label">{text.about}</h2>
           <div className="about">

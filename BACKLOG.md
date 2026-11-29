@@ -16,8 +16,3 @@ Ideias aprovadas ou guardadas pelo proprietário para depois. Um item daqui só 
 
 - **Assinar o instalador.** Sem um certificado de assinatura de código, o Windows mostra o aviso do SmartScreen na instalação e nas atualizações.
 - **Perceber trocas de fora enquanto você usa o PC.** Hoje o Voltar ao computador só confere ao voltar. Ler as entradas de tempos em tempos também durante o uso mostraria uma troca feita pelos botões do monitor ou um cabo solto na hora.
-
-## DeskSwitch Input
-
-- **Teclado e mouse seguem a tela.** Quando uma troca feita fora do DeskSwitch (o monitor sozinho, os botões dele, um cabo solto) levar todas as telas para outro computador, o Input deve entregar teclado e mouse a ele, para o proprietário conseguir clicar no DeskSwitch de lá e voltar. Pedido em 29/11/2026.
-- **Input e Voltar ao computador.** Com o teclado e o mouse do PC controlando o notebook, mexer neles não pode contar como voltar ao PC.

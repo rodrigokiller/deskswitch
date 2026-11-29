@@ -25,6 +25,8 @@ async function launch(name, topology, index, theme) {
     DESKSWITCH_SYNC_DISCOVERY_PORT: String(base + 10 + index),
     DESKSWITCH_SYNC_TARGETS: `127.0.0.1:${base + 10 + (1 - index)}`,
     DESKSWITCH_SYNC_NAME: name,
+    // The Desktop's keyboard and mouse stand-in plays one scripted trip to the computer on its right.
+    ...(index === 0 ? { DESKSWITCH_TEST_INPUT: "play" } : {}),
   };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ELECTRON_RENDERER_URL;
@@ -52,6 +54,15 @@ async function launch(name, topology, index, theme) {
   await page.getByRole("button", { name: "Português do Brasil" }).click();
   side.page = page;
   return side;
+}
+// Asks the page until the answer is true. waitForFunction would take a returned Promise as true at once.
+async function until(page, question, timeout = 20000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    if (await page.evaluate(question)) return;
+    await page.waitForTimeout(200);
+  }
+  throw new Error(`Timed out waiting for: ${question}`);
 }
 const shot = async (page, file) => {
   await page.waitForTimeout(250);
@@ -135,9 +146,34 @@ try {
   await b.page.evaluate(() => window.api.setAwake({ mode: "off" }, false));
   await a.page.evaluate(() => window.api.removeProfile("notebook"));
 
+  // DeskSwitch Input: the Notebook only takes keyboard and mouse; the Desktop sends and places it on its right. The
+  // Desktop's stand-in pushes past its right edge, moves, clicks, types "a" and pushes back past the Notebook's left
+  // edge. Neither side hooks or presses anything on this desktop.
+  await b.page.locator(".tab").nth(3).click();
+  const inputB = b.page.locator(".input-settings");
+  await inputB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Só receber", exact: true }).click();
+  await a.page.locator(".tab").nth(3).click();
+  const inputA = a.page.locator(".input-settings");
+  await inputA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Enviar e receber", exact: true }).click();
+  const where = inputA.getByRole("combobox", { name: "Onde fica: Notebook" });
+  await where.waitFor({ timeout: 15000 });
+  await until(a.page, () => window.api.getSyncView().then((view) => view.peers.some((peer) => peer.state?.input?.accepts)), 15000);
+  await where.selectOption("right");
+  await until(b.page, () => window.api.getInput().then((view) => view.last?.role === "received" && view.state.role === "idle"), 20000);
+  const received = await b.page.evaluate(() => window.api.getInput());
+  assert.equal(received.last.name, "Desktop");
+  assert.equal(received.last.events, 7);
+  await until(a.page, () => window.api.getInput().then((view) => view.last?.role === "sent" && view.state.role === "idle"), 15000);
+  await inputA.getByText("Última vez enviado para Notebook:").waitFor();
+  await inputB.getByText("Última vez recebido de Desktop:").waitFor();
+  await inputA.scrollIntoViewIfNeeded();
+  await shot(a.page, "input-settings-light");
+  await inputA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligado", exact: true }).click();
+  await inputB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligado", exact: true }).click();
+
   // A new name for the Notebook reaches the Desktop: the sessions start again and greet with it.
   assert.equal(await b.page.evaluate(() => window.api.renameComputer("Notebook pessoal").then((view) => view.me.name)), "Notebook pessoal");
-  await a.page.waitForFunction(() => window.api.getSyncView().then((view) => view.peers.some((peer) => peer.name === "Notebook pessoal" && peer.online)), null, { timeout: 20000, polling: 250 });
+  await until(a.page, () => window.api.getSyncView().then((view) => view.peers.some((peer) => peer.name === "Notebook pessoal" && peer.online)), 20000);
 
   // Unpairing on one side removes the pairing on both.
   await a.page.locator(".tab").nth(3).click();
@@ -149,7 +185,7 @@ try {
     await side.page.evaluate(() => setTimeout(() => window.close(), 0));
     assert.equal((await side.exit)[0], 0);
   }
-  console.log("sync: pairing, remote switch, shared screen, shared names, keep awake for all, a profile keeping the other awake, renaming and unpairing OK");
+  console.log("sync: pairing, remote switch, shared screen, shared names, keep awake for all, a profile keeping the other awake, keyboard and mouse across, renaming and unpairing OK");
 } finally {
   for (const side of launched) {
     if (side.child.exitCode === null && side.child.signalCode === null && side.child.pid) {

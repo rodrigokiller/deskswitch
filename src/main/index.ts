@@ -4,6 +4,7 @@ import {
   aliasChannels,
   awakeChannels,
   comebackChannels,
+  inputChannels,
   chromeChannel,
   profileChannels,
   displayChannels,
@@ -46,6 +47,9 @@ import { AwakeService, type AwakeSystem } from "./awake";
 import { awakeDurations, isAwakeManual, liveManual, untilIn, type AwakeManual, type AwakeView } from "../shared/awake";
 import { computerForInput, type InputComputer } from "../shared/inputComputer";
 import { ComebackService, type ComebackSystem } from "./comeback";
+import { InputService } from "./input";
+import { ProcessCapture, RecordedInject, ScriptedCapture } from "./inputCapture";
+import { followTarget, type Portal, type ScreenRect } from "../shared/input";
 import { defaultComeback, isComebackMode, type ComebackView } from "../shared/comeback";
 import { inputLabel, samsungInputLabel } from "../shared/monitor";
 
@@ -91,6 +95,7 @@ async function start() {
   const loginAvailable = app.isPackaged && !profile;
   let locale = resolveLocale(app.getLocale());
   let quitting = false;
+  let input: InputService | null = null;
 
   const service = new MonitorService();
   const picture = new PictureService();
@@ -115,6 +120,7 @@ async function start() {
         knownTimer = null;
         pages.send("quick", displayChannels.knownChanged, displays.known());
         void awake.check();
+        refreshInput();
       }, 300);
     },
     topologyChanged: () => pages.send("main", displayChannels.changed),
@@ -133,7 +139,7 @@ async function start() {
     {
       localState: async () => {
         const [savedAliases, computers] = await Promise.all([aliases.list().catch(() => []), inputComputers.list().catch(() => [])]);
-        return { ...displays.syncState(savedAliases, computers), awake: awake.summary() };
+        return { ...displays.syncState(savedAliases, computers), awake: awake.summary(), input: { accepts: !!input?.accepts() } };
       },
       runAwake: (manual) => awake.setManual(manual).then(() => true),
       runSwitch: async (physical, input) => {
@@ -141,7 +147,12 @@ async function start() {
         if (!display || (profile && !fixture)) return "missingTarget";
         return switchHere(display, input);
       },
-      publish: (view) => pages.send("all", syncChannels.changed, view),
+      publish: (view) => {
+        pages.send("all", syncChannels.changed, view);
+        refreshInput();
+      },
+      input: (peerId, message) => input?.message(peerId, message),
+      peerGone: (peerId) => input?.peerGone(peerId),
     },
     process.env.DESKSWITCH_SYNC_NAME,
   );
@@ -207,7 +218,7 @@ async function start() {
     },
     publish: (view) => {
       pages.send("all", awakeChannels.changed, view);
-      tray?.tooltip(awakeTooltip(view));
+      refreshTooltip();
       sync.localChanged();
     },
   });
@@ -224,7 +235,8 @@ async function start() {
         watch: () => () => {},
       }
     : {
-        idleSeconds: () => powerMonitor.getSystemIdleTime(),
+        // Sending keyboard and mouse to another computer is not being here.
+        idleSeconds: () => (input?.sending() ? 3600 : powerMonitor.getSystemIdleTime()),
         watch: (away, back) => {
           const events = [
             ["lock-screen", away],
@@ -296,7 +308,68 @@ async function start() {
   }
   const clock = (at: number) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
   const awakeTooltip = (view: AwakeView) => (view.state.active ? `DeskSwitch · ${view.state.until !== null ? `${text().awakeOnUntil} ${clock(view.state.until)}` : text().awakeOn}` : "DeskSwitch");
-  // Sync starts only now: the first state it sends to a paired computer carries the Keep awake summary.
+  // DeskSwitch Input. A test instance never hooks the owner's keyboard and mouse nor presses a key on this desktop:
+  // a stand-in plays one scripted trip (DESKSWITCH_TEST_INPUT=play) and another keeps a cursor of its own.
+  const screenRects = (): ScreenRect[] =>
+    displays
+      .targets()
+      .flatMap((target) => (target.bounds && target.bounds.width > 0 ? [{ id: target.id, name: target.name, ...(target.physical ? { physical: target.physical } : {}), ...target.bounds }] : []));
+  const inputPeers = () => sync.view().peers.map((peer) => ({ id: peer.id, name: peer.name, online: peer.online, accepts: !!peer.state?.input?.accepts }));
+  let inputRoutes: { screens: ScreenRect[]; portals: Portal[]; shown: (string | null | undefined)[] } = { screens: [], portals: [], shown: [] };
+  const injectNative = profile ? null : await import("./native/inputInject");
+  input = new InputService(
+    folder,
+    profile ? new ScriptedCapture(process.env.DESKSWITCH_TEST_INPUT === "play") : new ProcessCapture(),
+    injectNative
+      ? {
+          screens: screenRects,
+          cursor: injectNative.cursorPosition,
+          move: (point) => void injectNative.injectMove(point),
+          button: (button, down) => void injectNative.injectButton(button, down),
+          wheel: (delta, horizontal) => void injectNative.injectWheel(delta, horizontal),
+          key: (key, down) => void injectNative.injectKey(key, down),
+        }
+      : new RecordedInject(screenRects),
+    {
+      peers: inputPeers,
+      send: (peerId, message) => sync.sendInput(peerId, message),
+      screens: () => inputRoutes,
+      follow: () => followTarget(inputRoutes.shown, sync.view().me.name, inputPeers()),
+      homeAccelerator: () => preferences.get().shortcuts.home ?? defaultAppShortcuts.home,
+      bringHome: () => void comeback.bringHome(),
+      publish: (view) => {
+        pages.send("all", inputChannels.changed, view);
+        refreshTooltip();
+      },
+    },
+  );
+  // The routes: this computer's screens, the computer each one shows and the paired computer behind that name.
+  let inputJob = Promise.resolve();
+  function refreshInput() {
+    if (!input) return;
+    inputJob = inputJob
+      .then(async () => {
+        const assignments = await allAssignments();
+        const peers = sync.view().peers;
+        const screens = screenRects();
+        const known = displays.known();
+        const shown = known.map((item) => (item.input === null ? undefined : (computerForInput(item.target, item.input, assignments) ?? null)));
+        const portals = known.flatMap((item, index): Portal[] => {
+          const name = shown[index]?.toLocaleLowerCase();
+          const peer = name ? peers.find((candidate) => candidate.name.toLocaleLowerCase() === name) : undefined;
+          const screen = screens.find((rect) => rect.id === item.target.id);
+          return peer && screen ? [{ screen, peer: peer.id }] : [];
+        });
+        inputRoutes = { screens, portals, shown };
+        input?.refresh();
+      })
+      .catch(() => {});
+  }
+  function refreshTooltip() {
+    const state = input?.view().state;
+    tray?.tooltip(state?.role === "sending" ? `DeskSwitch · ${text().inputTooltipSending} ${state.name}` : awakeTooltip(awake.view()));
+  }
+  // Sync starts only now: the first state it sends to a paired computer carries Keep awake and Input.
   void sync.start().catch((error) => console.error("Sync:", error));
   // "All" sends the same manual mode to every connected paired computer; each answers for itself.
   async function setAwake(manual: AwakeManual, everyone: boolean): Promise<AwakeChange> {
@@ -525,6 +598,7 @@ async function start() {
     if (!validInput(input) || !displays.switchablePorts(display).includes(input)) throw new Error("Unlisted input");
     return inputComputers.save(display, input, computer).then((saved) => {
       sync.localChanged();
+      refreshInput();
       return saved;
     });
   });
@@ -592,6 +666,12 @@ async function start() {
   });
   handlers.handle(awakeChannels.update, mainOnly, (patch) => awake.update(patch));
   handlers.handle(awakeChannels.programs, mainOnly, () => awakeSystem.running());
+  handlers.handle(inputChannels.view, mainOnly, () => input!.view());
+  handlers.handle(inputChannels.set, mainOnly, async (patch) => {
+    const view = await input!.update(patch);
+    sync.localChanged();
+    return view;
+  });
   handlers.handle(comebackChannels.view, both, () => comeback.view());
   handlers.handle(comebackChannels.restore, both, () => comeback.restore());
   handlers.handle(comebackChannels.home, both, () => comeback.bringHome());
@@ -673,6 +753,7 @@ async function start() {
     sync.close();
     awake.close();
     comeback.close();
+    input?.close();
     picture.close();
     quick.close();
     tray?.close();
@@ -683,6 +764,7 @@ async function start() {
 
   void awake.start().catch((error) => console.error("Keep awake:", error));
   comeback.start();
+  void input.start().then(refreshInput, () => {});
   window.once("ready-to-show", () => {
     if (!(startHidden && tray)) window.show();
   });
