@@ -13,8 +13,11 @@ export type UpdateStatus =
   | { state: "latest"; at: number }
   /** A newer version is downloading on its own. */
   | { state: "downloading"; version: string; percent: number }
-  /** Downloaded: it installs when the app quits, or now with a restart. */
-  | { state: "ready"; version: string }
+  /** Downloaded and being unpacked beside the installed app. */
+  | { state: "preparing"; version: string; percent: number }
+  /** Downloaded: it installs when the app quits, or now with a restart. `fast` when it was prepared beside the app and
+   * a restart only swaps the folders. */
+  | { state: "ready"; version: string; fast?: true }
   /** Restart and update was pressed: the app is closing for the installer, which opens it again. */
   | { state: "installing"; version: string }
   | { state: "error"; error: UpdateError; at: number };
@@ -24,7 +27,8 @@ export type UpdateEvent =
   | { type: "available"; version: string }
   | { type: "none"; at: number }
   | { type: "progress"; percent: number }
-  | { type: "downloaded"; version: string }
+  | { type: "preparing"; percent: number }
+  | { type: "downloaded"; version: string; fast?: boolean }
   | { type: "error"; message: string; at: number };
 
 const percent = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 0);
@@ -33,7 +37,7 @@ const percent = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.mi
 export function nextUpdate(previous: UpdateStatus, event: UpdateEvent): UpdateStatus {
   if (previous.state === "off" || previous.state === "installing") return previous;
   if (previous.state === "ready" && event.type !== "downloaded") return previous;
-  const downloading = previous.state === "downloading" ? previous : null;
+  const downloading = previous.state === "downloading" || previous.state === "preparing" ? previous : null;
   switch (event.type) {
     case "checking":
       return downloading ?? { state: "checking" };
@@ -43,8 +47,10 @@ export function nextUpdate(previous: UpdateStatus, event: UpdateEvent): UpdateSt
       return downloading ?? { state: "latest", at: event.at };
     case "progress":
       return { state: "downloading", version: downloading?.version ?? "", percent: percent(event.percent) };
+    case "preparing":
+      return { state: "preparing", version: downloading?.version ?? "", percent: percent(event.percent) };
     case "downloaded":
-      return { state: "ready", version: event.version };
+      return { state: "ready", version: event.version, ...(event.fast ? { fast: true as const } : {}) };
     case "error":
       return { state: "error", error: updateError(event.message), at: event.at };
   }

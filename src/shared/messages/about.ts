@@ -21,6 +21,9 @@ const ptBR = {
   updateInstalling: "Fechando para instalar a versão",
   updateInstallingHint: "O DeskSwitch abre sozinho quando terminar.",
   updateInstallingShort: "Instalando",
+  updatePreparing: "Preparando a versão",
+  updatePreparingShort: "Preparando",
+  updateReadyHintFast: "Ela entra quando você fechar o app, ou agora com Reiniciar e atualizar: o DeskSwitch fecha e abre de novo em poucos segundos.",
 };
 
 const en = {
@@ -45,6 +48,9 @@ const en = {
   updateInstalling: "Closing to install version",
   updateInstallingHint: "DeskSwitch opens again by itself when it is done.",
   updateInstallingShort: "Installing",
+  updatePreparing: "Preparing version",
+  updatePreparingShort: "Preparing",
+  updateReadyHintFast: "It goes in when you close the app, or now with Restart and update: DeskSwitch closes and opens again in a few seconds.",
 } satisfies Record<keyof typeof ptBR, string>;
 
 export const aboutMessages = { ptBR, en };

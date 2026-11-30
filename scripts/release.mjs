@@ -9,13 +9,15 @@
 // 1. gh must be logged in and the repository must exist and be public (the updater reads releases without a token).
 // 2. The version in package.json must be newer than the latest release, and README.md must have its notes.
 // 3. Builds with electron-builder (npm run dist) into release/.
-// 4. Creates the release as a draft with the installer, its blockmap and latest.yml, then publishes it, so no app
-//    ever sees a release whose files are still uploading.
+// 4. Zips the app folder with its manifest, for the update prepared beside the installed app (scripts/staged-package.mjs).
+// 5. Creates the release as a draft with the installer, its blockmap, latest.yml, the zip and its manifest, then
+//    publishes it, so no app ever sees a release whose files are still uploading.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { packageStaged } from "./staged-package.mjs";
 
 const root = join(import.meta.dirname, "..");
 const argv = process.argv.slice(2);
@@ -70,6 +72,9 @@ if (!yes) {
 const build = spawnSync(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "dist"], { cwd: root, stdio: "inherit", shell: process.platform === "win32" });
 if (build.status !== 0) die("o build do instalador falhou.");
 for (const file of files) if (!existsSync(file)) die(`o build não gerou ${file}.`);
+const staged = await packageStaged(join(root, "release", "win-unpacked"), join(root, "release"), pkg.version);
+console.log(`Pacote para atualizar ao lado: ${staged.data.file}, ${(staged.data.size / 1024 / 1024).toFixed(1)} MB, ${staged.data.files} entradas.`);
+files.push(staged.zip, staged.manifest);
 
 const folder = mkdtempSync(join(tmpdir(), "deskswitch-release-"));
 const notesFile = join(folder, "notes.md");

@@ -8,6 +8,9 @@ export async function testAbout(page, shot) {
   await end.getByText("Atualizado", { exact: true }).waitFor();
   await shot("status-latest", page.locator(".status"));
   await end.locator(".status-key").click();
+  // Download, then unpacking beside the app, then ready: the bottom bar says each.
+  await end.getByText(/^Preparando 0\.\d+\.0 · 60%$/).waitFor();
+  await shot("status-preparing", page.locator(".status"));
   await end.getByText(/^0\.\d+\.0 pronta para instalar$/).waitFor();
   await shot("status-ready", page.locator(".status"));
 
@@ -16,6 +19,7 @@ export async function testAbout(page, shot) {
   await open();
   await about.getByText(/^0\.\d+\.0 pronta para instalar$/).waitFor();
   await about.getByRole("button", { name: "Reiniciar e atualizar", exact: true }).waitFor();
+  await about.getByText(/abre de novo em poucos segundos/).waitFor();
   await about
     .locator(".about-name .num")
     .getByText(/^Versão [\d.]+ · (instalada|desenvolvimento)$/)

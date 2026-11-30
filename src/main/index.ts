@@ -1,5 +1,5 @@
 import { app, autoUpdater, BrowserWindow, globalShortcut, nativeTheme, powerMonitor, powerSaveBlocker, screen, type MenuItemConstructorOptions } from "electron";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   aliasChannels,
   awakeChannels,
@@ -30,6 +30,7 @@ import { MonitorLocks } from "./monitorLocks";
 import { fixturePicture, fixtureSetPicture } from "./fixturePicture";
 import { imageResult, isDdcFeature, isImageFeature, isLevelValue, noLevels } from "../shared/imageLevels";
 import { ScriptedUpdates, Updates, type UpdateService } from "./updater";
+import { StagedUpdate } from "./stagedUpdate";
 import { aboutInfo, openAboutLink } from "./about";
 import type { UpdateStatus } from "../shared/update";
 import { ProfileStore } from "./profileStore";
@@ -68,6 +69,15 @@ const profile = process.env.DESKSWITCH_TEST_USER_DATA;
 if (profile) app.setPath("userData", profile);
 // One data folder for the development build and the installed app, whatever the launch folder or package name.
 else app.setPath("userData", join(app.getPath("appData"), "DeskSwitch"));
+// Updates: the installed app follows GitHub; a test instance run from a copy of the packaged app can follow a local
+// folder instead (DESKSWITCH_TEST_STAGED_FEED), preparing versions beside that copy and never beside the installed app.
+function updateOptions() {
+  const testFeed = profile && app.isPackaged ? process.env.DESKSWITCH_TEST_STAGED_FEED : undefined;
+  const installed = app.isPackaged && !profile;
+  const cache = testFeed ? join(profile!, "staged-cache") : join(process.env.LOCALAPPDATA ?? app.getPath("temp"), "deskswitch-updater", "staged");
+  const staged = (installed || testFeed) && StagedUpdate.usable() ? new StagedUpdate(dirname(process.execPath), cache) : null;
+  return { installed, staged, ...(testFeed ? { testFeed } : {}) };
+}
 // Started by Windows at sign-in: stay in the tray until called.
 const loginArgs = ["--hidden"];
 const startHidden = process.argv.includes("--hidden");
@@ -135,8 +145,7 @@ async function start() {
   // Only the installed app updates itself; a development build or a test instance has no feed to follow. A test can
   // play a scripted trip instead (DESKSWITCH_TEST_UPDATE=play), which fetches and installs nothing.
   const publishUpdate = (status: UpdateStatus) => pages.send("main", updateChannels.changed, status);
-  const updates: UpdateService =
-    profile && process.env.DESKSWITCH_TEST_UPDATE === "play" ? new ScriptedUpdates(app.getVersion(), publishUpdate) : new Updates(app.isPackaged && !profile, publishUpdate);
+  const updates: UpdateService = profile && process.env.DESKSWITCH_TEST_UPDATE === "play" ? new ScriptedUpdates(app.getVersion(), publishUpdate) : new Updates(updateOptions(), publishUpdate);
   // DeskSwitch Sync stays off until the owner turns it on. A test instance keeps to loopback unless a test sets the host.
   const sync = new SyncService(
     new SyncStore(folder),
@@ -781,6 +790,7 @@ async function start() {
     handlers.dispose();
     shortcuts.close();
     service.close();
+    updates.quitting?.();
     updates.close();
     sync.close();
     awake.close();

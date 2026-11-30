@@ -44,3 +44,14 @@ test("a version being installed stays so whatever the updater says next", () => 
   assert.equal(nextUpdate(installing, { type: "checking" }), installing);
   assert.equal(nextUpdate(installing, { type: "error", message: "net::ERR_INTERNET_DISCONNECTED", at: 1 }), installing);
 });
+
+test("a version prepared beside the app unpacks after the download and is ready to swap", () => {
+  let status = nextUpdate({ state: "idle" }, { type: "available", version: "0.32.0" });
+  status = nextUpdate(status, { type: "progress", percent: 100 });
+  status = nextUpdate(status, { type: "preparing", percent: 40.4 });
+  assert.deepEqual(status, { state: "preparing", version: "0.32.0", percent: 40 });
+  // A check while unpacking does not hide it.
+  assert.equal(nextUpdate(status, { type: "checking" }), status);
+  assert.deepEqual(nextUpdate(status, { type: "downloaded", version: "0.32.0", fast: true }), { state: "ready", version: "0.32.0", fast: true });
+  assert.deepEqual(nextUpdate(status, { type: "downloaded", version: "0.32.0" }), { state: "ready", version: "0.32.0" });
+});

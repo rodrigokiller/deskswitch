@@ -7,6 +7,8 @@ import { Glyph, State, type StateKind } from "./status";
 import type { Updates } from "./useUpdates";
 
 const time = (at: number) => new Date(at).toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit" });
+// Download and unpacking as one bar: the download fills the first half, the unpacking the second.
+const updateProgress = (status: Extract<UpdateStatus, { state: "downloading" | "preparing" }>) => Math.round(status.state === "downloading" ? status.percent / 2 : 50 + status.percent / 2);
 const errorText = (text: Messages) => ({ offline: text.updateErrorOffline, feed: text.updateErrorFeed, corrupt: text.updateErrorCorrupt, disk: text.updateErrorDisk, other: text.updateErrorOther });
 
 // Sobre: the app's own window over the main one. Esc, the close key or a click that starts and ends on the backdrop
@@ -136,6 +138,7 @@ function UpdateRow({ updates, text }: { updates: Updates; text: Messages }) {
     checking: ["running", text.updateChecking],
     latest: ["confirmed", status.state === "latest" ? `${text.updateLatest} ${text.updateCheckedAt}: ${time(status.at)}.` : ""],
     downloading: ["running", status.state === "downloading" ? `${text.updateDownloading} ${status.version} · ${status.percent}%` : ""],
+    preparing: ["running", status.state === "preparing" ? `${text.updatePreparing} ${status.version} · ${status.percent}%` : ""],
     ready: ["pending", status.state === "ready" ? `${status.version} ${text.updateReady}` : ""],
     installing: ["running", status.state === "installing" ? `${text.updateInstalling} ${status.version}. ${text.updateInstallingHint}` : ""],
     error: ["error", status.state === "error" ? errors[status.error] : ""],
@@ -145,7 +148,12 @@ function UpdateRow({ updates, text }: { updates: Updates; text: Messages }) {
     <div className="update-row" role="status">
       <h3 className="label">{text.updates}</h3>
       <State kind={kind}>{label}</State>
-      {status.state === "ready" && !pressed && <p className="fine">{text.updateReadyHint}</p>}
+      {(status.state === "downloading" || status.state === "preparing") && (
+        <div className="update-bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={updateProgress(status)}>
+          <i style={{ transform: `scaleX(${updateProgress(status) / 100})` }} />
+        </div>
+      )}
+      {status.state === "ready" && !pressed && <p className="fine">{status.fast ? text.updateReadyHintFast : text.updateReadyHint}</p>}
       {status.state === "ready"
         ? !pressed && (
             <button
@@ -161,7 +169,7 @@ function UpdateRow({ updates, text }: { updates: Updates; text: Messages }) {
           )
         : status.state !== "off" &&
           status.state !== "installing" && (
-            <button className="btn" type="button" disabled={status.state === "checking" || status.state === "downloading"} onClick={check}>
+            <button className="btn" type="button" disabled={status.state === "checking" || status.state === "downloading" || status.state === "preparing"} onClick={check}>
               {icons.update}
               <span>{text.updateCheck}</span>
             </button>
@@ -193,6 +201,7 @@ export function StatusVersion({ updates, version, text, openAbout }: { updates: 
   let key = null;
   if (status.state === "checking") key = said("running", text.updateChecking);
   else if (status.state === "downloading") key = said("running", `${text.updateDownloading} ${status.version} · ${status.percent}%`, openAbout);
+  else if (status.state === "preparing") key = said("running", `${text.updatePreparingShort} ${status.version} · ${status.percent}%`, openAbout);
   else if (status.state === "installing") key = said("running", `${text.updateInstallingShort} ${status.version}`);
   else if (status.state === "ready")
     key = (
