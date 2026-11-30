@@ -1,7 +1,21 @@
-// Physical identity of a monitor from its EDID: manufacturer, product code and serial. Device paths change from one
-// computer to another (and with the cable); this key is how two paired computers agree they see the same screen.
+// Physical identity of a monitor from its EDID: manufacturer, serial and, when the serial is only a number, the product
+// code. Device paths change from one computer to another (and with the cable); this key is how two paired computers
+// agree they see the same screen.
 
-/** `MFG+product:serial`, for example `SAM7173:HNMX200072`, or null when the EDID gives no serial to tell units apart. */
+/**
+ * The key of the monitor itself, from a key in the `MFG+product:serial` form. Some monitors give each input an EDID of
+ * its own: the bench Samsung answers product 7173 on DisplayPort and 7174 on USB-C, with the same serial. A serial
+ * written as text, with letters and digits, names the unit, so the product code is left out (`SAM:HNMX200072`) and
+ * every input of one monitor shares a key. A serial that is only a number keeps the product code. Keys from a paired
+ * computer on an earlier version, which always carried the product code, come out the same.
+ */
+export function panelKey(physical: string) {
+  const match = /^([A-Z]{3})[0-9A-F]{4}:(.+)$/.exec(physical);
+  const serial = match?.[2] ?? "";
+  return match && serial.length >= 6 && /[A-Za-z]/.test(serial) && /\d/.test(serial) ? `${match[1]}:${serial}` : physical;
+}
+
+/** The monitor's key (see panelKey), or null when the EDID gives no serial to tell units apart. */
 export function physicalIdentity(edid: Uint8Array): string | null {
   if (edid.length < 128) return null;
   const header = [0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00];
@@ -21,5 +35,5 @@ export function physicalIdentity(edid: Uint8Array): string | null {
   }
   const numeric = (edid[12]! | (edid[13]! << 8) | (edid[14]! << 16) | (edid[15]! << 24)) >>> 0;
   if (!serial && !numeric) return null;
-  return `${manufacturer}${product}:${serial || numeric}`;
+  return panelKey(`${manufacturer}${product}:${serial || numeric}`);
 }

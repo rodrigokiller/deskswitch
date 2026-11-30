@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { physicalIdentity } from "./edid";
+import { panelKey, physicalIdentity } from "./edid";
 
 function edid({ vendor = "SAM", product = 0x7173, numeric = 0, serial = "" } = {}) {
   const bytes = new Uint8Array(128);
@@ -19,9 +19,26 @@ function edid({ vendor = "SAM", product = 0x7173, numeric = 0, serial = "" } = {
   return bytes;
 }
 
-test("the serial text names the unit; the product code keeps models apart", () => {
-  assert.equal(physicalIdentity(edid({ serial: "HNMX200072" })), "SAM7173:HNMX200072");
-  assert.equal(physicalIdentity(edid({ vendor: "AUS", product: 0x278f, serial: "M5LMQS123456" })), "AUS278F:M5LMQS123456");
+test("a serial text names the unit, whatever product code the input gives", () => {
+  // The bench Samsung: 7173 on DisplayPort (desktop), 7174 on USB-C (notebook), same serial.
+  assert.equal(physicalIdentity(edid({ serial: "HNMX200072" })), "SAM:HNMX200072");
+  assert.equal(physicalIdentity(edid({ product: 0x7174, serial: "HNMX200072" })), "SAM:HNMX200072");
+  assert.equal(physicalIdentity(edid({ vendor: "AUS", product: 0x278f, serial: "M5LMQS123456" })), "AUS:M5LMQS123456");
+  assert.notEqual(physicalIdentity(edid({ serial: "HNMX200072" })), physicalIdentity(edid({ vendor: "AUS", serial: "HNMX200072" })));
+});
+
+test("a serial without letters or digits, or a short one, keeps the product code", () => {
+  assert.equal(physicalIdentity(edid({ serial: "123456789" })), "SAM7173:123456789");
+  assert.equal(physicalIdentity(edid({ serial: "AB12" })), "SAM7173:AB12");
+  assert.equal(physicalIdentity(edid({ serial: "ABCDEFGH" })), "SAM7173:ABCDEFGH");
+});
+
+test("keys from an earlier version come out as the monitor's key", () => {
+  assert.equal(panelKey("SAM7173:HNMX200072"), "SAM:HNMX200072");
+  assert.equal(panelKey("SAM7174:HNMX200072"), "SAM:HNMX200072");
+  assert.equal(panelKey("SAM:HNMX200072"), "SAM:HNMX200072");
+  assert.equal(panelKey("IVM663A:1153600802"), "IVM663A:1153600802");
+  assert.equal(panelKey("X"), "X");
 });
 
 test("without a serial text, the numeric serial is used", () => {

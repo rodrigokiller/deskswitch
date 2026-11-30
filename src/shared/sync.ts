@@ -1,3 +1,4 @@
+import { panelKey } from "./edid";
 import { validInput } from "./inputSwitch";
 import { isAwakeSummary, type AwakeSummary } from "./awake";
 
@@ -81,7 +82,8 @@ export function peerState(value: unknown): PeerState | null {
     if (!Array.isArray(raw.inputs) || raw.inputs.length > 32 || !raw.inputs.every(validInput)) return null;
     if (raw.switchedAt !== undefined && (typeof raw.switchedAt !== "number" || !Number.isFinite(raw.switchedAt))) return null;
     monitors.push({
-      physical: raw.physical,
+      // A peer on an earlier version sends keys with the product code; they are read as the monitor's key.
+      physical: panelKey(raw.physical as string),
       model: raw.model,
       ...(raw.alias ? { alias: raw.alias as string } : {}),
       input: raw.input as number | null,
@@ -93,7 +95,7 @@ export function peerState(value: unknown): PeerState | null {
   const computers: SyncComputer[] = [];
   for (const raw of item.computers as Record<string, unknown>[]) {
     if (!raw || !text(raw.physical, 96) || !validInput(raw.input) || !text(raw.computer, 64)) return null;
-    computers.push({ physical: raw.physical, input: raw.input as number, computer: raw.computer });
+    computers.push({ physical: panelKey(raw.physical as string), input: raw.input as number, computer: raw.computer });
   }
   if (item.awake !== undefined && !isAwakeSummary(item.awake)) return null;
   const input = item.input as Record<string, unknown> | undefined;

@@ -12,10 +12,10 @@ const fixtureTargets: DisplayTarget[] = [
     bounds: { x: -1080, y: -280, width: 1080, height: 1920 },
     rotation: 2,
     hz: 75,
-    physical: "TST2701:STUDIO27A",
+    physical: "TST:STUDIO27A",
   },
-  { id: "fixture:primary", pathKnown: true, source: "TEST2", name: "Panel 24", connector: 5, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, rotation: 1, hz: 144, physical: "TST2401:PANEL24A" },
-  { id: "fixture:right", pathKnown: true, source: "TEST3", name: "Panel 24", connector: 10, bounds: { x: 1920, y: 0, width: 1920, height: 1080 }, rotation: 1, hz: 60, physical: "TST2401:PANEL24B" },
+  { id: "fixture:primary", pathKnown: true, source: "TEST2", name: "Panel 24", connector: 5, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, rotation: 1, hz: 144, physical: "TST:PANEL24A" },
+  { id: "fixture:right", pathKnown: true, source: "TEST3", name: "Panel 24", connector: 10, bounds: { x: 1920, y: 0, width: 1920, height: 1080 }, rotation: 1, hz: 60, physical: "TST:PANEL24B" },
   {
     id: "fixture:top",
     pathKnown: true,
@@ -25,7 +25,7 @@ const fixtureTargets: DisplayTarget[] = [
     bounds: { x: 240, y: -1080, width: 1920, height: 1080 },
     rotation: 1,
     hz: 165,
-    physical: "TST2501:WIDE25A",
+    physical: "TST:WIDE25A",
     hdr: true,
   },
 ];
@@ -40,9 +40,9 @@ const syncPeerTargets: DisplayTarget[] = [
     bounds: { x: -1080, y: 0, width: 1080, height: 1920 },
     rotation: 2,
     hz: 60,
-    physical: "TST2701:STUDIO27A",
+    physical: "TST:STUDIO27A",
   },
-  { id: "fixture:peer-field", pathKnown: true, source: "PEER2", name: "Field 15", connector: 11, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, rotation: 1, hz: 60, physical: "TST1501:FIELD15A" },
+  { id: "fixture:peer-field", pathKnown: true, source: "PEER2", name: "Field 15", connector: 11, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, rotation: 1, hz: 60, physical: "TST:FIELD15A" },
 ];
 export function fixtureTopology(): DisplayTarget[] {
   if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "error") throw new Error("Simulated enumeration failure");

@@ -153,10 +153,10 @@ test("a raw source without a port list confirms receipt of a code, not a physica
   assert.equal(withReading(raw, inputReading(15, [15, 17], 2)).mappingIssue, null);
 });
 test("the bench Samsung is known by its EDID on DisplayPort, straight or over USB-C, and nowhere else", () => {
-  const samsung = { physical: "SAM7173:HNMX200072", name: "LS27A600U" };
+  const samsung = { physical: "SAM:HNMX200072", name: "LS27A600U" };
   assert.equal(isVerifiedSamsungTarget({ ...samsung, connector: 10 }), true);
   assert.equal(isVerifiedSamsungTarget({ ...samsung, connector: 18 }), true);
   assert.equal(isVerifiedSamsungTarget({ ...samsung, connector: 5 }), false);
-  assert.equal(isVerifiedSamsungTarget({ ...samsung, physical: "SAM7173:HNMX200073", connector: 10 }), false);
+  assert.equal(isVerifiedSamsungTarget({ ...samsung, physical: "SAM:HNMX200073", connector: 10 }), false);
   assert.equal(isVerifiedSamsungTarget({ name: "LS27A600U", connector: 10 }), false);
 });

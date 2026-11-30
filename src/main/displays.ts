@@ -7,6 +7,7 @@ import type { InputComputer } from "../shared/inputComputer";
 import type { KnownDisplay } from "../shared/api";
 import type { SyncComputer, SyncMonitor } from "../shared/sync";
 import { fixtureProbe, fixtureSwitch, fixtureTopology } from "./fixture";
+import { panelKey } from "../shared/edid";
 import { validInput, type InputDestination, type SwitchStatus } from "../shared/inputSwitch";
 import { portEvidence, type DisplayTarget, type InputReadMode, type PortEvidence, type Reading } from "../shared/monitor";
 
@@ -62,7 +63,8 @@ export class Displays {
     return [...this.listedTargets.values()];
   }
   byPhysical(physical: string) {
-    return this.targets().find((candidate) => candidate.physical === physical);
+    const key = panelKey(physical);
+    return this.targets().find((candidate) => candidate.physical === key);
   }
   /** A listed target for a saved association: path, model and connector must all still match. */
   listedComputerTarget(path: unknown, name: unknown, connector: unknown): DisplayTarget {

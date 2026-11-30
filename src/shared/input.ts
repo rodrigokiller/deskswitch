@@ -1,3 +1,4 @@
+import { panelKey } from "./edid";
 import type { Bounds } from "./monitor";
 
 // DeskSwitch Input: one computer's keyboard and mouse work another paired computer. The computer being used captures
@@ -254,7 +255,7 @@ function entry(value: unknown): Entry | null {
   if (!isSide(item.side) || !share(item.ratio)) return null;
   if (item.kind === "side") return { kind: "side", side: item.side, ratio: item.ratio };
   if (item.kind === "screen" && typeof item.physical === "string" && item.physical.length > 0 && item.physical.length <= 96 && share(item.rx) && share(item.ry))
-    return { kind: "screen", side: item.side, ratio: item.ratio, physical: item.physical, rx: item.rx, ry: item.ry };
+    return { kind: "screen", side: item.side, ratio: item.ratio, physical: panelKey(item.physical), rx: item.rx, ry: item.ry };
   return null;
 }
 /** A message from a paired computer, kept only when every field is in shape. */

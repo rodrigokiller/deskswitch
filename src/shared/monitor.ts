@@ -141,7 +141,7 @@ export function vcpInputs(text: string): number[] | null {
 
 // The one Samsung tested on the bench answers 15 and 27 for DisplayPort and USB-C, whatever its list says. USB-C carries
 // DisplayPort: Windows reports it as DisplayPort, or as a USB tunnel over USB4 and Thunderbolt, as on a notebook.
-export const verifiedSamsung = { physical: "SAM7173:HNMX200072", name: "LS27A600U" } as const;
+export const verifiedSamsung = { physical: "SAM:HNMX200072", name: "LS27A600U" } as const;
 const displayPortConnectors = new Set([10, 18]);
 export function isVerifiedSamsungTarget(target: Pick<DisplayTarget, "connector" | "name" | "physical">) {
   return target.physical === verifiedSamsung.physical && target.name === verifiedSamsung.name && displayPortConnectors.has(target.connector);
