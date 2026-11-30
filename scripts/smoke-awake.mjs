@@ -9,6 +9,15 @@ export async function testAwake(page, shot) {
   await latch.click();
   const panel = page.getByRole("dialog", { name: "Manter acordado" });
   await panel.getByText("Repouso normal do Windows").waitFor();
+  // The panel hangs from the title bar, which is the window's drag area, and the drag area is inherited: unless the
+  // panel opts out, Windows takes every real click on it as a drag of the window. A scripted click does not notice,
+  // so the style itself is checked, for the panel and for every control in the bar.
+  const dragged = await page.evaluate(() =>
+    [...document.querySelectorAll(".bar button, .bar input, .bar select, .bar a, .bar [role=dialog]")]
+      .filter((element) => getComputedStyle(element).getPropertyValue("-webkit-app-region") !== "no-drag")
+      .map((element) => `${element.tagName.toLowerCase()}.${element.className}`),
+  );
+  assert.deepEqual(dragged, []);
   await panel.getByRole("button", { name: "1 h", exact: true }).click();
   await page.locator(".awake-btn[data-active]").waitFor();
   await panel.getByText(/^Acordado até \d\d:\d\d$/).waitFor();

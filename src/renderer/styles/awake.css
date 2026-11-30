@@ -45,8 +45,10 @@
   }
 }
 
-/* Its panel, hung under the bar on the right like a drop-down plate. */
+/* Its panel, hung under the bar on the right like a drop-down plate. The bar is the window's drag area and that is
+   inherited: without opting out, Windows would take every click on the panel as a drag of the window. */
 .awake-panel {
+  -webkit-app-region: no-drag;
   position: fixed;
   z-index: 20;
   top: calc(var(--bar) + 6px);
