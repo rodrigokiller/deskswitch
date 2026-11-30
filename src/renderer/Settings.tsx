@@ -1,5 +1,4 @@
 import type { Messages } from "../shared/locale";
-import { Mark } from "./icons";
 import { Segmented } from "./ui";
 import { useComputerDisplay } from "./ComputerDisplay";
 import type { Sync } from "./useSync";
@@ -20,8 +19,6 @@ export function Settings({
   setTheme,
   language,
   setLanguage,
-  version,
-  openAbout,
   sync,
   awake,
   profiles,
@@ -31,8 +28,6 @@ export function Settings({
   setTheme: (value: string) => void;
   language: string;
   setLanguage: (value: string) => void;
-  version: string;
-  openAbout: () => void;
   sync: Sync;
   awake: Awake;
   profiles: ProfileState;
@@ -116,19 +111,6 @@ export function Settings({
         <SyncSettings sync={sync} text={text} />
         <InputSettings sync={sync.view} text={text} />
         <ClipboardSettings sync={sync.view} text={text} />
-        <section className="block">
-          <h2 className="label">{text.about}</h2>
-          <div className="about">
-            <Mark />
-            <div className="about-id">
-              <strong>DeskSwitch</strong>
-              <span className="num muted">{version}</span>
-            </div>
-            <button className="btn" type="button" onClick={openAbout}>
-              {text.aboutOpen}
-            </button>
-          </div>
-        </section>
       </div>
     </div>
   );

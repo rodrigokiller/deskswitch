@@ -47,10 +47,11 @@ export class Updates implements UpdateService {
     return this.status;
   }
 
-  // Quits, installs and opens the new version. Only a downloaded version is installed.
+  // Quits, installs and opens the new version, with no installer window: the same silent install the updater runs
+  // when the app quits with a version ready. Only a downloaded version is installed.
   install() {
     if (this.closed || this.status.state !== "ready") return false;
-    setImmediate(() => autoUpdater.quitAndInstall(false, true));
+    setImmediate(() => autoUpdater.quitAndInstall(true, true));
     return true;
   }
 

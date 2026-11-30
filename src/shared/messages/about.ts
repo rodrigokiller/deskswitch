@@ -1,7 +1,6 @@
 // Sobre and the update key in the bottom bar.
 const ptBR = {
   aboutTitle: "Sobre o DeskSwitch",
-  aboutOpen: "Detalhes e atualizações",
   aboutClose: "Fechar",
   aboutWhat: "Troca as entradas dos monitores e leva teclado, mouse e área de transferência entre os seus computadores.",
   aboutSystem: "Sistema",
@@ -23,7 +22,6 @@ const ptBR = {
 
 const en = {
   aboutTitle: "About DeskSwitch",
-  aboutOpen: "Details and updates",
   aboutClose: "Close",
   aboutWhat: "Switches monitor inputs and takes keyboard, mouse and clipboard between your computers.",
   aboutSystem: "System",

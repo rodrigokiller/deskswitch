@@ -187,7 +187,10 @@ function App() {
             }}
           />
           <button className="icon-btn" type="button" aria-label={text.refresh} title={text.refresh} disabled={scanning || switching || !!busy} onClick={() => void refresh()}>
-            <span className={scanning ? "spin" : undefined}>{icons.rescan}</span>
+            <span className={scanning ? "spin" : undefined}>{icons.refresh}</span>
+          </button>
+          <button className="icon-btn" type="button" aria-label={text.aboutTitle} title={text.aboutTitle} aria-haspopup="dialog" aria-expanded={aboutOpen} onClick={() => setAboutOpen(true)}>
+            {icons.info}
           </button>
         </div>
       </header>
@@ -289,20 +292,7 @@ function App() {
             </aside>
           </div>
         )}
-        {tab === "settings" && (
-          <Settings
-            text={text}
-            theme={theme}
-            setTheme={setTheme}
-            language={language}
-            setLanguage={setLanguage}
-            version={version}
-            openAbout={() => setAboutOpen(true)}
-            sync={sync}
-            awake={awake}
-            profiles={profiles}
-          />
-        )}
+        {tab === "settings" && <Settings text={text} theme={theme} setTheme={setTheme} language={language} setLanguage={setLanguage} sync={sync} awake={awake} profiles={profiles} />}
       </main>
       <footer className="status">
         <span role="status">

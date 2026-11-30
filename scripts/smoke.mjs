@@ -225,7 +225,7 @@ async function openAndClose(theme, scenario = "monitors") {
         .waitFor();
       await inspector.getByText(/Última lista conhecida|Last known input list/).waitFor();
       await idle();
-      await page.locator(".bar-tools .icon-btn").click();
+      await page.locator(".bar-tools .icon-btn").first().click();
       await idle();
       assert.equal(await tile.locator("button.key").count(), 3);
       const back = inspector.getByRole("button", { name: /HDMI 1$/ });
@@ -274,7 +274,7 @@ async function openAndClose(theme, scenario = "monitors") {
       await page
         .getByText(scenario === "empty" ? /O Windows não informou destinos ativos|Windows reported no active targets/ : /Não foi possível atualizar a topologia|Could not refresh the topology/)
         .waitFor();
-      assert.equal(await page.locator(".bar-tools .icon-btn").isEnabled(), true);
+      assert.equal(await page.locator(".bar-tools .icon-btn").first().isEnabled(), true);
       await shot(scenario);
     } else {
       const tiles = page.locator(".tile");
@@ -285,7 +285,7 @@ async function openAndClose(theme, scenario = "monitors") {
       await idle();
       assert.equal(await readout.textContent(), "HDMI 1");
       await inspector.locator(".readout").getByText("Confirmada", { exact: true }).waitFor();
-      await page.locator(".bar-tools .icon-btn").click();
+      await page.locator(".bar-tools .icon-btn").first().click();
       await page
         .locator(".status")
         .getByText(/^Lendo /)

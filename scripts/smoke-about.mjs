@@ -38,8 +38,8 @@ export async function testAbout(page, shot) {
   assert.equal(await about.count(), 1);
   await page.mouse.click(6, 6);
   await about.waitFor({ state: "detached" });
-  // Settings keeps a way in.
-  await page.getByRole("button", { name: "Detalhes e atualizações", exact: true }).click();
+  // The title bar has its own key for it.
+  await page.locator(".bar-tools").getByRole("button", { name: "Sobre o DeskSwitch", exact: true }).click();
   await about.waitFor();
   await about.getByRole("button", { name: "Fechar", exact: true }).click();
   await about.waitFor({ state: "detached" });

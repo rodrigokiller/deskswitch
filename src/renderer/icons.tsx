@@ -56,11 +56,10 @@ export const icons = {
       <path d="M13.25 8a5.25 5.25 0 1 1-1.6-3.77M13.5 1.75v3h-3" />
     </Icon>
   ),
-  // The monitor of the Monitors tab with a turning arrow on its screen: read the monitors again, not reload a page.
-  rescan: (
+  info: (
     <Icon>
-      <path d="M1.75 2.75h12.5v8.5H1.75zM5.5 14.25h5M8 11.25v3" />
-      <path d="M10.25 7a2.25 2.25 0 1 1-.66-1.59M10.5 4.1v1.6H8.9" strokeWidth="1.25" />
+      <circle cx="8" cy="8" r="6.25" />
+      <path d="M8 7v4.5M8 4.25v1.5" />
     </Icon>
   ),
   // A version coming down into the tray: check for updates.

@@ -219,26 +219,6 @@ main {
   border-top: 1px solid var(--line);
   font-weight: 500;
 }
-.about {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 0;
-  border-block: 1px solid var(--line);
-}
-.about .mark {
-  width: 40px;
-  height: 40px;
-}
-.about-id {
-  display: grid;
-  margin-right: auto;
-}
-.about-id strong {
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.2;
-}
 
 @media (max-width: 860px) {
   .split {

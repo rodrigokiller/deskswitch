@@ -116,7 +116,7 @@ export async function testUnmappedInputs(page, scenario, capture) {
   if (cold) {
     await page.locator(".tab").first().click();
     // A blocked profile switch reads nothing back; a manual refresh brings the monitor out of the unverified state.
-    await page.locator(".bar-tools .icon-btn").click();
+    await page.locator(".bar-tools .icon-btn").first().click();
     await inspector.locator(".readout-value").getByText("HDMI 1", { exact: true }).waitFor();
     await idle(page);
     assert.ok(await tile.getByRole("button", { name: /DisplayPort 1$/ }).isEnabled());
