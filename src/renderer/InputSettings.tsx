@@ -1,18 +1,28 @@
 import { useState } from "react";
 import type { Messages } from "../shared/locale";
-import type { InputMode, InputSettings as Settings, Side } from "../shared/input";
+import { peerWay, type InputMode, type InputSettings as Settings, type Side, type WayIssue } from "../shared/input";
+import type { InventoryEntry } from "../shared/monitor";
 import type { SyncView } from "../shared/sync";
 import { Segmented } from "./ui";
 import { State, type StateKind } from "./status";
 import { useInput } from "./useInput";
 import { useMonitorNames } from "./MonitorNames";
+import { useInputComputerAssignments } from "./InputComputerAssignments";
 
 // DeskSwitch Input in Settings: what this computer does with keyboard and mouse, where each paired computer sits,
 // following the screens, and how it stands now. Off until the owner turns it on.
-export function InputSettings({ sync, text }: { sync: SyncView; text: Messages }) {
+export function InputSettings({ sync, entries, text }: { sync: SyncView; entries: InventoryEntry[]; text: Messages }) {
   const { view, setView } = useInput();
   const [failed, setFailed] = useState(false);
   const names = useMonitorNames();
+  // Every input that carries a computer's name, with whether its monitor is on this computer's desktop now: what
+  // tells why no screen leads to a paired computer.
+  const { assignments } = useInputComputerAssignments();
+  const named = assignments.map((item) => ({
+    computer: item.computer,
+    listed: entries.some((entry) => entry.online && entry.target.id.toLowerCase() === item.path.toLowerCase() && entry.target.name === item.model),
+  }));
+  const wayIssues: Record<WayIssue, string> = { unnamed: text.inputWayUnnamed, elsewhere: text.inputWayElsewhere, gone: text.inputWayGone };
   const { settings, state } = view;
   async function update(patch: Partial<Settings>) {
     setFailed(false);
@@ -84,6 +94,8 @@ export function InputSettings({ sync, text }: { sync: SyncView; text: Messages }
             <ul className="input-peers">
               {sync.peers.map((peer) => {
                 const accepts = !!peer.state?.input?.accepts;
+                const way = peerWay(peer, view.portals, settings.neighbors, named);
+                const screens = view.portals.filter((portal) => portal.peer === peer.id).map((portal) => names.forAssignment({ path: portal.screen, name: portal.model }) || portal.model || text.name);
                 return (
                   <li key={peer.id}>
                     <span className="input-peer">
@@ -106,6 +118,20 @@ export function InputSettings({ sync, text }: { sync: SyncView; text: Messages }
                         </option>
                       ))}
                     </select>
+                    {peer.online && accepts && (way.screen || way.issue) && (
+                      <p className="input-way">
+                        {way.screen ? (
+                          <State kind="confirmed">
+                            {text.inputWayScreen} {screens.join(", ")}
+                          </State>
+                        ) : (
+                          <>
+                            <State kind="unknown">{text.inputNoWay}</State>
+                            <span className="fine">{wayIssues[way.issue!].replaceAll("{name}", peer.name)}</span>
+                          </>
+                        )}
+                      </p>
+                    )}
                   </li>
                 );
               })}

@@ -55,6 +55,14 @@ export async function testQuickPanel({ page, context, theme, shot, exit, secondI
     });
   await shot("quick", quick.locator(".quick-panel"));
 
+  // Coffee break: hidden, Keep awake has no part of the panel; shown again, it comes back.
+  await quick.locator(".quick-awake").waitFor();
+  await page.evaluate(() => window.api.updateAwake({ hidden: true }));
+  await quick.locator(".quick-awake").waitFor({ state: "detached" });
+  assert.equal(await quick.evaluate(() => /acordad|keep awake/i.test(document.body.innerHTML)), false);
+  await page.evaluate(() => window.api.updateAwake({ hidden: false }));
+  await quick.locator(".quick-awake").waitFor();
+
   // The panel reaches only what it shows: no input switch, no settings, no window chrome.
   await assert.rejects(quick.evaluate(() => window.api.switchInput("fixture:primary", "Panel 24", 15)));
   await assert.rejects(quick.evaluate(() => window.api.setPreference("closeToTray", true)));

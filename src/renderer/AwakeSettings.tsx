@@ -8,6 +8,8 @@ import { Segmented } from "./ui";
 import { State } from "./status";
 import { icons } from "./icons";
 import { DayKeys, clockMinutes, clockText } from "./DayKeys";
+import { Shortcut } from "./ShortcutField";
+import type { PreferenceState } from "./usePreferences";
 
 const endClock = (at: number) => new Date(at).toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit" });
 
@@ -17,7 +19,7 @@ const yesNo = (text: Messages) => [
 ];
 
 // Keep awake in Settings: the manual modes, then what the screen does, the automatic triggers and the battery guards.
-export function AwakeSettings({ awake, sync, text }: { awake: Awake; sync: SyncView; text: Messages }) {
+export function AwakeSettings({ awake, sync, prefs, changeKey, text }: { awake: Awake; sync: SyncView; prefs: PreferenceState; changeKey: () => void; text: Messages }) {
   const { view } = awake;
   const { settings, state, power, computers } = view;
   const [failed, setFailed] = useState(false);
@@ -226,6 +228,37 @@ export function AwakeSettings({ awake, sync, text }: { awake: Awake; sync: SyncV
       <p className="hint">
         {text.awakeNote} {text.awakeAutoNote}
       </p>
+      <CoffeeBreak prefs={prefs} changeKey={changeKey} hide={() => update({ hidden: true })} text={text} />
     </section>
+  );
+}
+
+// Coffee break: the key that hides everything about Keep awake, shown where it can still be read. Hiding from here
+// needs a working key first, since nothing on screen brings it back.
+function CoffeeBreak({ prefs, changeKey, hide, text }: { prefs: PreferenceState; changeKey: () => void; hide: () => void; text: Messages }) {
+  const key = prefs.view?.shortcuts.coffee ?? null;
+  const refused = !!prefs.view?.refusedShortcuts.includes("coffee");
+  const usable = !!key && !refused;
+  return (
+    <div className="coffee">
+      <h3 className="label">{text.coffeeTitle}</h3>
+      <p className="muted">{text.coffeeNote}</p>
+      <div className="prefs">
+        <div className="pref">
+          <span>{text.coffeeKey}</span>
+          <span className="coffee-key">
+            {key ? <Shortcut accelerator={key} refused={refused} text={text} /> : <span className="shortcut-none">{text.shortcutNone}</span>}
+            <button className="btn quiet small" type="button" onClick={changeKey}>
+              {text.coffeeChange}
+              {icons.arrow}
+            </button>
+            <button className="btn small" type="button" disabled={!usable} onClick={hide}>
+              {text.coffeeHide}
+            </button>
+          </span>
+        </div>
+      </div>
+      {!usable && <p className="fine">{refused ? text.shortcutRefused : text.coffeeNoKey}</p>}
+    </div>
   );
 }

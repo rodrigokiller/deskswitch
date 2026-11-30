@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { legacyProfileShortcut, normalizeShortcut, shortcutFromKeys, shortcutKeys } from "./shortcuts";
+import { appShortcutActions, defaultAppShortcuts, legacyProfileShortcut, normalizeShortcut, shortcutFromKeys, shortcutKeys, shortcutMatches, yieldedDefaults } from "./shortcuts";
 
 test("combinations are stored in one spelling and need Ctrl, Alt or Win", () => {
   assert.equal(normalizeShortcut("shift+alt+ctrl+0"), "Ctrl+Alt+Shift+0");
@@ -23,6 +23,41 @@ test("a key press turns into a combination by the physical key, whatever the lay
   assert.equal(press("KeyP"), null);
   assert.equal(press("ControlLeft", { ctrlKey: true }), null);
   assert.deepEqual(shortcutKeys("Ctrl+Super+num3"), ["Ctrl", "Win", "Num 3"]);
+});
+
+test("every action has a default that is a stored spelling or none", () => {
+  assert.deepEqual(Object.keys(defaultAppShortcuts).sort(), [...appShortcutActions].sort());
+  for (const accelerator of Object.values(defaultAppShortcuts)) if (accelerator) assert.equal(normalizeShortcut(accelerator), accelerator);
+  assert.equal(new Set(Object.values(defaultAppShortcuts).filter(Boolean)).size, 3);
+});
+
+test("a default nobody chose gives way to a profile that already had the combination", () => {
+  const profiles = ["Ctrl+Alt+Shift+C", undefined, "Ctrl+Alt+Shift+0"];
+  assert.deepEqual(
+    yieldedDefaults(defaultAppShortcuts, () => false, profiles),
+    ["quick", "coffee"],
+  );
+  assert.deepEqual(
+    yieldedDefaults(defaultAppShortcuts, (action) => action === "coffee", profiles),
+    ["quick"],
+  );
+  assert.deepEqual(
+    yieldedDefaults({ ...defaultAppShortcuts, coffee: null }, () => false, ["Ctrl+Alt+Shift+C"]),
+    [],
+  );
+});
+
+test("a search finds a shortcut by words of its name or by its keys", () => {
+  const coffee = ["Hora do Café", "Ctrl+Alt+Shift+C"] as const;
+  for (const query of ["", "  ", "cafe", "CAFÉ hora", "ctrl+alt", "Ctrl Shift C", "c", "hora shift"]) assert.equal(shortcutMatches(...coffee, query), true, query);
+  for (const query of ["home", "win", "cafe ctrl+p", "x"]) assert.equal(shortcutMatches(...coffee, query), false, query);
+  assert.equal(shortcutMatches("Trazer as telas", "Ctrl+Super+num3", "win num"), true);
+  // One character is a key, not a letter of the name: "c" finds the C key only.
+  assert.equal(shortcutMatches("Trazer as telas para este computador", "Ctrl+Alt+Shift+Home", "ctrl shift c"), false);
+  assert.equal(shortcutMatches("Abrir o painel rápido", "Ctrl+Alt+Shift+0", "0"), true);
+  assert.equal(shortcutMatches("Trazer as telas", "Ctrl+Super+num3", "num 3"), true);
+  assert.equal(shortcutMatches("Abrir o DeskSwitch", null, "ctrl"), false);
+  assert.equal(shortcutMatches("Abrir o DeskSwitch", null, "abrir desk"), true);
 });
 
 test("profiles saved with a digit keep their Ctrl+Alt+Shift shortcut", () => {

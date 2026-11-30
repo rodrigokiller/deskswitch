@@ -14,16 +14,17 @@ export interface TrayActions {
 export class AppTray {
   private tray: Tray | null = null;
 
-  private readonly images: Record<"dark" | "light", Electron.NativeImage>;
+  private readonly images: Record<"dark" | "light" | "awake-dark" | "awake-light", Electron.NativeImage>;
+  private awake = false;
   private readonly themeChanged = () => this.tray?.setImage(this.image());
 
-  /** The folder with tray-{dark,light}-{16,24,32}.png (scripts/icon.mjs). */
+  /** The folder with tray-{dark,light}-{16,24,32}.png and tray-awake-… (scripts/icon.mjs). */
   constructor(
     folder: string,
     private readonly actions: TrayActions,
   ) {
     // Sharp at 100%, 150% and 200% display scaling, drawn at each size rather than scaled down.
-    const load = (theme: "dark" | "light") => {
+    const load = (theme: keyof AppTray["images"]) => {
       const image = nativeImage.createEmpty();
       for (const [scaleFactor, size] of [
         [1, 16],
@@ -33,7 +34,7 @@ export class AppTray {
         image.addRepresentation({ scaleFactor, width: size, height: size, buffer: nativeImage.createFromPath(join(folder, `tray-${theme}-${size}.png`)).toPNG() });
       return image;
     };
-    this.images = { dark: load("dark"), light: load("light") };
+    this.images = { dark: load("dark"), light: load("light"), "awake-dark": load("awake-dark"), "awake-light": load("awake-light") };
     const tray = new Tray(this.image());
     tray.setToolTip("DeskSwitch");
     tray.on("click", () => this.actions.quick(tray.getBounds()));
@@ -45,7 +46,15 @@ export class AppTray {
 
   /** The taskbar follows Windows' own theme, which may differ from the app's. */
   private image() {
-    return this.images[nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ? "dark" : "light"];
+    const theme = nativeTheme.shouldUseDarkColorsForSystemIntegratedUI ? "dark" : "light";
+    return this.images[this.awake ? (`awake-${theme}` as const) : theme];
+  }
+
+  /** The second screen of the mark turns blue while this computer is held awake (and Keep awake is not hidden). */
+  lit(awake: boolean) {
+    if (awake === this.awake) return;
+    this.awake = awake;
+    if (this.tray && !this.tray.isDestroyed()) this.tray.setImage(this.image());
   }
 
   bounds() {

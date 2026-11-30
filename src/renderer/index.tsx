@@ -1,7 +1,7 @@
 import type { ProfileAwakeResult } from "../shared/api";
 import { createRoot } from "react-dom/client";
-import { useEffect, useLayoutEffect, useState } from "react";
-import { dictionaries, resolveLocale } from "../shared/locale";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { dictionaries, quietMessages, resolveLocale } from "../shared/locale";
 import type { Assignment, InputProfile } from "../shared/profiles";
 import { useInventory } from "./useInventory";
 import { MonitorNamesProvider } from "./MonitorNames";
@@ -19,9 +19,10 @@ import { PictureBoard, type BoardMonitor } from "./PictureBoard";
 import { ordinal, portName, unnamed } from "./format";
 import { useMonitorNames } from "./MonitorNames";
 import { ProfileManager, QuickProfiles, useProfiles } from "./Profiles";
-import { Settings, type SettingsPage } from "./Settings";
+import { Settings } from "./Settings";
+import { NavArrows, tabs, useNav } from "./useNav";
 import { QuickPanel } from "./QuickPanel";
-import { AwakeButton, useAwake } from "./Awake";
+import { AwakeButton, AwakeHidden, useAwake } from "./Awake";
 import { ComebackNotice, useComeback } from "./Comeback";
 import { usePreference } from "./preferences";
 import { Startup } from "./Startup";
@@ -39,20 +40,23 @@ import "./styles/quick.css";
 import "./styles/awake.css";
 import "./styles/about.css";
 
-const tabs = ["monitors", "profiles", "diagnostics", "settings"] as const;
-type Tab = (typeof tabs)[number];
 function App() {
-  const [tab, setTab] = useState<Tab>("monitors"),
-    [id, setId] = useState(""),
+  // The tab and the settings page are places of the window's history: the arrows of the title bar walk them.
+  const nav = useNav();
+  const tab = nav.place.tab,
+    settingsPage = nav.place.page;
+  const [id, setId] = useState(""),
     [version, setVersion] = useState(""),
     [applied, setApplied] = useState<InputProfile | null>(null),
     [awakeResults, setAwakeResults] = useState<ProfileAwakeResult[]>([]),
-    [aboutOpen, setAboutOpen] = useState(false),
-    [settingsPage, setSettingsPage] = useState<SettingsPage>("general");
+    [aboutOpen, setAboutOpen] = useState(false);
   const [theme, setTheme] = usePreference("theme", ["system", "light", "dark"]),
     [language, setLanguage] = usePreference("language", ["system", "pt-BR", "en"]);
-  const locale = resolveLocale(language === "system" ? navigator.language : language),
-    text = dictionaries[locale];
+  const locale = resolveLocale(language === "system" ? navigator.language : language);
+  const awake = useAwake();
+  // Coffee break: with Keep awake hidden, nothing in the window shows it and no text names it.
+  const awakeHidden = awake.view.settings.hidden;
+  const text = useMemo(() => (awakeHidden ? quietMessages(dictionaries[locale]) : dictionaries[locale]), [awakeHidden, locale]);
   const { entries, refresh, scanning, startupComplete, progress, error, busy, probe, switching, apply, results, clearResults } = useInventory();
   const inventoryBusy = scanning || error || !!busy || switching;
   const locked = inventoryBusy;
@@ -61,7 +65,6 @@ function App() {
   // Brightness and contrast stay open across monitors once opened, until closed again.
   const [pictureOpen, setPictureOpen] = useState(false);
   const sync = useSync();
-  const awake = useAwake();
   const comeback = useComeback();
   const { setRemote } = useInputComputerAssignments();
   // Computer names from paired computers, mapped onto the monitors this computer sees by their physical key.
@@ -96,9 +99,6 @@ function App() {
     return () => media.removeEventListener("change", update);
   }, [theme, locale]);
   useEffect(() => {
-    for (const pane of document.querySelectorAll("main, main .scroll")) pane.scrollTo(0, 0);
-  }, [tab]);
-  useEffect(() => {
     window.api.getVersion().then(setVersion, () => setVersion(""));
   }, []);
   // A whole profile: picture and inputs first, then Keep awake on the computers it names. Null when another operation
@@ -127,7 +127,7 @@ function App() {
         const report = (confirmed: number, total: number, busy = false) =>
           void window.api.reportProfile({ id: profile.id, name: profile.name, confirmed, total, ...(busy ? { busy } : {}) }).catch(() => {});
         if (!startupComplete || locked || profiles.saving) return report(0, 0, true);
-        setTab("monitors");
+        nav.open({ tab: "monitors" });
         setApplied(profile);
         void runProfile(profile).then((outcome) => {
           if (!outcome) return report(0, 0, true);
@@ -163,30 +163,23 @@ function App() {
         : { kind: "confirmed", label: `${text.active}: ${online}` };
   const result = selected && results.find((item) => item.path === selected.target.id && item.name === selected.target.name);
   return (
-    <>
+    <AwakeHidden.Provider value={awakeHidden}>
       <header className="bar">
         <div className="brand">
           <Mark />
           <span>DeskSwitch</span>
         </div>
+        <NavArrows nav={nav} text={text} />
         <nav className="tabs">
           {tabs.map((item) => (
-            <button key={item} type="button" className="tab" aria-label={text[item]} aria-current={tab === item ? "page" : undefined} onClick={() => setTab(item)}>
+            <button key={item} type="button" className="tab" aria-label={text[item]} aria-current={tab === item ? "page" : undefined} onClick={() => nav.open({ tab: item })}>
               {icons[item]}
               <span>{text[item]}</span>
             </button>
           ))}
         </nav>
         <div className="bar-tools">
-          <AwakeButton
-            awake={awake}
-            sync={sync.view}
-            text={text}
-            openSettings={() => {
-              setSettingsPage("awake");
-              setTab("settings");
-            }}
-          />
+          {!awakeHidden && <AwakeButton awake={awake} sync={sync.view} text={text} openSettings={() => nav.open({ tab: "settings", page: "awake" })} />}
           <button className="icon-btn" type="button" aria-label={text.refresh} title={text.refresh} disabled={scanning || switching || !!busy} onClick={() => void refresh()}>
             <span className={scanning ? "spin" : undefined}>{icons.refresh}</span>
           </button>
@@ -223,7 +216,7 @@ function App() {
               </BlockHead>
               <MonitorMap entries={entries} selected={selected?.target.id} select={setId} text={text} busy={busy} locked={locked} apply={switchKeys} unconfirmed={error} scanning={scanning} />
               <RemoteMonitors view={sync.view} entries={entries} text={text} locked={locked} />
-              <QuickProfiles {...profileProps} manage={() => setTab("profiles")} />
+              <QuickProfiles {...profileProps} manage={() => nav.open({ tab: "profiles" })} />
             </div>
             <aside className="side scroll">
               {selected ? (
@@ -304,7 +297,11 @@ function App() {
             awake={awake}
             profiles={profiles}
             page={settingsPage}
-            setPage={setSettingsPage}
+            setPage={(page) => nav.open({ tab: "settings", page })}
+            entries={entries}
+            shortcuts={nav.place.shortcuts}
+            changeShortcuts={nav.shortcuts}
+            openShortcuts={(to) => nav.open({ tab: "settings", page: "shortcuts", ...to })}
           />
         )}
       </main>
@@ -314,21 +311,14 @@ function App() {
         </span>
         <span>{text.session}</span>
         {sync.view.pairing?.role === "responder" && sync.view.pairing.stage === "confirm" && (
-          <button
-            className="status-update"
-            type="button"
-            onClick={() => {
-              setSettingsPage("sync");
-              setTab("settings");
-            }}
-          >
+          <button className="status-update" type="button" onClick={() => nav.open({ tab: "settings", page: "sync" })}>
             {text.syncRequest}: {sync.view.pairing.name}
           </button>
         )}
         <StatusVersion updates={updates} version={version} text={text} openAbout={() => setAboutOpen(true)} />
       </footer>
       {aboutOpen && <About text={text} updates={updates} computer={sync.view.me.name} onClose={() => setAboutOpen(false)} />}
-    </>
+    </AwakeHidden.Provider>
   );
 }
 // The same page serves the main window and the quick panel by the clock.

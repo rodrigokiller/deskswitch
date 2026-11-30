@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Preferences } from "../shared/api";
-import { appShortcutActions, normalizeShortcut, type AppShortcuts } from "../shared/shortcuts";
+import { appShortcutActions, normalizeShortcut, type AppShortcutAction, type AppShortcuts } from "../shared/shortcuts";
 import { isComebackMode, type ComebackMode } from "../shared/comeback";
 
 export type StoredPreferences = Preferences & { trayHintShown: boolean; shortcuts: AppShortcuts };
@@ -14,6 +14,8 @@ type Flag = (typeof flags)[number];
 export class PreferenceStore {
   private value: StoredPreferences;
   private pending: Promise<unknown> = Promise.resolve();
+  /** Actions whose combination came from the file or from a change the owner made, not from the defaults. */
+  private readonly chosen = new Set<AppShortcutAction>();
   private readonly file: string;
 
   constructor(folder: string, defaults: StoredPreferences) {
@@ -32,7 +34,11 @@ export class PreferenceStore {
       if (read.quickShortcut === false) this.value.shortcuts.quick = null;
       const shortcuts = read.shortcuts as Record<string, unknown> | undefined;
       if (shortcuts && typeof shortcuts === "object")
-        for (const action of appShortcutActions) if (action in shortcuts) this.value.shortcuts[action] = shortcuts[action] === null ? null : normalizeShortcut(shortcuts[action]);
+        for (const action of appShortcutActions) {
+          if (!(action in shortcuts)) continue;
+          this.value.shortcuts[action] = shortcuts[action] === null ? null : normalizeShortcut(shortcuts[action]);
+          this.chosen.add(action);
+        }
     } catch {}
     return this.get();
   }
@@ -50,7 +56,12 @@ export class PreferenceStore {
     return this.write({ ...this.value, comeback: mode });
   }
   setShortcuts(shortcuts: AppShortcuts) {
+    for (const action of appShortcutActions) this.chosen.add(action);
     return this.write({ ...this.value, shortcuts: { ...shortcuts } });
+  }
+  /** The file names this action's combination: it is not just the default of a newer version. */
+  shortcutChosen(action: AppShortcutAction) {
+    return this.chosen.has(action);
   }
 
   private write(next: StoredPreferences) {

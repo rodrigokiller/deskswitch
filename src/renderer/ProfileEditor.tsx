@@ -13,6 +13,7 @@ import { useMonitorNames } from "./MonitorNames";
 import { featureLabel, shownFeatures } from "./Picture";
 import { LevelChips } from "./LevelChips";
 import { ProfileAwakeFields } from "./ProfileAwakeFields";
+import { useAwakeHidden } from "./Awake";
 import { ProfileScheduleFields } from "./ProfileScheduleFields";
 
 // Manual inputs are dashed: they are plans, not ports the monitor advertised.
@@ -69,6 +70,8 @@ export function ProfileEditor({
     [schedule, setSchedule] = useState(initial.schedule);
   const names = useMonitorNames();
   const prefs = usePreferenceView();
+  // Hidden by Coffee break, a profile keeps its Keep awake as saved; the editor only leaves it out of sight.
+  const awakeHidden = useAwakeHidden();
   const rows: Row[] = entries.filter((entry) => entry.online && entry.target.pathKnown).map((entry) => ({ path: entry.target.id, name: entry.target.name, entry }));
   const current = useCurrentLevels(rows);
   const missing = targets.filter((target) => !rows.some((row) => row.path === target.path && row.name === target.name));
@@ -116,7 +119,7 @@ export function ProfileEditor({
         <ShortcutField
           value={shortcut ?? null}
           label={text.profileShortcut}
-          taken={shortcutOwner(text, prefs.view?.shortcuts, profiles, `profile:${initial.id}`)}
+          taken={shortcutOwner(text, prefs.view?.shortcuts, profiles, `profile:${initial.id}`, awakeHidden)}
           onChange={(accelerator) => {
             setShortcut(accelerator ?? undefined);
             return true;
@@ -244,7 +247,7 @@ export function ProfileEditor({
           </div>
         ))}
       </div>
-      <ProfileAwakeFields value={awake} onChange={setAwake} text={text} />
+      {!awakeHidden && <ProfileAwakeFields value={awake} onChange={setAwake} text={text} />}
       <ProfileScheduleFields value={schedule} onChange={setSchedule} text={text} />
       <div className="editor-actions">
         <button className="btn primary" disabled={!isProfile(value) || busy}>

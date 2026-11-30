@@ -100,9 +100,14 @@ test("set hours keep it awake on the chosen days, past midnight too, and say whe
   assert.ok(isAwakeSummary(sent));
 });
 
-test("settings saved before the schedule existed keep everything else", () => {
-  const { whileScheduled: _flag, schedule: _hours, ...old } = { ...defaultAwake, whilePrograms: true, programs: ["obs64.exe"] };
+test("settings saved before the schedule and Coffee break existed keep everything else", () => {
+  const { whileScheduled: _flag, schedule: _hours, hidden: _hidden, ...old } = { ...defaultAwake, whilePrograms: true, programs: ["obs64.exe"] };
   assert.deepEqual(awakeSettings(old), { ...defaultAwake, whilePrograms: true, programs: ["obs64.exe"] });
+  // Hiding changes what shows, never what is held.
+  assert.equal(awakeSettings({ ...defaultAwake, hidden: true })?.hidden, true);
+  assert.equal(awakeSettings({ ...defaultAwake, hidden: "yes" }), null);
+  const facts = { now: 0, running: [], onScreen: null, power: { battery: false, ac: true, percent: null } };
+  assert.deepEqual(decide({ ...defaultAwake, manual: { mode: "on" }, hidden: true }, facts), decide({ ...defaultAwake, manual: { mode: "on" } }, facts));
   assert.deepEqual(awakeSettings({ ...defaultAwake, schedule: { days: [5, 1, 1], from: 0, to: 60 } })?.schedule, { days: [1, 5], from: 0, to: 60 });
   for (const schedule of [{ days: [7], from: 0, to: 60 }, { days: [1], from: 1440, to: 60 }, { days: [1], from: 0.5, to: 60 }, { days: "1", from: 0, to: 60 }, null])
     assert.equal(awakeSettings({ ...defaultAwake, schedule }), null, JSON.stringify(schedule));

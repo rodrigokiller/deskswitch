@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dictionaries, messageGroups, resolveLocale } from "./locale";
+import { dictionaries, messageGroups, quietMessages, resolveLocale } from "./locale";
+import { awakeMessages } from "./messages/awake";
+import { coffeeMessages } from "./messages/coffee";
 
 test("both locales provide the same nonempty messages", () => {
   assert.deepEqual(Object.keys(dictionaries.en).sort(), Object.keys(dictionaries["pt-BR"]).sort());
@@ -20,4 +22,15 @@ test("each message key lives in exactly one group, with both languages", () => {
 test("resolves regional English and falls back to Brazilian Portuguese", () => {
   for (const language of ["en", "en-US", "EN-gb"]) assert.equal(resolveLocale(language), "en");
   for (const language of ["pt-BR", "pt", "fr", ""]) assert.equal(resolveLocale(language), "pt-BR");
+});
+
+test("with Keep awake hidden, no text outside its own pages names it", () => {
+  // Its own messages and the Coffee break ones only show while it is not hidden; so does its shortcut's name.
+  const own = new Set([...Object.keys(awakeMessages.ptBR), ...Object.keys(coffeeMessages.ptBR), "shortcutAwake"]);
+  for (const dictionary of Object.values(dictionaries)) {
+    const quiet = quietMessages(dictionary);
+    assert.deepEqual(Object.keys(quiet), Object.keys(dictionary));
+    for (const [key, message] of Object.entries(quiet)) if (!own.has(key)) assert.doesNotMatch(message, /acordad|keep awake/i, key);
+    assert.match(dictionary.nameRequired, /acordado|Keep awake/);
+  }
 });

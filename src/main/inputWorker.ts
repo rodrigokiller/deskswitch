@@ -1,9 +1,10 @@
-import { clampToDesktop, crossing, type Crossing, type KeyStroke, type MouseButton, type Point, type Portal, type ScreenRect, type Side } from "../shared/input";
+import { HeldInput, clampToDesktop, crossing, heldBefore, type Crossing, type KeyStroke, type MouseButton, type Point, type Portal, type ScreenRect, type Side } from "../shared/input";
 import type { HookEvent } from "./native/inputHooks";
 
 // The input process: keyboard and mouse hooks of the computer in use, in a process of their own so the window and the
 // main process never hold them up. Watching, it only follows the cursor and says when it crosses to another computer;
 // sending, it swallows every event, keeps the cursor parked where it left and hands the events to the main process.
+// One exception: a key or button that went down before sending started is released here, never on the other computer.
 
 export interface Zones {
   screens: ScreenRect[];
@@ -38,7 +39,8 @@ let mode: "watch" | "forward" = "watch";
 let armed = false;
 let park: Point = { x: 0, y: 0 };
 let last: Point | null = null;
-const held = new Set<MouseButton>();
+// What went down while this computer still had its keyboard and mouse.
+const held = new HeldInput();
 let dx = 0,
   dy = 0,
   flushed = 0;
@@ -58,6 +60,12 @@ function startForward(at: Point) {
 }
 
 function onEvent(event: HookEvent): boolean {
+  if (event.kind === "key" || event.kind === "button") {
+    const before = heldBefore(held, event);
+    // Its release always reaches Windows, or the key would stay pressed here; its repeats stay out of what is sent.
+    if (before === "release") return false;
+    if (before === "repeat") return mode === "forward";
+  }
   if (mode === "forward") {
     if (event.kind === "move") {
       // Swallowed, so the cursor stays parked: each event is a step away from the park.
@@ -78,16 +86,16 @@ function onEvent(event: HookEvent): boolean {
     post({ k: "touch", park: at });
     return true;
   }
-  if (event.kind === "button") {
-    if (event.down) held.add(event.button);
-    else held.delete(event.button);
+  if (event.kind === "key" || event.kind === "button") {
+    if (event.kind === "key") held.key(event.key, event.down);
+    else held.button(event.button, event.down);
     return false;
   }
   if (event.kind !== "move") return false;
   const from = last ?? event.point;
   last = zones.screens.length ? clampToDesktop(zones.screens, event.point) : event.point;
   // Never while dragging: a button would stay down on one side.
-  if (held.size || !zones.screens.length) return false;
+  if (held.buttonCount || !zones.screens.length) return false;
   const crossed = crossing(zones.screens, zones.portals, zones.neighbors, from, event.point);
   if (!crossed) return false;
   startForward(crossed.park);

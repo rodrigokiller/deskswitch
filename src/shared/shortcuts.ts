@@ -1,11 +1,18 @@
 // Global shortcuts as Electron accelerators ("Ctrl+Alt+Shift+0"). A combination needs Ctrl, Alt or the Windows key,
 // so it never takes over plain typing; F13 to F24 may stand alone, since no keyboard types with them.
 
-export const appShortcutActions = ["quick", "open", "awake", "home"] as const;
+export const appShortcutActions = ["quick", "open", "awake", "home", "coffee"] as const;
 export type AppShortcutAction = (typeof appShortcutActions)[number];
 export type AppShortcuts = Record<AppShortcutAction, string | null>;
-// Bringing the screens home works blind, when no screen shows this computer: it comes with a combination ready.
-export const defaultAppShortcuts: AppShortcuts = { quick: "Ctrl+Alt+Shift+0", open: null, awake: null, home: "Ctrl+Alt+Shift+Home" };
+// Bringing the screens home works blind, when no screen shows this computer: it comes with a combination ready. So
+// does Coffee break ("Hora do Café"), which hides everything about Keep awake and is the only way to show it again.
+export const defaultAppShortcuts: AppShortcuts = { quick: "Ctrl+Alt+Shift+0", open: null, awake: null, home: "Ctrl+Alt+Shift+Home", coffee: "Ctrl+Alt+Shift+C" };
+
+/** Default combinations the owner never chose that a profile already uses: the profile keeps it, the action goes
+ * without (a new action must not take a combination away from a profile saved before it existed). */
+export function yieldedDefaults(own: AppShortcuts, chosen: (action: AppShortcutAction) => boolean, profileShortcuts: (string | undefined)[]): AppShortcutAction[] {
+  return appShortcutActions.filter((action) => !chosen(action) && own[action] !== null && profileShortcuts.includes(own[action]!));
+}
 
 const modifierOrder = ["Ctrl", "Alt", "Shift", "Super"] as const;
 type Modifier = (typeof modifierOrder)[number];
@@ -76,6 +83,19 @@ export function shortcutFromKeys(press: { code: string; ctrlKey: boolean; altKey
 /** Keycaps to show: the Windows key reads as Win. */
 export function shortcutKeys(accelerator: string): string[] {
   return accelerator.split("+").map((part) => (part === "Super" ? "Win" : part.startsWith("num") ? `Num ${part.slice(3)}` : part));
+}
+
+const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Whether a shortcut answers a search: every word typed is in its name or begins one of its keys ("cafe", "ctrl+alt",
+ * "win home"). A single character is a key by itself ("c", "0"), never a letter somewhere in the name. */
+export function shortcutMatches(label: string, accelerator: string | null, query: string) {
+  const words = plain(query)
+    .split(/[\s+]+/)
+    .filter(Boolean);
+  if (!words.length) return true;
+  const name = plain(label),
+    keys = accelerator ? shortcutKeys(accelerator).flatMap((key) => plain(key).split(" ")) : [];
+  return words.every((word) => (word.length > 1 ? name.includes(word) || keys.some((key) => key.startsWith(word)) : keys.includes(word)));
 }
 
 /** Older profiles kept only a digit for Ctrl+Alt+Shift+1 to 9. */

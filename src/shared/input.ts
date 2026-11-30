@@ -227,6 +227,26 @@ export function followTarget(shown: (string | null | undefined)[], me: string, p
   return peer?.id ?? null;
 }
 
+/** Why no screen leads to a paired computer now: no input carries its name; one does, but the monitor shows another
+ * input (or was not read yet); or the monitor with that input is not on the Windows desktop any more. */
+export type WayIssue = "unnamed" | "elsewhere" | "gone";
+export interface PeerWay {
+  /** A screen of this computer shows it now. */
+  screen: boolean;
+  side: Side | null;
+  /** Set only when neither a screen nor a side leads there. */
+  issue: WayIssue | null;
+}
+/** How the cursor can reach a paired computer now, for the settings page. `named` lists every input that carries a
+ * computer's name, with whether its monitor is on this computer's desktop now. */
+export function peerWay(peer: { id: string; name: string }, portals: { peer: string }[], neighbors: Record<string, Side>, named: { computer: string; listed: boolean }[]): PeerWay {
+  const screen = portals.some((portal) => portal.peer === peer.id);
+  const side = neighbors[peer.id] ?? null;
+  const mine = named.filter((item) => item.computer.toLocaleLowerCase() === peer.name.toLocaleLowerCase());
+  const issue: WayIssue | null = screen || side ? null : !mine.length ? "unnamed" : mine.some((item) => item.listed) ? "elsewhere" : "gone";
+  return { screen, side, issue };
+}
+
 // Messages over the Sync session. Moves are deltas the sending computer measured (already accelerated by Windows).
 export type MouseButton = "left" | "right" | "middle" | "x1" | "x2";
 export interface KeyStroke {
@@ -324,6 +344,28 @@ export class HeldInput {
   get size() {
     return this.keys.size + this.buttons.size;
   }
+  get buttonCount() {
+    return this.buttons.size;
+  }
+  holdsKey(vk: number) {
+    return this.keys.has(vk);
+  }
+  holdsButton(button: MouseButton) {
+    return this.buttons.has(button);
+  }
+}
+export type OwnPress = { kind: "key"; key: KeyStroke; down: boolean } | { kind: "button"; button: MouseButton; down: boolean };
+/**
+ * A key or button event on the computer in use, weighed against what went down while it still had its keyboard and
+ * mouse (`held`). The release of one of those must reach Windows even after sending started, or Windows keeps it
+ * pressed ("release", and it is forgotten); its auto-repeat is not for the other computer ("repeat"). Null for the rest.
+ */
+export function heldBefore(held: HeldInput, event: OwnPress): "release" | "repeat" | null {
+  if (!(event.kind === "key" ? held.holdsKey(event.key.vk) : held.holdsButton(event.button))) return null;
+  if (event.down) return "repeat";
+  if (event.kind === "key") held.key(event.key, false);
+  else held.button(event.button, false);
+  return "release";
 }
 
 // The way back home: the owner's "bring the screens" combination, recognized among the keys being sent.

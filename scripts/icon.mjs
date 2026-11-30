@@ -1,6 +1,7 @@
 // Draws the DeskSwitch mark into the icons the app ships, without image dependencies:
 // - build/icon.png: window, taskbar and installer, the mark in light ink on a dark rounded tile (256 px);
-// - build/tray-{dark,light}-{16,24,32}.png: the tray, bare, in light ink for a dark taskbar and dark ink for a light one.
+// - build/tray-{dark,light}-{16,24,32}.png: the tray, bare, in light ink for a dark taskbar and dark ink for a light one;
+// - build/tray-awake-{dark,light}-{16,24,32}.png: the same with the second screen in blue, while Keep awake holds.
 // The mark: a switch whose round pivot sends a curved line to one of two landscape screens; the linked screen is lit.
 // Its geometry is the same 32-unit drawing as the Mark in src/renderer/icons.tsx.
 import { mkdir, writeFile } from "node:fs/promises";
@@ -9,6 +10,8 @@ import { deflateSync } from "node:zlib";
 const dark = [0x1c, 0x1b, 0x19],
   light = [0xf1, 0xee, 0xe9],
   red = [0xe2, 0x3d, 0x37];
+// Keep awake on the tray: the screen that is not linked turns blue, a lighter one on the dark taskbar.
+const awakeBlue = { dark: [0x56, 0xa8, 0xf5], light: [0x1c, 0x6d, 0xd0] };
 
 // The line: in from the left to the pivot, then a curve up to the top screen.
 function bezier(p0, p1, p2, p3, steps = 32) {
@@ -44,9 +47,9 @@ function onLine(x, y) {
 }
 
 // One point of the mark, in its own 32-unit space: the color there, or null.
-function mark(x, y, ink, stroke) {
+function mark(x, y, ink, stroke, second = ink) {
   if (box(x, y, ...screens.top, screenRadius) <= 0) return red;
-  if (box(x, y, ...screens.bottom, screenRadius) <= 0) return ink;
+  if (box(x, y, ...screens.bottom, screenRadius) <= 0) return second;
   if (Math.hypot(x - pivot.x, y - pivot.y) <= pivot.r) return ink;
   if (onLine(x, y) <= stroke / 2) return ink;
   return null;
@@ -111,9 +114,14 @@ for (const [theme, ink] of [
 ])
   for (const size of [16, 24, 32]) {
     const stroke = size <= 16 ? 3.8 : size <= 24 ? 3.3 : 3;
-    await writeFile(
-      `build/tray-${theme}-${size}.png`,
-      png(size, (x, y) => mark((x * 32) / size, (y * 32) / size, ink, stroke), 8),
-    );
-    console.log(`build/tray-${theme}-${size}.png`);
+    for (const [name, second] of [
+      [`tray-${theme}`, ink],
+      [`tray-awake-${theme}`, awakeBlue[theme]],
+    ]) {
+      await writeFile(
+        `build/${name}-${size}.png`,
+        png(size, (x, y) => mark((x * 32) / size, (y * 32) / size, ink, stroke, second), 8),
+      );
+      console.log(`build/${name}-${size}.png`);
+    }
   }

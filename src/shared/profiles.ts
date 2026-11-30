@@ -119,6 +119,11 @@ export function dueProfiles(profiles: InputProfile[], from: number, to: number):
   });
 }
 /** The manual mode a profile's entry sets, timed from now. */
+/** The profiles to list while Keep awake is hidden: one that only sets Keep awake stays out of sight. It still works by
+ * its shortcut and its hours. */
+export function listedProfiles<Item extends Pick<InputProfile, "targets">>(profiles: Item[], awakeHidden: boolean): Item[] {
+  return awakeHidden ? profiles.filter((profile) => profile.targets.length > 0) : profiles;
+}
 export function profileAwakeManual(mode: ProfileAwakeMode, now: number): AwakeManual {
   return mode === "off" ? { mode: "off" } : mode === "on" ? { mode: "on" } : untilIn(now, mode);
 }

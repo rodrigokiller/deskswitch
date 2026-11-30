@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assignmentInputLabel, assignmentLevels, dueProfiles, hasInput, isProfile, matchedEntry, profileAwakeManual, thisComputer } from "./profiles";
+import { assignmentInputLabel, assignmentLevels, dueProfiles, hasInput, isProfile, listedProfiles, matchedEntry, profileAwakeManual, thisComputer } from "./profiles";
 import { inputReading, reconcile, withReading, type DisplayTarget } from "./monitor";
 const target: DisplayTarget = { id: "path-a", name: "Same model", pathKnown: true, source: "TEST1", bounds: null, connector: 5, rotation: 1, hz: 60 };
 const assignment = { path: target.id, name: target.name, input: 17 };
@@ -117,4 +117,11 @@ test("a scheduled profile is due when its time just passed on one of its days, n
     { days: [1], at: 60, extra: 1 },
   ])
     assert.equal(isProfile({ ...plain, schedule }), false, JSON.stringify(schedule));
+});
+
+test("with Keep awake hidden, a profile that only sets it is not listed", () => {
+  const screen = { id: "a", targets: [{ path: "p", name: "n", input: 15 }] };
+  const awakeOnly = { id: "b", targets: [] };
+  assert.deepEqual(listedProfiles([screen, awakeOnly], false), [screen, awakeOnly]);
+  assert.deepEqual(listedProfiles([screen, awakeOnly], true), [screen]);
 });

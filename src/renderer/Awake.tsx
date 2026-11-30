@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { awakeDurations, emptyAwakeView, liveManual, untilClock, untilIn, type AwakeManual, type AwakeState, type AwakeSummary, type AwakeView } from "../shared/awake";
 import type { Messages } from "../shared/locale";
 import type { SyncView } from "../shared/sync";
@@ -23,6 +23,9 @@ export function useAwake() {
   return { view, setView };
 }
 export type Awake = ReturnType<typeof useAwake>;
+/** Coffee break: true while Keep awake is hidden on this computer. Whatever would show or name it reads this. */
+export const AwakeHidden = createContext(false);
+export const useAwakeHidden = () => useContext(AwakeHidden);
 
 const clock = (at: number) => new Date(at).toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit" });
 const durationLabel = (minutes: (typeof awakeDurations)[number], text: Messages) => ({ 30: text.awake30, 60: text.awake60, 120: text.awake120, 240: text.awake240 })[minutes];

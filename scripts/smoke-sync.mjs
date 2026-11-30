@@ -95,6 +95,20 @@ try {
   await syncB.locator(".sync-row").filter({ hasText: "Desktop" }).getByText("Conectado").waitFor({ timeout: 20000 });
   await shot(a.page, "sync-settings-light");
 
+  // Keyboard and mouse before any input carries the Notebook's name and before a side is chosen: the Desktop's page
+  // says there is no way across, and what is missing. Both go back to Off for the steps that follow.
+  const modeOf = (side) => side.page.locator(".input-settings").getByRole("group", { name: "Neste computador" });
+  await openSettings(b.page, "Teclado e mouse");
+  await modeOf(b).getByRole("button", { name: "Só receber", exact: true }).click();
+  await openSettings(a.page, "Teclado e mouse");
+  await modeOf(a).getByRole("button", { name: "Enviar e receber", exact: true }).click();
+  const noWay = a.page.locator(".input-settings .input-way");
+  await noWay.getByText("Sem caminho agora.").waitFor({ timeout: 20000 });
+  await noWay.locator(".fine").getByText("Nenhuma entrada tem o nome Notebook.", { exact: false }).waitFor();
+  await shot(a.page, "input-no-way-light");
+  await modeOf(a).getByRole("button", { name: "Desligado", exact: true }).click();
+  await modeOf(b).getByRole("button", { name: "Desligado", exact: true }).click();
+
   // A screen only the Notebook reaches: the Desktop asks for the switch, the Notebook makes it and confirms it.
   await a.page.locator(".tab").nth(0).click();
   const field = a.page.locator(".remote-row").filter({ hasText: "Field 15" });
@@ -165,6 +179,8 @@ try {
   const where = inputA.getByRole("combobox", { name: "Onde fica: Notebook" });
   await where.waitFor({ timeout: 15000 });
   await until(a.page, () => window.api.getSyncView().then((view) => view.peers.some((peer) => peer.state?.input?.accepts)), 15000);
+  // By now the portrait screen's input carries the Notebook's name: the page says the cursor goes through it.
+  await inputA.locator(".input-way").getByText("Passa pela tela", { exact: false }).waitFor({ timeout: 15000 });
   await where.selectOption("right");
   await until(b.page, () => window.api.getInput().then((view) => view.last?.role === "received" && view.state.role === "idle"), 20000);
   const received = await b.page.evaluate(() => window.api.getInput());

@@ -88,6 +88,23 @@ export const icons = {
       <path d="M2 8h11M9 4l4 4-4 4" />
     </Icon>
   ),
+  // Back and forward through the places the window showed.
+  back: (
+    <Icon size={14}>
+      <path d="M14 8H3M7 4 3 8l4 4" />
+    </Icon>
+  ),
+  forward: (
+    <Icon size={14}>
+      <path d="M2 8h11M9 4l4 4-4 4" />
+    </Icon>
+  ),
+  search: (
+    <Icon size={14}>
+      <circle cx="6.75" cy="6.75" r="4.5" />
+      <path d="M10 10l4 4" />
+    </Icon>
+  ),
   plus: (
     <Icon>
       <path d="M8 2.75v10.5M2.75 8h10.5" />

@@ -577,3 +577,89 @@ button.key[data-unnamed]::after {
   width: 4px;
   height: 4px;
 }
+
+/* Settings, Shortcuts: a search over every shortcut, then the rows by group. */
+.shortcuts-settings {
+  gap: 14px;
+}
+.shortcut-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.shortcut-search > svg {
+  position: absolute;
+  left: 9px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.shortcut-search .field {
+  flex: 1;
+  min-width: 0;
+  padding: 0 32px 0 30px;
+}
+.shortcut-search .icon-btn {
+  position: absolute;
+  right: 3px;
+  width: 24px;
+  height: 24px;
+}
+.shortcut-group {
+  display: grid;
+  gap: 8px;
+}
+.pref-name {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.pref-name small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+/* The list narrowed to the two shortcuts that want one combination: a request still open, dashed like the others. */
+.shortcut-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-height: var(--control);
+  margin: 0;
+  padding: 3px 4px 3px 9px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.shortcut-pair .btn {
+  margin-left: auto;
+}
+/* A combination another shortcut holds: said under the field, in the amber of what was not taken. */
+.shortcut-taken {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--warn);
+}
+.shortcut-taken strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+.shortcut-taken .shortcut {
+  font-size: 11px;
+  color: var(--ink);
+}
+.shortcut-none-found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  color: var(--ink-2);
+}

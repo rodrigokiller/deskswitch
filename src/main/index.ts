@@ -22,7 +22,7 @@ import {
   type ProfileAwakeResult,
   type ProfileOutcome,
 } from "../shared/api";
-import { dictionaries, resolveLocale } from "../shared/locale";
+import { dictionaries, quietMessages, resolveLocale } from "../shared/locale";
 import { SyncService } from "./sync/service";
 import { SyncStore } from "./sync/store";
 import { PictureService } from "./pictureService";
@@ -35,8 +35,8 @@ import { aboutInfo, openAboutLink } from "./about";
 import type { UpdateStatus } from "../shared/update";
 import { ProfileStore } from "./profileStore";
 import { GlobalShortcuts, type ShortcutSystem } from "./globalShortcuts";
-import { dueProfiles, profileAwakeManual, thisComputer, type InputProfile, type ProfileListing } from "../shared/profiles";
-import { appShortcutActions, defaultAppShortcuts, normalizeShortcut, type AppShortcutAction } from "../shared/shortcuts";
+import { dueProfiles, listedProfiles, profileAwakeManual, thisComputer, type InputProfile, type ProfileListing } from "../shared/profiles";
+import { appShortcutActions, defaultAppShortcuts, normalizeShortcut, yieldedDefaults, type AppShortcutAction } from "../shared/shortcuts";
 import { MonitorAliasStore } from "./monitorAliasStore";
 import { MonitorService } from "./monitorService";
 import { MonitorPortCache } from "./monitorPortCache";
@@ -331,7 +331,8 @@ async function start() {
     }
   }
   const clock = (at: number) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
-  const awakeTooltip = (view: AwakeView) => (view.state.active ? `DeskSwitch · ${view.state.until !== null ? `${text().awakeOnUntil} ${clock(view.state.until)}` : text().awakeOn}` : "DeskSwitch");
+  const awakeTooltip = (view: AwakeView) =>
+    view.state.active && !view.settings.hidden ? `DeskSwitch · ${view.state.until !== null ? `${text().awakeOnUntil} ${clock(view.state.until)}` : text().awakeOn}` : "DeskSwitch";
   // DeskSwitch Input. A test instance never hooks the owner's keyboard and mouse nor presses a key on this desktop:
   // a stand-in plays one scripted trip (DESKSWITCH_TEST_INPUT=play) and another keeps a cursor of its own.
   const screenRects = (): ScreenRect[] =>
@@ -389,9 +390,13 @@ async function start() {
       })
       .catch(() => {});
   }
+  // The icon by the clock: its tip, and the second screen in blue while this computer is held awake. Hidden by Coffee
+  // break, Keep awake changes neither.
   function refreshTooltip() {
     const state = input?.view().state;
-    tray?.tooltip(state?.role === "sending" ? `DeskSwitch · ${text().inputTooltipSending} ${state.name}` : awakeTooltip(awake.view()));
+    const view = awake.view();
+    tray?.tooltip(state?.role === "sending" ? `DeskSwitch · ${text().inputTooltipSending} ${state.name}` : awakeTooltip(view));
+    tray?.lit(view.state.active && !view.settings.hidden);
   }
   // DeskSwitch Clipboard. A test instance never reads or writes the owner's clipboard: a stand-in copies scripted text
   // (DESKSWITCH_TEST_CLIP=play) and takes what arrives without touching Windows.
@@ -431,6 +436,8 @@ async function start() {
     open: showMain,
     awake: () => void setAwake(liveManual(awake.view().settings.manual, Date.now()).mode === "off" ? { mode: "on" } : { mode: "off" }, false),
     home: () => void comeback.bringHome(),
+    // Coffee break: hides or shows everything about Keep awake on this computer. What is set keeps working.
+    coffee: () => void awake.update({ hidden: !awake.view().settings.hidden }).catch(() => {}),
   };
   function applyShortcuts(): ProfileListing {
     const own = appShortcutActions.flatMap((action) => {
@@ -443,8 +450,15 @@ async function start() {
   }
   let profileJobs = Promise.resolve();
   function withProfiles(load: () => Promise<InputProfile[]>) {
-    const job = profileJobs.then(load).then((items) => {
+    const job = profileJobs.then(load).then(async (items) => {
       profileList = items;
+      const own = preferences.get().shortcuts;
+      const yielded = yieldedDefaults(
+        own,
+        (action) => preferences.shortcutChosen(action),
+        items.map((item) => item.shortcut),
+      );
+      if (yielded.length) await preferences.setShortcuts({ ...own, ...Object.fromEntries(yielded.map((action) => [action, null])) }).catch(() => {});
       const listing = applyShortcuts();
       pages.send("all", profileChannels.changed, listing);
       pages.send("main", preferenceChannels.changed, preferenceView());
@@ -476,7 +490,10 @@ async function start() {
     retry.tries++;
     retry.timer = setTimeout(() => void runProfile(outcome.id), 30_000);
   };
-  const text = () => dictionaries[locale];
+  // While Keep awake is hidden, no text of the tray names it.
+  const quiet = { "pt-BR": quietMessages(dictionaries["pt-BR"]), en: quietMessages(dictionaries.en) };
+  const text = () => (awake.view().settings.hidden ? quiet : dictionaries)[locale];
+  const shownProfiles = () => listedProfiles(profileList, awake.view().settings.hidden);
   const trayMenu = (): MenuItemConstructorOptions[] => [
     { label: text().trayOpen, click: showMain },
     { label: text().trayQuick, accelerator: preferences.get().shortcuts.quick ?? undefined, click: () => quick.show(tray?.bounds()) },
@@ -484,27 +501,28 @@ async function start() {
     { type: "separator" },
     {
       label: text().trayProfiles,
-      submenu: profileList.length
-        ? profileList.map((item) => ({ label: item.name, accelerator: item.shortcut, click: () => void runProfile(item.id) }))
+      submenu: shownProfiles().length
+        ? shownProfiles().map((item) => ({ label: item.name, accelerator: item.shortcut, click: () => void runProfile(item.id) }))
         : [{ label: text().trayNoProfiles, enabled: false }],
     },
-    {
-      label: text().awakeTitle,
-      submenu: (() => {
-        const manual = liveManual(awake.view().settings.manual, Date.now());
-        const item = (label: string, next: () => AwakeManual, checked: boolean): MenuItemConstructorOptions => ({ label, type: "radio", checked, click: () => void setAwake(next(), false) });
-        const durations = { 30: text().awake30, 60: text().awake60, 120: text().awake120, 240: text().awake240 } as const;
-        return [
-          item(text().awakeOff, () => ({ mode: "off" }), manual.mode === "off"),
-          ...awakeDurations.map((minutes) => item(durations[minutes], () => untilIn(Date.now(), minutes), false)),
-          item(text().awakeAlways, () => ({ mode: "on" }), manual.mode === "on"),
-          ...(manual.mode === "until" ? [{ label: `${text().awakeOnUntil} ${clock(manual.until)}`, type: "radio" as const, checked: true, enabled: false }] : []),
-        ];
-      })(),
-    },
+    ...(awake.view().settings.hidden ? [] : [awakeMenu()]),
     { type: "separator" },
     { label: text().trayQuit, click: () => app.quit() },
   ];
+  const awakeMenu = (): MenuItemConstructorOptions => ({
+    label: text().awakeTitle,
+    submenu: (() => {
+      const manual = liveManual(awake.view().settings.manual, Date.now());
+      const item = (label: string, next: () => AwakeManual, checked: boolean): MenuItemConstructorOptions => ({ label, type: "radio", checked, click: () => void setAwake(next(), false) });
+      const durations = { 30: text().awake30, 60: text().awake60, 120: text().awake120, 240: text().awake240 } as const;
+      return [
+        item(text().awakeOff, () => ({ mode: "off" }), manual.mode === "off"),
+        ...awakeDurations.map((minutes) => item(durations[minutes], () => untilIn(Date.now(), minutes), false)),
+        item(text().awakeAlways, () => ({ mode: "on" }), manual.mode === "on"),
+        ...(manual.mode === "until" ? [{ label: `${text().awakeOnUntil} ${clock(manual.until)}`, type: "radio" as const, checked: true, enabled: false }] : []),
+      ];
+    })(),
+  });
   const tray = trayAllowed
     ? new AppTray(join(__dirname, "../../build"), {
         quick: (anchor) => quick.toggle(anchor),

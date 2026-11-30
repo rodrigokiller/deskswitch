@@ -11,7 +11,9 @@ import { ShortcutSettings } from "./ShortcutSettings";
 import { usePreferenceView } from "./usePreferences";
 import type { ProfileState } from "./Profiles";
 import { AwakeSettings } from "./AwakeSettings";
-import type { Awake } from "./Awake";
+import { useAwakeHidden, type Awake } from "./Awake";
+import type { InventoryEntry } from "../shared/monitor";
+import type { ShortcutPair, ShortcutsView } from "./useNav";
 import { useInput } from "./useInput";
 import { useClipboard } from "./useClipboard";
 
@@ -35,6 +37,10 @@ export function Settings({
   profiles,
   page,
   setPage,
+  entries,
+  shortcuts,
+  changeShortcuts,
+  openShortcuts,
 }: {
   text: Messages;
   theme: string;
@@ -46,7 +52,16 @@ export function Settings({
   profiles: ProfileState;
   page: SettingsPage;
   setPage: (page: SettingsPage) => void;
+  entries: InventoryEntry[];
+  /** The shortcuts list as the window's history keeps it. */
+  shortcuts: ShortcutsView;
+  changeShortcuts: (patch: Partial<ShortcutsView>) => void;
+  /** Opens the shortcuts page as a new step: narrowed to a pair, searched, or whole. */
+  openShortcuts: (to?: { pair?: ShortcutPair; query?: string }) => void;
 }) {
+  const hidden = useAwakeHidden();
+  // Hidden by Coffee break, Keep awake has no page: a step of the history that led to it shows General.
+  const shownPage = hidden && page === "awake" ? "general" : page;
   const prefs = usePreferenceView();
   const input = useInput().view;
   const clipboard = useClipboard().view;
@@ -72,46 +87,50 @@ export function Settings({
         {groups.map((group) => (
           <div className="settings-group" key={group.key}>
             <h2 className="label">{text[group.key]}</h2>
-            {group.pages.map((item) => (
-              <button
-                key={item}
-                type="button"
-                className="settings-item"
-                aria-current={page === item ? "page" : undefined}
-                aria-label={titles[item]}
-                aria-description={states[item]}
-                onClick={() => setPage(item)}
-              >
-                <span className="settings-item-name">{titles[item]}</span>
-                {states[item] && (
-                  <span className="settings-item-state" aria-hidden="true">
-                    {states[item]}
-                  </span>
-                )}
-              </button>
-            ))}
+            {group.pages
+              .filter((item) => !(hidden && item === "awake"))
+              .map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className="settings-item"
+                  aria-current={shownPage === item ? "page" : undefined}
+                  aria-label={titles[item]}
+                  aria-description={states[item]}
+                  onClick={() => setPage(item)}
+                >
+                  <span className="settings-item-name">{titles[item]}</span>
+                  {states[item] && (
+                    <span className="settings-item-state" aria-hidden="true">
+                      {states[item]}
+                    </span>
+                  )}
+                </button>
+              ))}
           </div>
         ))}
       </nav>
-      <div className="settings-page" key={page}>
+      <div className="settings-page" key={shownPage}>
         <div className="settings-col">
-          {page === "general" && (
+          {shownPage === "general" && (
             <>
               <Appearance text={text} theme={theme} setTheme={setTheme} language={language} setLanguage={setLanguage} />
               <WindowSettings prefs={prefs} text={text} />
             </>
           )}
-          {page === "screens" && (
+          {shownPage === "screens" && (
             <>
               <ComputersOnScreens text={text} />
               <ComputerSettings sync={sync} prefs={prefs} text={text} />
             </>
           )}
-          {page === "shortcuts" && <ShortcutSettings prefs={prefs} profiles={profiles} text={text} />}
-          {page === "awake" && <AwakeSettings awake={awake} sync={sync.view} text={text} />}
-          {page === "sync" && <SyncSettings sync={sync} text={text} />}
-          {page === "input" && <InputSettings sync={sync.view} text={text} />}
-          {page === "clipboard" && <ClipboardSettings sync={sync.view} text={text} />}
+          {shownPage === "shortcuts" && (
+            <ShortcutSettings prefs={prefs} profiles={profiles} text={text} shown={shortcuts} change={changeShortcuts} seePair={(pair) => openShortcuts({ pair })} showAll={() => openShortcuts()} />
+          )}
+          {shownPage === "awake" && <AwakeSettings awake={awake} sync={sync.view} prefs={prefs} changeKey={() => openShortcuts({ query: text.shortcutCoffee })} text={text} />}
+          {shownPage === "sync" && <SyncSettings sync={sync} text={text} />}
+          {shownPage === "input" && <InputSettings sync={sync.view} entries={entries} text={text} />}
+          {shownPage === "clipboard" && <ClipboardSettings sync={sync.view} text={text} />}
         </div>
       </div>
     </div>

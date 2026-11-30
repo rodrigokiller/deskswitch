@@ -217,3 +217,30 @@ select.field {
 .input-peers .field {
   width: 180px;
 }
+
+/* Coffee break: the key that hides all of Keep awake, read at the end of its own page. */
+.coffee {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.coffee p {
+  margin: 0;
+}
+.coffee-key {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 8px;
+}
+/* Keyboard and mouse: how the cursor reaches each paired computer now, or what is missing for it. */
+.input-way {
+  flex-basis: 100%;
+  display: grid;
+  gap: 3px;
+  margin: 0;
+}
+.input-way .state > span {
+  white-space: normal;
+}

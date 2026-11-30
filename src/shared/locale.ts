@@ -1,6 +1,7 @@
 import { levelMessages } from "./messages/levels";
 import { trayMessages } from "./messages/tray";
 import { awakeMessages } from "./messages/awake";
+import { coffeeMessages, quietKeys } from "./messages/coffee";
 import { shortcutMessages } from "./messages/shortcuts";
 import { computerMessages } from "./messages/computer";
 import { profileMessages } from "./messages/profiles";
@@ -475,6 +476,7 @@ export const messageGroups = [
   aboutMessages,
   builtInMessages,
   settingsMessages,
+  coffeeMessages,
 ];
 const ptBR = {
   ...corePt,
@@ -489,6 +491,7 @@ const ptBR = {
   ...aboutMessages.ptBR,
   ...builtInMessages.ptBR,
   ...settingsMessages.ptBR,
+  ...coffeeMessages.ptBR,
 };
 const en = {
   ...coreEn,
@@ -503,11 +506,18 @@ const en = {
   ...aboutMessages.en,
   ...builtInMessages.en,
   ...settingsMessages.en,
+  ...coffeeMessages.en,
 } satisfies Record<keyof typeof ptBR, string>;
 
 export type Messages = typeof ptBR;
 
 export const dictionaries = { "pt-BR": ptBR, en };
+/** The same messages while Keep awake is hidden (Coffee break): the texts that name it give way to ones that do not. */
+export function quietMessages(messages: Messages): Messages {
+  const quiet = { ...messages };
+  for (const [key, stand] of Object.entries(quietKeys) as [keyof typeof quietKeys, (typeof quietKeys)[keyof typeof quietKeys]][]) quiet[key] = messages[stand];
+  return quiet;
+}
 export function resolveLocale(language: string): keyof typeof dictionaries {
   return /^en(?:-|$)/i.test(language) ? "en" : "pt-BR";
 }

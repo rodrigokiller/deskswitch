@@ -431,3 +431,19 @@ main {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* Back and forward through the window's places: two quiet keys between the brand and the tabs. */
+.nav-arrows {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 10px;
+}
+.nav-arrows .icon-btn {
+  -webkit-app-region: no-drag;
+}
+@media (max-width: 800px) {
+  .nav-arrows {
+    padding-right: 4px;
+  }
+}

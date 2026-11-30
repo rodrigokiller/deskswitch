@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { inputLabel, type InventoryEntry } from "../shared/monitor";
-import { hasInput, type InputProfile, type ProfileListing } from "../shared/profiles";
+import { hasInput, listedProfiles, type InputProfile, type ProfileListing } from "../shared/profiles";
 import { Shortcut as Keycap } from "./ShortcutField";
 import type { Messages } from "../shared/locale";
 import { assignmentRaw, inputShort, ordinal } from "./format";
@@ -12,6 +12,7 @@ import { ProfileEditor } from "./ProfileEditor";
 import { LevelChips, levelSummary } from "./LevelChips";
 import type { ProfileAwakeResult } from "../shared/api";
 import { awakeComputerName, awakeModeLabel } from "./ProfileAwakeFields";
+import { useAwakeHidden } from "./Awake";
 import { scheduleSummary } from "./ProfileScheduleFields";
 
 export function useProfiles() {
@@ -76,6 +77,7 @@ function StoreError({ state, text }: { state: ProfileState; text: Messages }) {
 }
 function Summary({ profile, entries, text }: { profile: InputProfile; entries: InventoryEntry[]; text: Messages }) {
   const names = useMonitorNames();
+  const hidden = useAwakeHidden();
   return (
     <>
       {[
@@ -83,14 +85,18 @@ function Summary({ profile, entries, text }: { profile: InputProfile; entries: I
           const parts = [hasInput(target) ? inputShort(target.input, assignmentRaw(target, entries)) : "", levelSummary(target, text)].filter(Boolean);
           return `${names.forAssignment(target) || text.name}: ${parts.join(", ")}`;
         }),
-        ...(profile.awake ?? []).map((item) => `${awakeComputerName(item, text)}: ${text.awakeTitle} ${awakeModeLabel(item.mode, text)}`),
+        ...(hidden ? [] : (profile.awake ?? [])).map((item) => `${awakeComputerName(item, text)}: ${text.awakeTitle} ${awakeModeLabel(item.mode, text)}`),
       ].join(" · ")}
     </>
   );
 }
 
 // Preset keys under the map. Pressing one switches every input of the profile at once.
-export function QuickProfiles({ state, entries, text, locked, apply, applied, results, awake, switching, manage }: PanelProps & { manage: () => void }) {
+export function QuickProfiles({ state, entries, text, locked, apply, applied, results, awake: awakeResults, switching, manage }: PanelProps & { manage: () => void }) {
+  // Hidden by Coffee break, Keep awake leaves the lists: its results, and the profiles that only set it.
+  const hidden = useAwakeHidden();
+  const awake = hidden ? [] : awakeResults;
+  const shown = listedProfiles(state.profiles, hidden);
   return (
     <section className="quick">
       <BlockHead text={text} title={<h2 className="label">{text.quick}</h2>}>
@@ -100,10 +106,10 @@ export function QuickProfiles({ state, entries, text, locked, apply, applied, re
         </button>
       </BlockHead>
       {state.error && <StoreError state={state} text={text} />}
-      {state.available && !state.profiles.length && <p className="muted">{text.noProfiles}</p>}
-      {state.profiles.length > 0 && (
+      {state.available && !shown.length && <p className="muted">{text.noProfiles}</p>}
+      {shown.length > 0 && (
         <div className="presets">
-          {state.profiles.map((profile) => (
+          {shown.map((profile) => (
             <button
               key={profile.id}
               type="button"
@@ -131,10 +137,13 @@ export function QuickProfiles({ state, entries, text, locked, apply, applied, re
   );
 }
 
-export function ProfileManager({ state, entries, text, locked, apply, applied, results, awake, switching }: PanelProps) {
+export function ProfileManager({ state, entries, text, locked, apply, applied, results, awake: awakeResults, switching }: PanelProps) {
   const [draft, setDraft] = useState<InputProfile | null>(null),
     [deleting, setDeleting] = useState<string | null>(null);
   const names = useMonitorNames();
+  const hidden = useAwakeHidden();
+  const awake = hidden ? [] : awakeResults;
+  const shown = listedProfiles(state.profiles, hidden);
   const showResults = !draft && applied && (switching || results.length > 0 || awake.length > 0);
   return (
     <div className="view profiles">
@@ -147,9 +156,9 @@ export function ProfileManager({ state, entries, text, locked, apply, applied, r
         </BlockHead>
         <p className="muted">{text.profileIntro}</p>
         {state.error && <StoreError state={state} text={text} />}
-        {state.available && !state.profiles.length && <p className="notice">{text.noProfiles}</p>}
+        {state.available && !shown.length && <p className="notice">{text.noProfiles}</p>}
         <ul className="profile-list">
-          {state.profiles.map((profile) => (
+          {shown.map((profile) => (
             <li key={profile.id} className="profile" data-selected={profile.id === draft?.id || (!draft && profile.id === applied?.id)}>
               <strong className="profile-name">
                 {profile.name}
@@ -173,7 +182,7 @@ export function ProfileManager({ state, entries, text, locked, apply, applied, r
                     <b>{scheduleSummary(profile.schedule, text)}</b>
                   </li>
                 )}
-                {profile.awake?.map((item) => (
+                {(hidden ? [] : (profile.awake ?? [])).map((item) => (
                   <li key={`awake:${item.computer}`} className="chip awake-chip">
                     {icons.eye}
                     <span>{awakeComputerName(item, text)}</span>

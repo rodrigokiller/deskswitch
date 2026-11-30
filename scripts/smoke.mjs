@@ -10,6 +10,7 @@ import { testCodeWithoutPorts, testComputerDisplay, testPortCache, testUnmappedI
 import { testQuickPanel } from "./smoke-quick.mjs";
 import { testComeback } from "./smoke-comeback.mjs";
 import { testAwake } from "./smoke-awake.mjs";
+import { testCoffee } from "./smoke-coffee.mjs";
 import { testShortcuts } from "./smoke-shortcuts.mjs";
 import { testAbout } from "./smoke-about.mjs";
 import { testBuiltIn } from "./smoke-builtin.mjs";
@@ -451,6 +452,7 @@ async function openAndClose(theme, scenario = "monitors") {
       await page.locator(".target-row").nth(3).waitFor();
       await shot("diagnostics");
       await testAwake(page, (name, locator) => shot(name, locator));
+      await testCoffee(page, (name, locator) => shot(name, locator));
       await testShortcuts(page, (name, locator) => shot(name, locator));
       await openSettings(page, "Geral");
       await page.locator(".settings-page").evaluate((pane) => pane.scrollTo(0, 0));

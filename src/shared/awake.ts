@@ -25,6 +25,9 @@ export interface AwakeSettings {
   batteryFloor: boolean;
   whileScheduled: boolean;
   schedule: AwakeSchedule;
+  /** Coffee break ("Hora do Café"): nothing of Keep awake shows on this computer, in the window, the quick panel or
+   * the tray. What is set keeps working; only the shortcut shows it again. */
+  hidden: boolean;
 }
 export interface PowerFacts {
   battery: boolean;
@@ -83,6 +86,7 @@ export const defaultAwake: AwakeSettings = {
   batteryFloor: true,
   whileScheduled: false,
   schedule: { days: [1, 2, 3, 4, 5], from: 9 * 60, to: 18 * 60 },
+  hidden: false,
 };
 export const emptyAwakeView: AwakeView = {
   settings: defaultAwake,
@@ -175,11 +179,11 @@ function awakeSchedule(value: unknown): AwakeSchedule | null {
   return { days: [...new Set(item.days as number[])].sort((a, b) => a - b), from: item.from as number, to: item.to as number };
 }
 /** Settings as stored or sent by the page: every field in shape, programs normalized to lower case. A file from before
- * the schedule existed gets it off, with the default hours. */
+ * the schedule existed gets it off, with the default hours; one from before Coffee break is not hidden. */
 export function awakeSettings(value: unknown): AwakeSettings | null {
   if (!value || typeof value !== "object") return null;
-  const item: Record<string, unknown> = { whileScheduled: defaultAwake.whileScheduled, schedule: defaultAwake.schedule, ...(value as Record<string, unknown>) };
-  const flags = ["display", "whilePrograms", "whileOnScreen", "onlyOnAC", "batteryFloor", "whileScheduled"] as const;
+  const item: Record<string, unknown> = { whileScheduled: defaultAwake.whileScheduled, schedule: defaultAwake.schedule, hidden: defaultAwake.hidden, ...(value as Record<string, unknown>) };
+  const flags = ["display", "whilePrograms", "whileOnScreen", "onlyOnAC", "batteryFloor", "whileScheduled", "hidden"] as const;
   if (!isAwakeManual(item.manual) || flags.some((flag) => typeof item[flag] !== "boolean")) return null;
   if (!Array.isArray(item.programs) || item.programs.length > 16 || !item.programs.every(programName)) return null;
   if (item.screenComputer !== null && (typeof item.screenComputer !== "string" || !item.screenComputer.trim() || item.screenComputer.length > 64)) return null;
@@ -196,6 +200,7 @@ export function awakeSettings(value: unknown): AwakeSettings | null {
     batteryFloor: item.batteryFloor as boolean,
     whileScheduled: item.whileScheduled as boolean,
     schedule,
+    hidden: item.hidden as boolean,
   };
 }
 export function isAwakeSummary(value: unknown): value is AwakeSummary {

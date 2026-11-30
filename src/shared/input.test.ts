@@ -8,8 +8,10 @@ import {
   crossing,
   entryPoint,
   followTarget,
+  heldBefore,
   inputMessage,
   inputSettings,
+  peerWay,
   matchesAccelerator,
   remoteMove,
   returnPoint,
@@ -134,4 +136,35 @@ test("the way home is recognized among the keys being sent, with exactly its mod
   assert.equal(acceleratorKeys(null), null);
   assert.ok(inputSettings({ mode: "both", neighbors: { nb: "right" }, follow: true }));
   assert.equal(inputSettings({ mode: "both", neighbors: { nb: "behind" }, follow: true }), null);
+});
+
+test("the settings page says how the cursor reaches a paired computer, or what is missing", () => {
+  const note = { id: "p1", name: "Notebook" };
+  const named = (listed: boolean) => [{ computer: "notebook", listed }];
+  assert.deepEqual(peerWay(note, [{ peer: "p1" }], {}, named(true)), { screen: true, side: null, issue: null });
+  assert.deepEqual(peerWay(note, [], { p1: "right" }, []), { screen: false, side: "right", issue: null });
+  assert.equal(peerWay(note, [], {}, []).issue, "unnamed");
+  assert.equal(peerWay(note, [], {}, [{ computer: "Desktop", listed: true }]).issue, "unnamed");
+  assert.equal(peerWay(note, [{ peer: "other" }], {}, named(true)).issue, "elsewhere");
+  // The monitor dropped off the Windows desktop when it changed input: no screen to walk into.
+  assert.equal(peerWay(note, [], {}, named(false)).issue, "gone");
+  assert.equal(peerWay(note, [], {}, [...named(false), ...named(true)]).issue, "elsewhere");
+});
+
+test("what went down before sending started is released on this computer, and its repeats are not sent", () => {
+  const held = new HeldInput();
+  const ctrl = { vk: 0xa2, scan: 0x1d, extended: false };
+  const a = { vk: 0x41, scan: 0x1e, extended: false };
+  // Ctrl and the left button go down while this computer still has its keyboard and mouse.
+  held.key(ctrl, true);
+  held.button("left", true);
+  assert.equal(heldBefore(held, { kind: "key", key: a, down: true }), null);
+  assert.equal(heldBefore(held, { kind: "key", key: a, down: false }), null);
+  assert.equal(heldBefore(held, { kind: "key", key: ctrl, down: true }), "repeat");
+  assert.equal(heldBefore(held, { kind: "key", key: ctrl, down: false }), "release");
+  // Released once: the next press of the same key is an ordinary one.
+  assert.equal(heldBefore(held, { kind: "key", key: ctrl, down: true }), null);
+  assert.equal(heldBefore(held, { kind: "button", button: "right", down: false }), null);
+  assert.equal(heldBefore(held, { kind: "button", button: "left", down: false }), "release");
+  assert.equal(held.size, 0);
 });

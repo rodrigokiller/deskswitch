@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { dictionaries, resolveLocale } from "../shared/locale";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { dictionaries, quietMessages, resolveLocale } from "../shared/locale";
 import { inputLabel, samsungInputLabel } from "../shared/monitor";
 import { computerForInput } from "../shared/inputComputer";
-import type { InputProfile } from "../shared/profiles";
+import { listedProfiles, type InputProfile } from "../shared/profiles";
 import { Shortcut } from "./ShortcutField";
 import type { KnownDisplay, ProfileOutcome } from "../shared/api";
 import { PictureBoard, type BoardMonitor } from "./PictureBoard";
@@ -22,17 +22,20 @@ import { QuickKeys } from "./QuickKeys";
 export function QuickPanel() {
   const [theme] = usePreference("theme", ["system", "light", "dark"]),
     [language] = usePreference("language", ["system", "pt-BR", "en"]);
-  const locale = resolveLocale(language === "system" ? navigator.language : language),
-    text = dictionaries[locale];
+  const locale = resolveLocale(language === "system" ? navigator.language : language);
+  const awake = useAwake();
+  // Coffee break: hidden, Keep awake has no part of the panel, and the profiles that only set it are not listed.
+  const awakeHidden = awake.view.settings.hidden;
+  const text = useMemo(() => (awakeHidden ? quietMessages(dictionaries[locale]) : dictionaries[locale]), [awakeHidden, locale]);
   const names = useMonitorNames();
   const { assignments, load: loadComputers } = useInputComputerAssignments();
   const [known, setKnown] = useState<KnownDisplay[] | null>(null);
-  const [profiles, setProfiles] = useState<InputProfile[]>([]);
+  const [allProfiles, setProfiles] = useState<InputProfile[]>([]);
+  const profiles = listedProfiles(allProfiles, awakeHidden);
   const [opened, setOpened] = useState(0);
   const [switching, setSwitching] = useState(false);
   const [outcome, setOutcome] = useState<{ id: string; kind: StateKind; message: string } | null>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const awake = useAwake();
   const sync = useSync();
 
   useLayoutEffect(() => {
@@ -155,10 +158,12 @@ export function QuickPanel() {
           {outcome && <State kind={outcome.kind}>{outcome.message}</State>}
         </p>
       </section>
-      <section className="quick-awake" aria-label={text.awakeTitle}>
-        <h3 className="label">{text.awakeTitle}</h3>
-        <AwakeControl awake={awake} sync={sync.view} text={text} />
-      </section>
+      {!awakeHidden && (
+        <section className="quick-awake" aria-label={text.awakeTitle}>
+          <h3 className="label">{text.awakeTitle}</h3>
+          <AwakeControl awake={awake} sync={sync.view} text={text} />
+        </section>
+      )}
     </div>
   );
 }
