@@ -155,6 +155,37 @@ test("a dropped connection releases what the notebook held down; the way home en
   await second.cleanup();
 });
 
+test("the way home pressed on either computer ends the session on both", async () => {
+  // On the notebook that is receiving: it lets go of what was held and the desktop gets its keyboard and mouse back.
+  const first = await pair();
+  first.cross();
+  await settle();
+  first.capture.emit({ k: "key", key: { vk: 0x10, scan: 0x2a, extended: false }, down: true });
+  await settle();
+  assert.equal(first.notebook.view().state.role, "receiving");
+  first.notebook.home();
+  await settle();
+  assert.equal(first.notebook.view().state.role, "idle");
+  assert.equal(first.desktop.view().state.role, "idle");
+  assert.deepEqual(first.inject.keys, ["16:down", "16:up"]);
+  assert.equal(first.capture.stops.length, 1);
+  // Idle, it does nothing.
+  first.notebook.home();
+  first.desktop.home();
+  await settle();
+  assert.equal(first.capture.stops.length, 1);
+  await first.cleanup();
+  // On the desktop that is sending, asked from its tray or its page: both sides end as well.
+  const second = await pair();
+  second.cross();
+  await settle();
+  second.desktop.home();
+  await settle();
+  assert.equal(second.desktop.view().state.role, "idle");
+  assert.equal(second.notebook.view().state.role, "idle");
+  await second.cleanup();
+});
+
 test("a computer that does not take keyboard and mouse is never entered", async () => {
   const { desktop, notebook, capture, cross, cleanup } = await pair("off");
   cross();

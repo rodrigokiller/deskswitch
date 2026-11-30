@@ -20,8 +20,7 @@ const ptBR = {
   inputPeerOffline: "Fora de alcance",
   inputPortals: "Telas que levam a outro computador agora",
   inputNoPortals: "Nenhuma tela mostra um computador pareado agora. Dê às entradas o mesmo nome que o computador tem na Sincronização.",
-  inputRivals:
-    "também está ativo neste computador. Dois programas que compartilham teclado e mouse disputam os mesmos eventos e se atrapalham: desligue um deles enquanto usa o outro, nos dois computadores.",
+  inputRivals: "também está ativo neste computador. Se ele estiver ligado a outro computador, os dois programas disputam o mesmo teclado e mouse e se atrapalham: nesse caso, use um de cada vez.",
   inputWayScreen: "Passa pela tela",
   inputNoWay: "Sem caminho agora.",
   inputWayUnnamed: "Nenhuma entrada tem o nome {name}. Dê esse nome à entrada em que ele aparece, no painel do monitor, ou escolha um lado aqui.",
@@ -36,7 +35,7 @@ const ptBR = {
   inputCaptureProblem: "O Windows não deixou o DeskSwitch acompanhar o teclado e o mouse. Feche e abra o app; se continuar, desligue e ligue esta opção.",
   inputError: "Não foi possível mudar o teclado e mouse.",
   inputNote:
-    "Ctrl+Alt+Shift+Home traz o teclado, o mouse e as telas de volta a qualquer momento. Pelo limite do Windows, as teclas enviadas não chegam à tela de bloqueio, ao Ctrl+Alt+Del nem a janelas de administrador do outro computador. Só computadores pareados, pela conexão cifrada da Sincronização.",
+    "Ctrl+Alt+Shift+Home traz o teclado, o mouse e as telas de volta a qualquer momento, apertado em qualquer um dos dois computadores. Pelo limite do Windows, as teclas enviadas não chegam à tela de bloqueio, ao Ctrl+Alt+Del nem a janelas de administrador do outro computador. Só computadores pareados, pela conexão cifrada da Sincronização.",
   inputTooltipSending: "teclado e mouse em",
 };
 const en = {
@@ -61,7 +60,7 @@ const en = {
   inputPortals: "Screens that lead to another computer now",
   inputNoPortals: "No screen shows a paired computer now. Give the inputs the same name the computer has in Sync.",
   inputRivals:
-    "is also running on this computer. Two programs that share keyboard and mouse compete for the same events and get in each other's way: turn one of them off while you use the other, on both computers.",
+    "is also running on this computer. If it is connected to another computer, the two programs compete for the same keyboard and mouse and get in each other's way: in that case, use one at a time.",
   inputWayScreen: "Goes through the screen",
   inputNoWay: "No way across now.",
   inputWayUnnamed: "No input is named {name}. Give that name to the input it shows on, in the monitor's panel, or choose a side here.",
@@ -76,7 +75,7 @@ const en = {
   inputCaptureProblem: "Windows did not let DeskSwitch follow the keyboard and mouse. Close and open the app; if it goes on, turn this option off and on.",
   inputError: "Could not change keyboard and mouse.",
   inputNote:
-    "Ctrl+Alt+Shift+Home brings keyboard, mouse and screens back at any time. Windows keeps sent keys away from the lock screen, Ctrl+Alt+Del and the other computer's administrator windows. Paired computers only, over Sync's encrypted connection.",
+    "Ctrl+Alt+Shift+Home brings keyboard, mouse and screens back at any time, pressed on either computer. Windows keeps sent keys away from the lock screen, Ctrl+Alt+Del and the other computer's administrator windows. Paired computers only, over Sync's encrypted connection.",
   inputTooltipSending: "keyboard and mouse on",
 } satisfies Record<keyof typeof ptBR, string>;
 

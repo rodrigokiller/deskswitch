@@ -202,6 +202,18 @@ export class InputService {
     if (message.t === "input-release") this.endReceiving(false);
   }
 
+  /** The way home asked on this computer itself (its shortcut, the tray, the page): whatever session there is ends on
+   * both sides. Sending, the cursor comes back; receiving, the other computer is told to take its keyboard and mouse
+   * back, as when the cursor leaves by the edge. */
+  home() {
+    if (this.closed) return;
+    if (this.state.role === "sending") return this.endSending(null);
+    const receiving = this.receiving;
+    if (this.state.role !== "receiving" || !receiving) return;
+    this.hooks.send(this.state.peer, { t: "input-leave", sid: receiving.sid, ratio: 0.5 });
+    this.endReceiving(false);
+  }
+
   /** A paired computer's session closed. */
   peerGone(peerId: string) {
     if (this.state.role === "sending" && this.state.peer === peerId) this.endSending(null);

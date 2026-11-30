@@ -429,6 +429,12 @@ async function start() {
     pages.send("main", profileChannels.activate, id);
     return true;
   };
+  // The way home, asked on this computer: keyboard and mouse come back from wherever they are (or go back to the
+  // computer that was sending them here), then the screens.
+  const bringHome = () => {
+    input?.home();
+    void comeback.bringHome();
+  };
   const quickTest = !!profile && process.env.DESKSWITCH_TEST_QUICK === "1";
   const quick = new QuickPanel(pages, surface, !quickTest);
   // Global shortcuts: the app's own actions first, then the profiles. A test instance never takes a combination on
@@ -440,7 +446,7 @@ async function start() {
     quick: () => quick.toggle(tray?.bounds()),
     open: showMain,
     awake: () => void setAwake(liveManual(awake.view().settings.manual, Date.now()).mode === "off" ? { mode: "on" } : { mode: "off" }, false),
-    home: () => void comeback.bringHome(),
+    home: () => bringHome(),
     // Coffee break: hides or shows everything about Keep awake on this computer. What is set keeps working.
     coffee: () => void awake.update({ hidden: !awake.view().settings.hidden }).catch(() => {}),
   };
@@ -502,7 +508,7 @@ async function start() {
   const trayMenu = (): MenuItemConstructorOptions[] => [
     { label: text().trayOpen, click: showMain },
     { label: text().trayQuick, accelerator: preferences.get().shortcuts.quick ?? undefined, click: () => quick.show(tray?.bounds()) },
-    { label: text().shortcutHome, accelerator: preferences.get().shortcuts.home ?? undefined, click: () => void comeback.bringHome() },
+    { label: text().shortcutHome, accelerator: preferences.get().shortcuts.home ?? undefined, click: () => bringHome() },
     { type: "separator" },
     {
       label: text().trayProfiles,
@@ -748,7 +754,10 @@ async function start() {
   });
   handlers.handle(comebackChannels.view, both, () => comeback.view());
   handlers.handle(comebackChannels.restore, both, () => comeback.restore());
-  handlers.handle(comebackChannels.home, both, () => comeback.bringHome());
+  handlers.handle(comebackChannels.home, both, () => {
+    input?.home();
+    return comeback.bringHome();
+  });
   handlers.handle(comebackChannels.dismiss, mainOnly, () => comeback.dismiss());
   handlers.handle(quickChannels.size, ["quick"], (height) => quick.resize(height));
   handlers.handle(quickChannels.hide, ["quick"], () => quick.hide());
