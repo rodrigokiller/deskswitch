@@ -28,6 +28,7 @@ import { Startup } from "./Startup";
 import { Glyph, State, type StateKind } from "./status";
 import { BlockHead } from "./ui";
 import { Mark, icons } from "./icons";
+import { About, StatusVersion } from "./About";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/shell.css";
@@ -36,6 +37,7 @@ import "./styles/controls.css";
 import "./styles/profiles.css";
 import "./styles/quick.css";
 import "./styles/awake.css";
+import "./styles/about.css";
 
 const tabs = ["monitors", "profiles", "diagnostics", "settings"] as const;
 type Tab = (typeof tabs)[number];
@@ -44,7 +46,8 @@ function App() {
     [id, setId] = useState(""),
     [version, setVersion] = useState(""),
     [applied, setApplied] = useState<InputProfile | null>(null),
-    [awakeResults, setAwakeResults] = useState<ProfileAwakeResult[]>([]);
+    [awakeResults, setAwakeResults] = useState<ProfileAwakeResult[]>([]),
+    [aboutOpen, setAboutOpen] = useState(false);
   const [theme, setTheme] = usePreference("theme", ["system", "light", "dark"]),
     [language, setLanguage] = usePreference("language", ["system", "pt-BR", "en"]);
   const locale = resolveLocale(language === "system" ? navigator.language : language),
@@ -184,7 +187,7 @@ function App() {
             }}
           />
           <button className="icon-btn" type="button" aria-label={text.refresh} title={text.refresh} disabled={scanning || switching || !!busy} onClick={() => void refresh()}>
-            <span className={scanning ? "spin" : undefined}>{icons.refresh}</span>
+            <span className={scanning ? "spin" : undefined}>{icons.rescan}</span>
           </button>
         </div>
       </header>
@@ -287,7 +290,18 @@ function App() {
           </div>
         )}
         {tab === "settings" && (
-          <Settings text={text} theme={theme} setTheme={setTheme} language={language} setLanguage={setLanguage} version={version} updates={updates} sync={sync} awake={awake} profiles={profiles} />
+          <Settings
+            text={text}
+            theme={theme}
+            setTheme={setTheme}
+            language={language}
+            setLanguage={setLanguage}
+            version={version}
+            openAbout={() => setAboutOpen(true)}
+            sync={sync}
+            awake={awake}
+            profiles={profiles}
+          />
         )}
       </main>
       <footer className="status">
@@ -295,20 +309,14 @@ function App() {
           <State kind={status.kind}>{status.label}</State>
         </span>
         <span>{text.session}</span>
-        <span>
-          {text.version} {version}
-        </span>
         {sync.view.pairing?.role === "responder" && sync.view.pairing.stage === "confirm" && (
           <button className="status-update" type="button" onClick={() => setTab("settings")}>
             {text.syncRequest}: {sync.view.pairing.name}
           </button>
         )}
-        {updates.status.state === "ready" && (
-          <button className="status-update" type="button" onClick={() => setTab("settings")}>
-            {updates.status.version} {text.updateReady}
-          </button>
-        )}
+        <StatusVersion updates={updates} version={version} text={text} openAbout={() => setAboutOpen(true)} />
       </footer>
+      {aboutOpen && <About text={text} updates={updates} computer={sync.view.me.name} onClose={() => setAboutOpen(false)} />}
     </>
   );
 }

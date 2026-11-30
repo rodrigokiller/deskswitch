@@ -1,0 +1,175 @@
+/* Bottom bar, right end: the version opens Sobre; the update key checks now and says how it went. */
+.status-end {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: -6px;
+}
+.status-link,
+.status-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--r);
+  font-size: 12px;
+  color: var(--ink-2);
+  transition: background-color 120ms var(--ease);
+}
+.status-key.icon {
+  justify-content: center;
+  width: 24px;
+  padding: 0;
+}
+.status-link:hover,
+.status-key:hover:not(:disabled) {
+  background: var(--well);
+  color: var(--ink);
+}
+.status-key:disabled {
+  color: var(--ink-2);
+}
+.status-key[data-state="error"] > .glyph {
+  scale: 1;
+}
+
+/* Sobre: a plate over the window, the same flat surface and ruled lines as the panel. */
+.about-window {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--panel);
+  color: var(--ink);
+  overflow-y: auto;
+}
+.about-window::backdrop {
+  background: oklch(0.16 0.006 65 / 0.55);
+}
+.about-sheet {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px 16px;
+}
+.about-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.about-top .mark {
+  width: 46px;
+  height: 46px;
+}
+.about-name {
+  display: grid;
+  gap: 3px;
+  margin-right: auto;
+}
+.about-name h2 {
+  font-size: 19px;
+  font-weight: 600;
+  font-stretch: 87.5%;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.about-name .num {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.about-top .icon-btn {
+  align-self: flex-start;
+  margin: -6px -8px 0 0;
+}
+.about-what {
+  color: var(--ink-2);
+}
+
+/* Updates: the state in one line and the action that fits it. */
+.update-row {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+.update-row .state > span {
+  white-space: normal;
+}
+
+.about-system {
+  display: grid;
+  gap: 6px;
+}
+.about-system-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.about-system-head .btn {
+  height: 26px;
+  margin-right: -8px;
+  padding: 0 8px;
+  color: var(--ink-2);
+}
+.about-system-head .btn:hover:not(:disabled) {
+  color: var(--ink);
+}
+.about-rows {
+  display: grid;
+  border-bottom: 1px solid var(--line);
+}
+.about-rows > div {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.about-rows dt {
+  color: var(--ink-2);
+}
+.about-rows dd {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+.about-rows dd.about-plain {
+  font-family: var(--font);
+  font-size: 13px;
+}
+
+.about-notes {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-2);
+  user-select: text;
+}
+.about-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.about-links {
+  display: flex;
+  gap: 2px;
+  margin-right: -8px;
+}
+.about-links .btn {
+  height: 26px;
+  padding: 0 8px;
+}

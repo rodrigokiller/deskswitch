@@ -183,7 +183,7 @@ main {
 .status .glyph {
   scale: 0.84;
 }
-/* A downloaded version waiting to go in: one quiet link to the About section. */
+/* A downloaded version waiting to go in, or a pairing request: one quiet link to where it is answered. */
 .status-update {
   padding: 1px 7px;
   border: 1px dashed var(--red);
@@ -238,23 +238,6 @@ main {
   font-size: 17px;
   font-weight: 600;
   line-height: 1.2;
-}
-/* Updates: the state in one line and the action that fits it. */
-.update-row {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
-}
-.update-row .state > span {
-  white-space: normal;
-}
-.about-notes {
-  display: grid;
-  gap: 4px;
-  color: var(--ink-2);
-  user-select: text;
 }
 
 @media (max-width: 860px) {

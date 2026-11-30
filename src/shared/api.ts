@@ -11,6 +11,7 @@ import type { AppShortcutAction, AppShortcuts } from "./shortcuts";
 import type { ComebackMode, ComebackView } from "./comeback";
 import type { InputSettings, InputView } from "./input";
 import type { ClipboardSettings, ClipboardView } from "./clipboard";
+import type { AboutInfo, AboutLink } from "./about";
 export const profileChannels = {
   list: "profiles:list",
   save: "profiles:save",
@@ -26,6 +27,7 @@ export const aliasChannels = { list: "aliases:list", save: "aliases:save" } as c
 export const inputComputerChannels = { list: "inputComputers:list", save: "inputComputers:save" } as const;
 export const chromeChannel = "window:appearance";
 export const versionChannel = "app:version";
+export const aboutChannels = { info: "about:info", open: "about:open" } as const;
 export const updateChannels = { status: "updates:status", check: "updates:check", install: "updates:install", changed: "updates:changed" } as const;
 export const displayChannels = {
   list: "display:list",
@@ -130,6 +132,9 @@ export interface DeskSwitchApi {
   profileAwake(id: string): Promise<ProfileAwakeResult[]>;
   setAppearance(dark: boolean, locale: string): Promise<void>;
   getVersion(): Promise<string>;
+  getAbout(): Promise<AboutInfo>;
+  /** Opens one of Sobre's pages in the browser. */
+  openAboutLink(link: AboutLink): Promise<void>;
   listDisplays(): Promise<DisplayTarget[]>;
   readInput(id: string, mode?: InputReadMode): Promise<Reading>;
   switchInput(id: string, name: string, input: InputDestination): Promise<SwitchStatus>;

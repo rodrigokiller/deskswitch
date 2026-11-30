@@ -6,6 +6,7 @@ import { computerMessages } from "./messages/computer";
 import { profileMessages } from "./messages/profiles";
 import { inputMessages } from "./messages/input";
 import { clipboardMessages } from "./messages/clipboard";
+import { aboutMessages } from "./messages/about";
 
 const corePt = {
   profileShortcut: "Atalho global",
@@ -90,7 +91,7 @@ const corePt = {
   profiles: "Perfis",
   diagnostics: "Diagnóstico",
   settings: "Configurações",
-  refresh: "Atualizar",
+  refresh: "Ler os monitores de novo",
   loading: "Consultando o Windows…",
   active: "Destinos ativos",
   layout: "Disposição no Windows",
@@ -150,9 +151,9 @@ const corePt = {
   monitor: "Monitor",
   appearance: "Aparência",
   about: "Sobre",
-  localOnly: "Funciona localmente, sem conta ou telemetria.",
+  localOnly: "Funciona na sua rede, sem conta nem telemetria. Só sai para a internet para procurar atualizações no GitHub.",
   writesScope: "Entrada, brilho, contraste, brilho SDR e Manter acordado só mudam por ação sua, aqui ou num computador pareado. Resolução, disposição e tela principal não são alteradas.",
-  notYet: "O compartilhamento de teclado e mouse e a integração USB ainda não estão habilitados.",
+  notYet: "A integração USB ainda não está habilitada.",
   keyLegend: "Contorno contínuo: entrada anunciada pelo monitor. Tracejado: manual, não confirmada.",
   benchEmpty: "Crie um perfil ou edite um salvo. O resultado de cada aplicação aparece aqui.",
   scanStep: "Lendo",
@@ -316,7 +317,7 @@ const coreEn = {
   profiles: "Profiles",
   diagnostics: "Diagnostics",
   settings: "Settings",
-  refresh: "Refresh",
+  refresh: "Read the monitors again",
   loading: "Querying Windows…",
   active: "Active targets",
   layout: "Windows layout",
@@ -376,9 +377,9 @@ const coreEn = {
   monitor: "Monitor",
   appearance: "Appearance",
   about: "About",
-  localOnly: "Runs locally, with no account or telemetry.",
+  localOnly: "Runs on your network, with no account or telemetry. It goes online only to check GitHub for updates.",
   writesScope: "Input, brightness, contrast, SDR brightness and Keep awake change only when you act, here or on a paired computer. Resolution, layout and the primary display are never changed.",
-  notYet: "Keyboard and mouse sharing and USB integration are not enabled yet.",
+  notYet: "USB integration is not enabled yet.",
   keyLegend: "Solid outline: input advertised by the monitor. Dashed: manual, unconfirmed.",
   benchEmpty: "Create a profile or edit a saved one. The result of each application appears here.",
   scanStep: "Reading",
@@ -461,7 +462,18 @@ const coreEn = {
 } satisfies Record<keyof typeof corePt, string>;
 
 // Newer areas keep their messages in their own files; the test checks that no key appears in two of them.
-export const messageGroups = [{ ptBR: corePt, en: coreEn }, levelMessages, trayMessages, awakeMessages, shortcutMessages, computerMessages, profileMessages, inputMessages, clipboardMessages];
+export const messageGroups = [
+  { ptBR: corePt, en: coreEn },
+  levelMessages,
+  trayMessages,
+  awakeMessages,
+  shortcutMessages,
+  computerMessages,
+  profileMessages,
+  inputMessages,
+  clipboardMessages,
+  aboutMessages,
+];
 const ptBR = {
   ...corePt,
   ...levelMessages.ptBR,
@@ -472,6 +484,7 @@ const ptBR = {
   ...profileMessages.ptBR,
   ...inputMessages.ptBR,
   ...clipboardMessages.ptBR,
+  ...aboutMessages.ptBR,
 };
 const en = {
   ...coreEn,
@@ -483,6 +496,7 @@ const en = {
   ...profileMessages.en,
   ...inputMessages.en,
   ...clipboardMessages.en,
+  ...aboutMessages.en,
 } satisfies Record<keyof typeof ptBR, string>;
 
 export type Messages = typeof ptBR;

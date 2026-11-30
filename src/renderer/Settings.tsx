@@ -2,7 +2,6 @@ import type { Messages } from "../shared/locale";
 import { Mark } from "./icons";
 import { Segmented } from "./ui";
 import { useComputerDisplay } from "./ComputerDisplay";
-import type { Updates } from "./useUpdates";
 import type { Sync } from "./useSync";
 import { SyncSettings } from "./SyncSettings";
 import { ComputerSettings } from "./ComputerSettings";
@@ -14,8 +13,6 @@ import { usePreferenceView } from "./usePreferences";
 import type { ProfileState } from "./Profiles";
 import { AwakeSettings } from "./AwakeSettings";
 import type { Awake } from "./Awake";
-import type { UpdateStatus } from "../shared/update";
-import { State, type StateKind } from "./status";
 
 export function Settings({
   text,
@@ -24,7 +21,7 @@ export function Settings({
   language,
   setLanguage,
   version,
-  updates,
+  openAbout,
   sync,
   awake,
   profiles,
@@ -35,7 +32,7 @@ export function Settings({
   language: string;
   setLanguage: (value: string) => void;
   version: string;
-  updates: Updates;
+  openAbout: () => void;
   sync: Sync;
   awake: Awake;
   profiles: ProfileState;
@@ -127,50 +124,12 @@ export function Settings({
               <strong>DeskSwitch</strong>
               <span className="num muted">{version}</span>
             </div>
+            <button className="btn" type="button" onClick={openAbout}>
+              {text.aboutOpen}
+            </button>
           </div>
-          <UpdateRow updates={updates} text={text} />
-          <ul className="about-notes">
-            <li>{text.localOnly}</li>
-            <li>{text.writesScope}</li>
-            <li>{text.notYet}</li>
-          </ul>
         </section>
       </div>
-    </div>
-  );
-}
-
-// The updater in plain words, with the one action that fits each state.
-function UpdateRow({ updates, text }: { updates: Updates; text: Messages }) {
-  const { status, check, install } = updates;
-  const time = (at: number) => new Date(at).toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit" });
-  const errors = { offline: text.updateErrorOffline, feed: text.updateErrorFeed, corrupt: text.updateErrorCorrupt, disk: text.updateErrorDisk, other: text.updateErrorOther };
-  const line: Record<UpdateStatus["state"], [StateKind, string]> = {
-    off: ["unavailable", text.updateOff],
-    idle: ["unknown", text.updateIdle],
-    checking: ["running", text.updateChecking],
-    latest: ["confirmed", status.state === "latest" ? `${text.updateLatest} ${text.updateCheckedAt}: ${time(status.at)}.` : ""],
-    downloading: ["running", status.state === "downloading" ? `${text.updateDownloading} ${status.version} · ${status.percent}%` : ""],
-    ready: ["pending", status.state === "ready" ? `${status.version} ${text.updateReady}` : ""],
-    error: ["error", status.state === "error" ? errors[status.error] : ""],
-  };
-  const [kind, label] = line[status.state];
-  return (
-    <div className="update-row" role="status">
-      <h3 className="label">{text.updates}</h3>
-      <State kind={kind}>{label}</State>
-      {status.state === "ready" && <p className="fine">{text.updateReadyHint}</p>}
-      {status.state === "ready" ? (
-        <button className="btn primary" type="button" onClick={install}>
-          {text.updateInstall}
-        </button>
-      ) : (
-        status.state !== "off" && (
-          <button className="btn" type="button" disabled={status.state === "checking" || status.state === "downloading"} onClick={check}>
-            {text.updateCheck}
-          </button>
-        )
-      )}
     </div>
   );
 }

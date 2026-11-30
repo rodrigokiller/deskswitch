@@ -4,9 +4,16 @@ import { nextUpdate, type UpdateEvent, type UpdateStatus } from "../shared/updat
 const firstCheckMs = 15_000;
 const checkEveryMs = 4 * 60 * 60 * 1000;
 
+export interface UpdateService {
+  current(): UpdateStatus;
+  check(): UpdateStatus;
+  install(): boolean;
+  close(): void;
+}
+
 // The updater of the installed app: a check shortly after opening and every four hours, with the download starting on
 // its own. Whoever creates it releases its timers and listeners with close(), which tolerates repeated calls.
-export class Updates {
+export class Updates implements UpdateService {
   private status: UpdateStatus;
   private readonly timers: ReturnType<typeof setTimeout>[] = [];
   private readonly listeners: [string, (...args: never[]) => void][] = [];
@@ -67,5 +74,61 @@ export class Updates {
     if (next === this.status) return;
     this.status = next;
     this.publish(next);
+  }
+}
+
+// A test instance with DESKSWITCH_TEST_UPDATE=play: nothing is fetched and nothing installs. The first check finds
+// this version is the latest; the next one finds a newer version, downloads it in two steps and has it ready.
+export class ScriptedUpdates implements UpdateService {
+  private status: UpdateStatus = { state: "idle" };
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+  private checks = 0;
+  private closed = false;
+
+  private readonly next: string;
+
+  constructor(
+    current: string,
+    private readonly publish: (status: UpdateStatus) => void,
+  ) {
+    const [major = 0, minor = 0] = current.split(".").map(Number);
+    this.next = `${major}.${minor + 1}.0`;
+  }
+
+  current() {
+    return this.status;
+  }
+  check() {
+    if (this.closed || this.status.state === "checking" || this.status.state === "downloading" || this.status.state === "ready") return this.status;
+    this.apply({ type: "checking" });
+    const steps: [number, UpdateEvent][] =
+      ++this.checks === 1
+        ? [[500, { type: "none", at: Date.now() }]]
+        : [
+            [500, { type: "available", version: this.next }],
+            [900, { type: "progress", percent: 42 }],
+            [1500, { type: "downloaded", version: this.next }],
+          ];
+    for (const [ms, event] of steps) {
+      const timer = setTimeout(() => {
+        this.timers.delete(timer);
+        this.apply(event);
+      }, ms);
+      this.timers.add(timer);
+    }
+    return this.status;
+  }
+  install() {
+    return false;
+  }
+  close() {
+    this.closed = true;
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
+  }
+  private apply(event: UpdateEvent) {
+    if (this.closed) return;
+    this.status = nextUpdate(this.status, event);
+    this.publish(this.status);
   }
 }

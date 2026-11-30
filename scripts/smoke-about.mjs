@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+
+// Sobre and the update key in the bottom bar. The scripted updater (DESKSWITCH_TEST_UPDATE=play) finds nothing on the
+// first check and a newer version on the next; nothing is fetched or installed, and no link opens the browser.
+export async function testAbout(page, shot) {
+  const end = page.locator(".status-end");
+  await end.getByRole("button", { name: "Procurar atualização", exact: true }).click();
+  await end.getByText("Atualizado", { exact: true }).waitFor();
+  await shot("status-latest", page.locator(".status"));
+  await end.locator(".status-key").click();
+  await end.getByText(/^0\.\d+\.0 pronta para instalar$/).waitFor();
+  await shot("status-ready", page.locator(".status"));
+
+  const open = () => end.locator(".status-link").click();
+  const about = page.locator("dialog.about-window");
+  await open();
+  await about.getByText(/^0\.\d+\.0 pronta para instalar$/).waitFor();
+  await about.getByRole("button", { name: "Reiniciar e atualizar", exact: true }).waitFor();
+  await about
+    .locator(".about-name .num")
+    .getByText(/^Versão [\d.]+ · (instalada|desenvolvimento)$/)
+    .waitFor();
+  assert.ok(await page.evaluate(() => !!document.activeElement?.closest("dialog.about-window")));
+  await shot("about");
+  await page.evaluate(() => window.api.openAboutLink("site"));
+  await assert.rejects(page.evaluate(() => window.api.openAboutLink("https://example.com")));
+
+  await page.keyboard.press("Escape");
+  await about.waitFor({ state: "detached" });
+  // A press that starts on the sheet and ends on the backdrop keeps Sobre open; a click on the backdrop closes it.
+  await open();
+  const box = await about.boundingBox();
+  await page.mouse.move(box.x + 60, box.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(6, 6);
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  assert.equal(await about.count(), 1);
+  await page.mouse.click(6, 6);
+  await about.waitFor({ state: "detached" });
+  // Settings keeps a way in.
+  await page.getByRole("button", { name: "Detalhes e atualizações", exact: true }).click();
+  await about.waitFor();
+  await about.getByRole("button", { name: "Fechar", exact: true }).click();
+  await about.waitFor({ state: "detached" });
+}

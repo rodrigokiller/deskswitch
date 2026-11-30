@@ -56,6 +56,29 @@ export const icons = {
       <path d="M13.25 8a5.25 5.25 0 1 1-1.6-3.77M13.5 1.75v3h-3" />
     </Icon>
   ),
+  // The monitor of the Monitors tab with a turning arrow on its screen: read the monitors again, not reload a page.
+  rescan: (
+    <Icon>
+      <path d="M1.75 2.75h12.5v8.5H1.75zM5.5 14.25h5M8 11.25v3" />
+      <path d="M10.25 7a2.25 2.25 0 1 1-.66-1.59M10.5 4.1v1.6H8.9" strokeWidth="1.25" />
+    </Icon>
+  ),
+  // A version coming down into the tray: check for updates.
+  update: (
+    <Icon size={14}>
+      <path d="M8 1.75v8.5M4.25 6.75 8 10.5l3.75-3.75M2 11.25v3h12v-3" />
+    </Icon>
+  ),
+  external: (
+    <Icon size={12}>
+      <path d="M9 2h5v5M13.75 2.25 7.5 8.5M11.5 9.5v4.5H2V4.5h4.5" />
+    </Icon>
+  ),
+  copy: (
+    <Icon size={14}>
+      <path d="M5.25 5.25h8.5v8.5h-8.5zM10.75 5.25v-3h-8.5v8.5h3" />
+    </Icon>
+  ),
   bolt: (
     <Icon>
       <path d="M9.25 1.5 3.5 9h4l-1 5.5L12.5 7h-4z" strokeLinejoin="round" />

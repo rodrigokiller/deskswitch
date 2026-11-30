@@ -15,6 +15,7 @@ import {
   syncChannels,
   updateChannels,
   versionChannel,
+  aboutChannels,
   type DeskSwitchApi,
 } from "../shared/api";
 
@@ -43,6 +44,8 @@ const api: DeskSwitchApi = {
   profileAwake: (id) => ipcRenderer.invoke(profileChannels.awake, id),
   setAppearance: (dark, locale) => ipcRenderer.invoke(chromeChannel, dark, locale),
   getVersion: () => ipcRenderer.invoke(versionChannel),
+  getAbout: () => ipcRenderer.invoke(aboutChannels.info),
+  openAboutLink: (link) => ipcRenderer.invoke(aboutChannels.open, link),
   listDisplays: () => ipcRenderer.invoke(displayChannels.list),
   readInput: (id, mode) => ipcRenderer.invoke(displayChannels.probe, id, mode),
   switchInput: (id, name, input) => ipcRenderer.invoke(displayChannels.switch, id, name, input),

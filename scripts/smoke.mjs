@@ -11,6 +11,7 @@ import { testQuickPanel } from "./smoke-quick.mjs";
 import { testComeback } from "./smoke-comeback.mjs";
 import { testAwake } from "./smoke-awake.mjs";
 import { testShortcuts } from "./smoke-shortcuts.mjs";
+import { testAbout } from "./smoke-about.mjs";
 
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 const profile = await mkdtemp(join(tmpdir(), "deskswitch-smoke-"));
@@ -41,6 +42,8 @@ const api = [
   "profileAwake",
   "setAppearance",
   "getVersion",
+  "getAbout",
+  "openAboutLink",
   "listDisplays",
   "readInput",
   "switchInput",
@@ -98,6 +101,7 @@ async function openAndClose(theme, scenario = "monitors") {
     DESKSWITCH_FIXTURE_TOPOLOGY: scenario === "quick" ? "monitors" : scenario,
     DESKSWITCH_FIXTURE_KEEP_INPUT: scenario === "unchanged" ? "1" : "0",
     ...(scenario === "quick" ? { DESKSWITCH_TEST_QUICK: "1", DESKSWITCH_TEST_TRAY: "1" } : {}),
+    ...(scenario === "monitors" ? { DESKSWITCH_TEST_UPDATE: "play" } : {}),
   };
   const child = dev
     ? spawn(process.execPath, ["node_modules/electron-vite/bin/electron-vite.js", "dev", "--", ...flags], { env: launchEnv, windowsHide: true })
@@ -447,6 +451,7 @@ async function openAndClose(theme, scenario = "monitors") {
       await tab(3);
       await page.locator(".settings").evaluate((pane) => pane.scrollTo(0, 0));
       await shot("settings");
+      await testAbout(page, (name, locator) => shot(name, locator));
       await page.getByRole("button", { name: "English", exact: true }).click();
       await page.locator(".tab[aria-current=page]").getByText("Settings", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Português do Brasil" }).click();

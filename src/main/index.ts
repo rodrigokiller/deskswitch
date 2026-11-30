@@ -16,6 +16,7 @@ import {
   syncChannels,
   updateChannels,
   versionChannel,
+  aboutChannels,
   type AwakeChange,
   type PreferenceView,
   type ProfileAwakeResult,
@@ -28,7 +29,9 @@ import { PictureService } from "./pictureService";
 import { MonitorLocks } from "./monitorLocks";
 import { fixturePicture, fixtureSetPicture } from "./fixturePicture";
 import { imageResult, isDdcFeature, isImageFeature, isLevelValue, noLevels } from "../shared/imageLevels";
-import { Updates } from "./updater";
+import { ScriptedUpdates, Updates, type UpdateService } from "./updater";
+import { aboutInfo, openAboutLink } from "./about";
+import type { UpdateStatus } from "../shared/update";
 import { ProfileStore } from "./profileStore";
 import { GlobalShortcuts, type ShortcutSystem } from "./globalShortcuts";
 import { dueProfiles, profileAwakeManual, thisComputer, type InputProfile, type ProfileListing } from "../shared/profiles";
@@ -129,8 +132,11 @@ async function start() {
     },
     topologyChanged: () => pages.send("main", displayChannels.changed),
   });
-  // Only the installed app updates itself; a development build or a test instance has no feed to follow.
-  const updates = new Updates(app.isPackaged && !profile, (status) => pages.send("main", updateChannels.changed, status));
+  // Only the installed app updates itself; a development build or a test instance has no feed to follow. A test can
+  // play a scripted trip instead (DESKSWITCH_TEST_UPDATE=play), which fetches and installs nothing.
+  const publishUpdate = (status: UpdateStatus) => pages.send("main", updateChannels.changed, status);
+  const updates: UpdateService =
+    profile && process.env.DESKSWITCH_TEST_UPDATE === "play" ? new ScriptedUpdates(app.getVersion(), publishUpdate) : new Updates(app.isPackaged && !profile, publishUpdate);
   // DeskSwitch Sync stays off until the owner turns it on. A test instance keeps to loopback unless a test sets the host.
   const sync = new SyncService(
     new SyncStore(folder),
@@ -559,6 +565,8 @@ async function start() {
 
   // Every handler checks its sender; the quick panel reaches only what it shows.
   handlers.handle(versionChannel, both, () => app.getVersion());
+  handlers.handle(aboutChannels.info, mainOnly, () => aboutInfo());
+  handlers.handle(aboutChannels.open, mainOnly, (link) => openAboutLink(link, !!profile));
   handlers.handle(updateChannels.status, mainOnly, () => updates.current());
   handlers.handle(updateChannels.check, mainOnly, () => updates.check());
   handlers.handle(updateChannels.install, mainOnly, () => updates.install());
