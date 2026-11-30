@@ -82,6 +82,13 @@ export function InputSettings({ sync, entries, text }: { sync: SyncView; entries
       <p className="input-state">
         <State kind={line.kind}>{line.label}</State>
       </p>
+      {settings.mode !== "off" && view.rivals.length > 0 && (
+        <p className="notice warn" role="alert">
+          <span>
+            <strong>{view.rivals.join(", ")}</strong> {text.inputRivals}
+          </span>
+        </p>
+      )}
       {view.problem === "capture" && settings.mode === "both" && (
         <p className="notice warn" role="alert">
           <span>{text.inputCaptureProblem}</span>

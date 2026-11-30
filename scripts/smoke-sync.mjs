@@ -27,7 +27,8 @@ async function launch(name, topology, index, theme) {
     DESKSWITCH_SYNC_TARGETS: `127.0.0.1:${base + 10 + (1 - index)}`,
     DESKSWITCH_SYNC_NAME: name,
     // The Desktop's keyboard and mouse stand-in plays one scripted trip to the computer on its right.
-    ...(index === 0 ? { DESKSWITCH_TEST_INPUT: "play", DESKSWITCH_TEST_CLIP: "play" } : {}),
+    // The Desktop also "runs" another keyboard and mouse sharing program, by name only: its page must say so.
+    ...(index === 0 ? { DESKSWITCH_TEST_INPUT: "play", DESKSWITCH_TEST_CLIP: "play", DESKSWITCH_TEST_PROGRAMS: "PowerToys.MouseWithoutBorders.exe" } : {}),
   };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ELECTRON_RENDERER_URL;
@@ -105,6 +106,8 @@ try {
   const noWay = a.page.locator(".input-settings .input-way");
   await noWay.getByText("Sem caminho agora.").waitFor({ timeout: 20000 });
   await noWay.locator(".fine").getByText("Nenhuma entrada tem o nome Notebook.", { exact: false }).waitFor();
+  await a.page.locator(".input-settings .notice.warn").getByText("Mouse Without Borders (PowerToys)").waitFor();
+  assert.equal(await b.page.locator(".input-settings .notice.warn").count(), 0);
   await shot(a.page, "input-no-way-light");
   await modeOf(a).getByRole("button", { name: "Desligado", exact: true }).click();
   await modeOf(b).getByRole("button", { name: "Desligado", exact: true }).click();

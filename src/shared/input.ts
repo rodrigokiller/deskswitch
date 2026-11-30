@@ -36,8 +36,26 @@ export interface InputView {
   /** The hooks could not be installed. */
   problem: "capture" | null;
   last: { name: string; role: "sent" | "received"; events: number; ended: number } | null;
+  /** Other programs running here that share keyboard and mouse between computers, by name. */
+  rivals: string[];
 }
-export const emptyInputView: InputView = { settings: defaultInput, state: { role: "idle" }, portals: [], problem: null, last: null };
+export const emptyInputView: InputView = { settings: defaultInput, state: { role: "idle" }, portals: [], problem: null, last: null, rivals: [] };
+
+// Programs that also take the keyboard and mouse of one computer to another. Two of them on the same pair of
+// computers intercept and replay the same events and get in each other's way, so the settings page says so.
+const rivalPrograms: [RegExp, string][] = [
+  [/^(powertoys\.)?mousewithoutborders(helper)?\.exe$/, "Mouse Without Borders (PowerToys)"],
+  [/^synergy(s|c|-core|-server|-client)?\.exe$/, "Synergy"],
+  [/^deskflow(-server|-client|-core)?\.exe$/, "Deskflow"],
+  [/^barrier(s|c)?\.exe$/, "Barrier"],
+  [/^input-leap(s|c)?\.exe$/, "Input Leap"],
+  [/^sharemouse\.exe$/, "ShareMouse"],
+];
+/** The names of those programs among the running ones (executable names, whatever the case), each once. */
+export function rivalsRunning(running: string[]): string[] {
+  const names = running.flatMap((program) => rivalPrograms.filter(([pattern]) => pattern.test(program.toLowerCase())).map(([, name]) => name));
+  return [...new Set(names)];
+}
 
 export interface Point {
   x: number;

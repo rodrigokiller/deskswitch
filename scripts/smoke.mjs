@@ -181,7 +181,10 @@ async function openAndClose(theme, scenario = "monitors") {
       for (const target of targets) {
         if (!target.pathKnown) continue;
         const reading = await page.evaluate((id) => window.api.readInput(id), target.id);
-        console.log(`${target.name || "Unnamed"}: ${reading.issue || "confirmed"}; VCP 0x60=${reading.input}; advertised=${reading.advertised}`);
+        const at = target.bounds ? `${target.bounds.width}x${target.bounds.height} at ${target.bounds.x},${target.bounds.y}` : "no bounds";
+        console.log(
+          `${target.name || "Unnamed"}: ${reading.issue || "confirmed"}; VCP 0x60=${reading.input}; advertised=${reading.advertised}; connector=${target.connector}; key=${target.physical ?? "none"}; ${at}`,
+        );
       }
     } else if (scenario === "input-conflict" || scenario === "input-unverified") {
       await testUnmappedInputs(page, scenario, (name) => shot(name));

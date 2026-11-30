@@ -20,6 +20,8 @@ const ptBR = {
   inputPeerOffline: "Fora de alcance",
   inputPortals: "Telas que levam a outro computador agora",
   inputNoPortals: "Nenhuma tela mostra um computador pareado agora. Dê às entradas o mesmo nome que o computador tem na Sincronização.",
+  inputRivals:
+    "também está ativo neste computador. Dois programas que compartilham teclado e mouse disputam os mesmos eventos e se atrapalham: desligue um deles enquanto usa o outro, nos dois computadores.",
   inputWayScreen: "Passa pela tela",
   inputNoWay: "Sem caminho agora.",
   inputWayUnnamed: "Nenhuma entrada tem o nome {name}. Dê esse nome à entrada em que ele aparece, no painel do monitor, ou escolha um lado aqui.",
@@ -58,6 +60,8 @@ const en = {
   inputPeerOffline: "Out of reach",
   inputPortals: "Screens that lead to another computer now",
   inputNoPortals: "No screen shows a paired computer now. Give the inputs the same name the computer has in Sync.",
+  inputRivals:
+    "is also running on this computer. Two programs that share keyboard and mouse compete for the same events and get in each other's way: turn one of them off while you use the other, on both computers.",
   inputWayScreen: "Goes through the screen",
   inputNoWay: "No way across now.",
   inputWayUnnamed: "No input is named {name}. Give that name to the input it shows on, in the monitor's panel, or choose a side here.",

@@ -15,6 +15,7 @@ import {
   matchesAccelerator,
   remoteMove,
   returnPoint,
+  rivalsRunning,
   type Portal,
   type ScreenRect,
 } from "./input";
@@ -194,4 +195,9 @@ test("leaving the shared monitor by the edge it was entered gives the cursor bac
   assert.deepEqual(returnPoint(desk, portals, crossed, 0.5), { x: 3, y: 700 });
   assert.deepEqual(inputMessage({ t: "input-leave", sid: "s1", ratio: 0.5, screen: true }), { t: "input-leave", sid: "s1", ratio: 0.5, screen: true });
   assert.deepEqual(inputMessage({ t: "input-leave", sid: "s1", ratio: 0.5, screen: "yes" }), { t: "input-leave", sid: "s1", ratio: 0.5 });
+});
+
+test("other programs that share keyboard and mouse are named once, whatever the case of the file", () => {
+  assert.deepEqual(rivalsRunning(["explorer.exe", "PowerToys.MouseWithoutBorders.exe", "powertoys.mousewithoutbordershelper.exe", "barriers.exe"]), ["Mouse Without Borders (PowerToys)", "Barrier"]);
+  assert.deepEqual(rivalsRunning(["powertoys.exe", "powertoys.awake.exe", "synergy-notes.exe", "deskswitch.exe"]), []);
 });

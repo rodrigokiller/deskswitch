@@ -77,6 +77,7 @@ export class InputService {
   private capturing = false;
   private problem: InputView["problem"] = null;
   private last: InputView["last"] = null;
+  private rivals: string[] = [];
   private portals: Portal[] = [];
   private readonly keysDown = new Set<number>();
   private saving: Promise<unknown> = Promise.resolve();
@@ -108,7 +109,14 @@ export class InputService {
       portals: this.portals.map((portal) => ({ screen: portal.screen.id, model: portal.screen.name ?? "", peer: portal.peer, name: name(portal.peer) })),
       problem: this.problem,
       last: this.last,
+      rivals: this.rivals,
     };
+  }
+  /** Other programs sharing keyboard and mouse were looked for: the page learns it when the answer changed. */
+  setRivals(names: string[]) {
+    if (JSON.stringify(names) === JSON.stringify(this.rivals)) return;
+    this.rivals = names;
+    this.publish();
   }
   sending() {
     return this.state.role === "sending";

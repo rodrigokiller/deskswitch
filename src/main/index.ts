@@ -56,7 +56,7 @@ import { InputService } from "./input";
 import { ProcessCapture, RecordedInject, ScriptedCapture } from "./inputCapture";
 import { ClipboardService } from "./clipboard";
 import { ProcessClipboard, ScriptedClipboard } from "./clipboardSystem";
-import { followTarget, type Portal, type ScreenRect } from "../shared/input";
+import { followTarget, rivalsRunning, type Portal, type ScreenRect } from "../shared/input";
 import { defaultComeback, isComebackMode, type ComebackView } from "../shared/comeback";
 import { inputLabel, samsungInputLabel } from "../shared/monitor";
 
@@ -208,7 +208,12 @@ async function start() {
         power: () => native.powerFacts(),
         running: () => picture.programs(),
       }
-    : { hold: () => () => {}, power: () => ({ battery: true, ac: true, percent: 80 }), running: async () => ["explorer.exe", "obs64.exe"] };
+    : // A test may add program names of its own (DESKSWITCH_TEST_PROGRAMS), to play another program running here.
+      {
+        hold: () => () => {},
+        power: () => ({ battery: true, ac: true, percent: 80 }),
+        running: async () => ["explorer.exe", "obs64.exe", ...(process.env.DESKSWITCH_TEST_PROGRAMS?.split(",").filter(Boolean) ?? [])],
+      };
   // Input associations here first, then the names paired computers gave, mapped onto the same monitors.
   const allAssignments = async (): Promise<InputComputer[]> => {
     const local = await inputComputers.list().catch(() => []);
@@ -719,10 +724,20 @@ async function start() {
   });
   handlers.handle(awakeChannels.update, mainOnly, (patch) => awake.update(patch));
   handlers.handle(awakeChannels.programs, mainOnly, () => awakeSystem.running());
-  handlers.handle(inputChannels.view, mainOnly, () => input!.view());
+  // Another program sharing keyboard and mouse on this computer fights DeskSwitch Input over the same events: looked
+  // for when the page opens, when the mode changes and once a minute while Input is on. Only the names are read.
+  const checkRivals = async () => input?.setRivals(rivalsRunning(await awakeSystem.running().catch(() => [])));
+  const rivalTimer = setInterval(() => {
+    if (input?.accepts()) void checkRivals();
+  }, 60_000);
+  handlers.handle(inputChannels.view, mainOnly, async () => {
+    await checkRivals();
+    return input!.view();
+  });
   handlers.handle(inputChannels.set, mainOnly, async (patch) => {
     const view = await input!.update(patch);
     sync.localChanged();
+    void checkRivals();
     return view;
   });
   handlers.handle(clipboardChannels.view, mainOnly, () => clipboard!.view());
@@ -803,6 +818,7 @@ async function start() {
     app.off("before-quit", markQuitting);
     if (knownTimer) clearTimeout(knownTimer);
     clearInterval(scheduleTimer);
+    clearInterval(rivalTimer);
     for (const retry of scheduleRetries.values()) if (retry.timer) clearTimeout(retry.timer);
     scheduleRetries.clear();
     handlers.dispose();
