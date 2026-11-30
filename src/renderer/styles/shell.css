@@ -197,7 +197,81 @@ main {
   border-style: solid;
 }
 
+/* Settings: a list of pages on the left, like the labelled rows of a patch panel, and one page beside it. */
 .settings {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  overflow: hidden;
+}
+.settings-nav {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: 20px 10px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+.settings-group {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.settings-group > .label {
+  padding: 0 10px 6px;
+  color: var(--ink-3);
+}
+.settings-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 10px 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  color: var(--ink-2);
+  text-align: left;
+  transition:
+    background-color 120ms var(--ease),
+    color 120ms var(--ease);
+}
+.settings-item:hover {
+  background: var(--well);
+  color: var(--ink);
+}
+.settings-item[aria-current="page"] {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 500;
+  border-color: var(--line);
+}
+/* The same tally light as the selected page in the title bar, on the edge facing the page. */
+.settings-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset: 7px auto 7px 0;
+  width: 2px;
+  background: var(--red);
+}
+.settings-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-item-state {
+  flex: none;
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.settings-page {
+  min-height: 0;
   overflow-y: auto;
   padding: 26px 32px 32px;
 }
@@ -233,6 +307,33 @@ main {
     border-top: 1px solid var(--line);
   }
   .settings {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .settings-nav {
+    display: flex;
+    gap: 2px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .settings-group {
+    display: contents;
+  }
+  .settings-group > .label,
+  .settings-item-state {
+    display: none;
+  }
+  .settings-item {
+    flex: none;
+  }
+  .settings-item[aria-current="page"]::before {
+    inset: auto 8px 0;
+    width: auto;
+    height: 2px;
+  }
+  .settings-page {
     padding: 20px;
   }
 }

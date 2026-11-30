@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openSettings } from "./smoke-settings.mjs";
 
 const idle = (page) => page.waitForFunction(() => document.querySelector(".bar-tools .icon-btn")?.disabled === false);
 
@@ -151,7 +152,7 @@ export async function testCodeWithoutPorts(page) {
 // Runs after testVerifiedSamsung, with the Samsung on DP (Desktop) and USB-C (Notebook) named. Restores the defaults.
 export async function testComputerDisplay(page, capture) {
   const settings = async (group, option) => {
-    await page.locator(".tab").nth(3).click();
+    await openSettings(page, "Telas");
     await page.getByRole("group", { name: group }).getByRole("button", { name: option, exact: true }).click();
     await page.locator(".tab").nth(0).click();
   };

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { openSettings } from "./smoke-settings.mjs";
 
 // Shortcuts in a test instance: a stand-in takes the combinations (none reaches the owner's desktop) and refuses
 // Ctrl+Alt+F12 as if another app held it. The test leaves no shortcut behind but the default one.
 export async function testShortcuts(page, shot) {
-  await page.locator(".tab").nth(3).click();
+  await openSettings(page, "Atalhos");
   const section = page.locator(".shortcuts-settings");
   await section.waitFor();
   await section.getByRole("button", { name: "Abrir o painel rápido: Ctrl+Alt+Shift+0" }).waitFor();

@@ -1,7 +1,7 @@
 {
   "name": "deskswitch",
   "productName": "DeskSwitch",
-  "version": "0.30.3",
+  "version": "0.31.0",
   "private": true,
   "main": "out/main/index.js",
   "scripts": {

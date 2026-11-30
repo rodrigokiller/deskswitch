@@ -13,6 +13,7 @@ import { testAwake } from "./smoke-awake.mjs";
 import { testShortcuts } from "./smoke-shortcuts.mjs";
 import { testAbout } from "./smoke-about.mjs";
 import { testBuiltIn } from "./smoke-builtin.mjs";
+import { openSettings } from "./smoke-settings.mjs";
 
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 const profile = await mkdtemp(join(tmpdir(), "deskswitch-smoke-"));
@@ -451,9 +452,22 @@ async function openAndClose(theme, scenario = "monitors") {
       await shot("diagnostics");
       await testAwake(page, (name, locator) => shot(name, locator));
       await testShortcuts(page, (name, locator) => shot(name, locator));
-      await tab(3);
-      await page.locator(".settings").evaluate((pane) => pane.scrollTo(0, 0));
+      await openSettings(page, "Geral");
+      await page.locator(".settings-page").evaluate((pane) => pane.scrollTo(0, 0));
       await shot("settings");
+      // Each page of Settings, for the visual review.
+      for (const [name, file] of [
+        ["Telas", "screens"],
+        ["Atalhos", "shortcuts"],
+        ["Manter acordado", "awake"],
+        ["Sincronização", "sync"],
+        ["Teclado e mouse", "input"],
+        ["Área de transferência", "clipboard"],
+      ]) {
+        await openSettings(page, name);
+        await shot(`settings-${file}`);
+      }
+      await openSettings(page, "Geral");
       await testAbout(page, (name, locator) => shot(name, locator));
       await page.getByRole("button", { name: "English", exact: true }).click();
       await page.locator(".tab[aria-current=page]").getByText("Settings", { exact: true }).waitFor();
@@ -468,6 +482,9 @@ async function openAndClose(theme, scenario = "monitors") {
       await page.setViewportSize({ width: 620, height: 760 });
       assert.ok(await page.locator(".split").evaluate((view) => view.scrollWidth <= view.clientWidth));
       await shot("narrow");
+      await openSettings(page, "Telas");
+      assert.ok(await page.locator(".settings-nav").evaluate((nav) => nav.scrollWidth >= nav.clientWidth && getComputedStyle(nav).display === "flex"));
+      await shot("settings-narrow");
     }
     await page.evaluate(() => setTimeout(() => window.close(), 0));
     assert.equal((await Promise.race([exit, deadline]))[0], 0);

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openSettings } from "./smoke-settings.mjs";
 
 // The quick panel opened by the test hook (no tray click, no global shortcut on the owner's desktop): every monitor's
 // inputs and brightness, a profile run through the main window, its own short channel list, and closing to the tray.
@@ -63,7 +64,7 @@ export async function testQuickPanel({ page, context, theme, shot, exit, secondI
 
   // Window settings: kept by the main process. The native close button cannot be pressed from here (a page's own
   // window.close() skips the close event), so closing to the tray is checked by hand; the choice itself is checked.
-  await page.locator(".tab").nth(3).click();
+  await openSettings(page, "Geral");
   const closing = page.getByRole("group", { name: "Ao fechar a janela" });
   await closing.getByRole("button", { name: "Manter na bandeja" }).click();
   await closing.locator("button[aria-pressed=true]").getByText("Manter na bandeja").waitFor();

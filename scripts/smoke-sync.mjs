@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import electron from "electron";
+import { openSettings } from "./smoke-settings.mjs";
 
 const base = 42000 + Math.floor(Math.random() * 6000);
 const launched = [];
@@ -74,7 +75,10 @@ try {
   const [a, b] = await Promise.all([launch("Desktop", "monitors", 0, "light"), launch("Notebook", "sync-peer", 1, "dark")]);
   const syncA = a.page.locator(".sync"),
     syncB = b.page.locator(".sync");
-  for (const side of [a, b]) await side.page.getByRole("group", { name: "Sincronização" }).getByRole("button", { name: "Ligada", exact: true }).click();
+  for (const side of [a, b]) {
+    await openSettings(side.page, "Sincronização");
+    await side.page.getByRole("group", { name: "Sincronização" }).getByRole("button", { name: "Ligada", exact: true }).click();
+  }
 
   // Pairing: the same six digits on both screens, confirmed on both.
   await syncA.locator(".sync-row").filter({ hasText: "Notebook" }).getByRole("button", { name: "Parear" }).click({ timeout: 20000 });
@@ -152,10 +156,10 @@ try {
   // DeskSwitch Input: the Notebook only takes keyboard and mouse; the Desktop sends and places it on its right. The
   // Desktop's stand-in pushes past its right edge, moves, clicks, types "a" and pushes back past the Notebook's left
   // edge. Neither side hooks or presses anything on this desktop.
-  await b.page.locator(".tab").nth(3).click();
+  await openSettings(b.page, "Teclado e mouse");
   const inputB = b.page.locator(".input-settings");
   await inputB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Só receber", exact: true }).click();
-  await a.page.locator(".tab").nth(3).click();
+  await openSettings(a.page, "Teclado e mouse");
   const inputA = a.page.locator(".input-settings");
   await inputA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Enviar e receber", exact: true }).click();
   const where = inputA.getByRole("combobox", { name: "Onde fica: Notebook" });
@@ -177,6 +181,8 @@ try {
   // DeskSwitch Clipboard: the Notebook only takes copies; the Desktop's stand-in "copies" a line every 1.5 s. The copy
   // goes over the session, the Notebook's stand-in takes it, and the Desktop hears it was placed. Neither side reads or
   // writes this desktop's clipboard.
+  await openSettings(b.page, "Área de transferência");
+  await openSettings(a.page, "Área de transferência");
   const clipB = b.page.locator(".clip-settings");
   await clipB.scrollIntoViewIfNeeded();
   await clipB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Só receber", exact: true }).click();
@@ -204,9 +210,9 @@ try {
   await until(a.page, () => window.api.getSyncView().then((view) => view.peers.some((peer) => peer.name === "Notebook pessoal" && peer.online)), 20000);
 
   // Unpairing on one side removes the pairing on both.
-  await a.page.locator(".tab").nth(3).click();
+  await openSettings(a.page, "Sincronização");
   await syncA.locator(".sync-row").filter({ hasText: "Notebook pessoal" }).getByRole("button", { name: "Desfazer pareamento" }).click();
-  await b.page.locator(".tab").nth(3).click();
+  await openSettings(b.page, "Sincronização");
   await syncB.getByText("Nenhum computador pareado.").waitFor({ timeout: 15000 });
   await syncA.getByText("Nenhum computador pareado.").waitFor();
   for (const side of [a, b]) {

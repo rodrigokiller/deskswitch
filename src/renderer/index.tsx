@@ -19,7 +19,7 @@ import { PictureBoard, type BoardMonitor } from "./PictureBoard";
 import { ordinal, portName, unnamed } from "./format";
 import { useMonitorNames } from "./MonitorNames";
 import { ProfileManager, QuickProfiles, useProfiles } from "./Profiles";
-import { Settings } from "./Settings";
+import { Settings, type SettingsPage } from "./Settings";
 import { QuickPanel } from "./QuickPanel";
 import { AwakeButton, useAwake } from "./Awake";
 import { ComebackNotice, useComeback } from "./Comeback";
@@ -47,7 +47,8 @@ function App() {
     [version, setVersion] = useState(""),
     [applied, setApplied] = useState<InputProfile | null>(null),
     [awakeResults, setAwakeResults] = useState<ProfileAwakeResult[]>([]),
-    [aboutOpen, setAboutOpen] = useState(false);
+    [aboutOpen, setAboutOpen] = useState(false),
+    [settingsPage, setSettingsPage] = useState<SettingsPage>("general");
   const [theme, setTheme] = usePreference("theme", ["system", "light", "dark"]),
     [language, setLanguage] = usePreference("language", ["system", "pt-BR", "en"]);
   const locale = resolveLocale(language === "system" ? navigator.language : language),
@@ -182,8 +183,8 @@ function App() {
             sync={sync.view}
             text={text}
             openSettings={() => {
+              setSettingsPage("awake");
               setTab("settings");
-              setTimeout(() => document.querySelector(".awake-settings")?.scrollIntoView({ block: "start" }), 60);
             }}
           />
           <button className="icon-btn" type="button" aria-label={text.refresh} title={text.refresh} disabled={scanning || switching || !!busy} onClick={() => void refresh()}>
@@ -292,7 +293,20 @@ function App() {
             </aside>
           </div>
         )}
-        {tab === "settings" && <Settings text={text} theme={theme} setTheme={setTheme} language={language} setLanguage={setLanguage} sync={sync} awake={awake} profiles={profiles} />}
+        {tab === "settings" && (
+          <Settings
+            text={text}
+            theme={theme}
+            setTheme={setTheme}
+            language={language}
+            setLanguage={setLanguage}
+            sync={sync}
+            awake={awake}
+            profiles={profiles}
+            page={settingsPage}
+            setPage={setSettingsPage}
+          />
+        )}
       </main>
       <footer className="status">
         <span role="status">
@@ -300,7 +314,14 @@ function App() {
         </span>
         <span>{text.session}</span>
         {sync.view.pairing?.role === "responder" && sync.view.pairing.stage === "confirm" && (
-          <button className="status-update" type="button" onClick={() => setTab("settings")}>
+          <button
+            className="status-update"
+            type="button"
+            onClick={() => {
+              setSettingsPage("sync");
+              setTab("settings");
+            }}
+          >
             {text.syncRequest}: {sync.view.pairing.name}
           </button>
         )}

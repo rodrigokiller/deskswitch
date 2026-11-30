@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { openSettings } from "./smoke-settings.mjs";
 
 // Coming back, played by the test instance: nothing touches it from 8 s to 14 s after start, and meanwhile the
 // portrait screen hops from HDMI 1 to DisplayPort 1 by itself. "Tell me" is the default; the notice brings it back on
 // request. Then "bring the screens now" uses the input named after this computer. The test leaves the name, the
 // association and the notice as it found them.
 export async function testComeback(page, shot) {
-  await page.locator(".tab").nth(3).click();
+  await openSettings(page, "Telas");
   const block = page.locator(".this-computer");
   await block.getByRole("group", { name: "Ao voltar ao computador" }).locator("button[aria-pressed=true]").getByText("Avisar", { exact: true }).waitFor();
   const original = (await page.evaluate(() => window.api.getSyncView())).me.name;
