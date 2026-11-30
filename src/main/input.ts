@@ -73,7 +73,7 @@ export class InputService {
   private settings: InputSettings = defaultInput;
   private state: InputState = { role: "idle" };
   private session: { sid: string; crossing: Crossing | null; events: number; answer: ReturnType<typeof setTimeout> | null } | null = null;
-  private receiving: { sid: string; back: Side | null; screens: ScreenRect[]; held: HeldInput; events: number } | null = null;
+  private receiving: { sid: string; back: Side | null; screens: ScreenRect[]; entered: ScreenRect | null; at: Point; held: HeldInput; events: number } | null = null;
   private capturing = false;
   private problem: InputView["problem"] = null;
   private last: InputView["last"] = null;
@@ -163,15 +163,23 @@ export class InputService {
       }
       const { crossing } = this.session;
       const { screens } = this.hooks.screens();
-      return this.endSending(crossing ? returnPoint(screens, this.portals, crossing, message.ratio) : null, false);
+      return this.endSending(crossing ? returnPoint(screens, this.portals, crossing, message.ratio, message.screen) : null, false);
     }
     const receiving = this.receiving;
     if (!receiving || this.state.role !== "receiving" || this.state.peer !== peerId || receiving.sid !== message.sid) return;
     receiving.events++;
     if (message.t === "input-move") {
-      const moved = remoteMove(receiving.screens, this.inject.cursor(), message.dx, message.dy, receiving.back);
-      if ("to" in moved) return this.inject.move(moved.to);
-      this.hooks.send(peerId, { t: "input-leave", sid: message.sid, ratio: moved.leave.ratio });
+      // The session keeps its own account of where the cursor is: reading it back from Windows after each move loses
+      // the steps Windows rounds away, and slow moves stall. A hand on this computer's own mouse moves it for real,
+      // and the session goes on from there.
+      const real = this.inject.cursor();
+      const from = Math.abs(real.x - receiving.at.x) > 2 || Math.abs(real.y - receiving.at.y) > 2 ? real : receiving.at;
+      const moved = remoteMove(receiving.screens, from, message.dx, message.dy, receiving.back, receiving.entered);
+      if ("to" in moved) {
+        receiving.at = moved.to;
+        return this.inject.move(moved.to);
+      }
+      this.hooks.send(peerId, { t: "input-leave", sid: message.sid, ratio: moved.leave.ratio, ...(moved.leave.screen ? { screen: true as const } : {}) });
       return this.endReceiving(false);
     }
     if (message.t === "input-button") {
@@ -283,9 +291,12 @@ export class InputService {
     if (!peer || this.settings.mode === "off" || this.state.role === "sending") return void this.hooks.send(peerId, { t: "input-entered", sid, ok: false });
     this.endReceiving(false);
     const screens = this.inject.screens();
-    this.receiving = { sid, back: backSide(entry), screens, held: new HeldInput(), events: 0 };
+    const at = entryPoint(screens, entry);
+    // The monitor both computers see, when the cursor came in on it: leaving it by the same edge goes straight back.
+    const entered = entry.kind === "screen" ? (screens.find((screen) => screen.physical === entry.physical) ?? null) : null;
+    this.receiving = { sid, back: backSide(entry), screens, entered, at, held: new HeldInput(), events: 0 };
     this.state = { role: "receiving", peer: peer.id, name: peer.name, since: Date.now() };
-    this.inject.move(entryPoint(screens, entry));
+    this.inject.move(at);
     this.hooks.send(peerId, { t: "input-entered", sid, ok: true });
     this.publish();
   }

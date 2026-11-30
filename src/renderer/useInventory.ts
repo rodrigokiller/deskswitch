@@ -122,7 +122,7 @@ export function useInventory() {
     }
   }
   /** Applies a batch and returns its results, or null when another operation kept it from starting. */
-  async function apply(targets: Assignment[], manual = false): Promise<SwitchResult[] | null> {
+  async function apply(targets: Assignment[]): Promise<SwitchResult[] | null> {
     if (scanLock.current || writeLock.current || probeLock.current || error || !targets.length) return null;
     const finished: SwitchResult[] = [];
     writeLock.current = true;
@@ -161,7 +161,8 @@ export function useInventory() {
         if (!hasInput(target)) continue;
         const entry = matchedEntry(target, entries);
         let status: SwitchStatus = "missingTarget";
-        const destination = manual && entry?.reading?.verifiedSamsungInputs ? samsungDestination(target.input) : undefined;
+        // The verified Samsung takes its two proven inputs by their own path, from a key or from a profile alike.
+        const destination = entry?.reading?.verifiedSamsungInputs ? samsungDestination(target.input) : undefined;
         if (!destination && (entry?.mappingIssue || entry?.reading?.verifiedSamsungInputs)) status = entry.mappingIssue ?? "inputUnverified";
         else if (entry) {
           const matches = (item: InventoryEntry) => item.online && item.target.pathKnown && item.target.id === target.path && item.target.name === target.name;

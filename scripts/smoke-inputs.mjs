@@ -18,7 +18,8 @@ export async function testVerifiedSamsung(page, capture) {
   // The profile is shared between runs, so the second theme finds the names already saved.
   const rows = inspector.locator(".computer-row dd");
   await rows.first().waitFor();
-  if ((await rows.allTextContents()).join() !== "Desktop,Notebook") {
+  const named = inspector.locator(".computer-row .computer-name");
+  if ((await named.allTextContents()).join() !== "Desktop,Notebook") {
     await inspector.getByRole("button", { name: /^(Editar|Edit): (Computadores por entrada|Computers by input)$/ }).click();
     await inspector.getByLabel("DisplayPort", { exact: true }).fill("Desktop");
     await inspector.getByLabel("USB-C", { exact: true }).fill("Notebook");
@@ -26,7 +27,9 @@ export async function testVerifiedSamsung(page, capture) {
   }
   await tile.locator(".tile-pc").getByText("Notebook", { exact: true }).waitFor();
   await inspector.locator(".readout-pc").getByText("Notebook", { exact: true }).waitFor();
-  assert.deepEqual(await inspector.locator(".computer-row dd").allTextContents(), ["Desktop", "Notebook"]);
+  assert.deepEqual(await named.allTextContents(), ["Desktop", "Notebook"]);
+  // Neither name is a computer of the Sync here: the list says they are only labels.
+  assert.deepEqual(await inspector.locator(".computer-row .computer-kind").allTextContents(), ["só etiqueta", "só etiqueta"]);
   // The portrait screen shares only its right edge, with the primary one.
   assert.equal(await inspector.locator(".crossing").count(), 1);
   await inspector
@@ -43,6 +46,32 @@ export async function testVerifiedSamsung(page, capture) {
   await inspector.locator(".readout-value").getByText("DisplayPort", { exact: true }).waitFor();
   assert.equal(await tile.locator("button.key[data-current]").textContent(), "DP");
   await tile.locator(".tile-pc").getByText("Desktop", { exact: true }).waitFor();
+  await idle(page);
+  // A profile offers the same two proven inputs, by the names of the keys, and switches by the same path.
+  await page.locator(".tab").nth(1).click();
+  await page.getByRole("button", { name: "Criar perfil", exact: true }).click();
+  const bench = page.locator(".bench");
+  const samsungRow = bench.locator(".assign").filter({ hasText: "USB-C" });
+  assert.deepEqual(await samsungRow.locator("label.key:not(.skip)").allTextContents(), ["DP", "USB-C"]);
+  assert.equal(await samsungRow.locator("fieldset.keys:disabled").count(), 0);
+  await bench.locator(".editor-name input").fill("Samsung no notebook");
+  await samsungRow.locator("label.key").filter({ hasText: "USB-C" }).click();
+  await bench.getByRole("button", { name: "Salvar perfil", exact: true }).click();
+  const saved = page.locator(".profile").filter({ hasText: "Samsung no notebook" });
+  await saved.locator(".chip b").getByText("USB-C", { exact: true }).waitFor();
+  await capture("profile-samsung");
+  await saved.getByRole("button", { name: "Aplicar perfil: Samsung no notebook" }).click();
+  await page.locator(".results .result-row").filter({ hasText: "USB-C" }).getByText("Troca confirmada pela leitura").waitFor({ timeout: 30000 });
+  await saved.getByRole("button", { name: "Excluir", exact: true }).click();
+  await saved.locator(".btn.danger").click();
+  await saved.waitFor({ state: "detached" });
+  // Back on DisplayPort by its key, as the steps that follow expect.
+  await page.locator(".tab").nth(0).click();
+  await page.locator(".rail button").nth(0).click();
+  await tile.locator("button.key[data-current]").getByText("USB-C", { exact: true }).waitFor();
+  await idle(page);
+  await inspector.getByRole("button", { name: /DisplayPort$/ }).click();
+  await inspector.locator(".readout-value").getByText("DisplayPort", { exact: true }).waitFor({ timeout: 30000 });
   await idle(page);
   // From the primary screen, the crossing to the left now leads to the desktop shown on the Samsung.
   await page.locator(".rail button").nth(1).click();
@@ -169,7 +198,7 @@ export async function testComputerDisplay(page, capture) {
   await page.locator(".rail button").nth(1).click();
   const rows = inspector.locator(".computer-row dd");
   await rows.first().waitFor();
-  if (!(await rows.allTextContents()).includes("Notebook")) {
+  if (!(await inspector.locator(".computer-row .computer-name").allTextContents()).includes("Notebook")) {
     await inspector.getByRole("button", { name: /^(Editar|Edit): (Computadores por entrada|Computers by input)$/ }).click();
     await inspector.getByLabel("HDMI 2", { exact: true }).fill("Notebook");
     await inspector.getByRole("button", { name: /^(Salvar|Save)$/ }).click();

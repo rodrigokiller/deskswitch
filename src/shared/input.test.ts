@@ -168,3 +168,30 @@ test("what went down before sending started is released on this computer, and it
   assert.equal(heldBefore(held, { kind: "button", button: "left", down: false }), "release");
   assert.equal(held.size, 0);
 });
+
+test("leaving the shared monitor by the edge it was entered gives the cursor back at once, at that height", () => {
+  // The Samsung shows the notebook; the cursor comes from the ASUS, on its right.
+  const portals: Portal[] = [{ screen: samsung, peer: "nb" }];
+  const crossed = crossing(desk, portals, [], { x: 3, y: 700 }, { x: -2, y: 700 })!;
+  assert.equal(backSide(crossed.entry), "right");
+  // On the notebook the same Samsung has another screen to its right (the ASUS on HDMI, which shows the desktop).
+  const samsungFar: ScreenRect = { id: "samsung-usbc", physical: "SAM7173:HNMX", x: 0, y: 0, width: 1440, height: 2560 };
+  const asusFar: ScreenRect = { id: "asus-hdmi", physical: "AUS:VG27", x: 1440, y: 500, width: 2560, height: 1440 };
+  const there = [samsungFar, asusFar];
+  const at = entryPoint(there, crossed.entry);
+  assert.deepEqual(remoteMove(there, at, -300, 40, "right", samsungFar), { to: { x: at.x - 300, y: at.y + 40 } });
+  // Without knowing the screen it came in on, the cursor walks onto the notebook's other screen first.
+  assert.deepEqual(remoteMove(there, { x: 1430, y: 1280 }, 30, 0, "right"), { to: { x: 1460, y: 1280 } });
+  // Knowing it, the same move goes back, and says where along that edge.
+  const back = remoteMove(there, { x: 1430, y: 1280 }, 30, 0, "right", samsungFar);
+  assert.deepEqual(back, { leave: { ratio: 1280 / 2559, screen: true } });
+  // The desktop puts its cursor beside the Samsung's right edge, a few pixels into the ASUS, at the same height.
+  const home = returnPoint(desk, portals, crossed, 1280 / 2559, true);
+  assert.deepEqual(home, { x: 5, y: -500 + 1280 });
+  // The other edges of that monitor still lead where the notebook's own layout says, and an older version that
+  // does not say "screen" brings the cursor back where it waited.
+  assert.deepEqual(remoteMove(there, { x: 700, y: 10 }, 0, -30, "right", samsungFar), { to: { x: 700, y: 0 } });
+  assert.deepEqual(returnPoint(desk, portals, crossed, 0.5), { x: 3, y: 700 });
+  assert.deepEqual(inputMessage({ t: "input-leave", sid: "s1", ratio: 0.5, screen: true }), { t: "input-leave", sid: "s1", ratio: 0.5, screen: true });
+  assert.deepEqual(inputMessage({ t: "input-leave", sid: "s1", ratio: 0.5, screen: "yes" }), { t: "input-leave", sid: "s1", ratio: 0.5 });
+});

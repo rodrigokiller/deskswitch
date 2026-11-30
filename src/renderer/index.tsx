@@ -145,11 +145,11 @@ function App() {
   );
   if (!startupComplete) return <Startup progress={progress} version={version} text={text} />;
 
-  // A key click is a manual switch; only manual switches may use the verified Samsung inputs, never a profile.
+  // A key click: one switch on its own, with no profile behind the results.
   const switchKeys = (targets: Assignment[]) => {
     setApplied(null);
     setAwakeResults([]);
-    void apply(targets, true);
+    void apply(targets);
   };
   const switchProfile = (profile: InputProfile) => void runProfile(profile);
   const profileProps = { state: profiles, entries, text, locked, apply: switchProfile, applied, results, awake: awakeResults, switching };

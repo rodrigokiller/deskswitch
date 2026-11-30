@@ -3,7 +3,7 @@ import { inputLabel, type InventoryEntry } from "../shared/monitor";
 import { hasInput, listedProfiles, type InputProfile, type ProfileListing } from "../shared/profiles";
 import { Shortcut as Keycap } from "./ShortcutField";
 import type { Messages } from "../shared/locale";
-import { assignmentRaw, inputShort, ordinal } from "./format";
+import { assignmentPort, ordinal } from "./format";
 import { BlockHead } from "./ui";
 import { icons } from "./icons";
 import { useMonitorNames } from "./MonitorNames";
@@ -82,7 +82,7 @@ function Summary({ profile, entries, text }: { profile: InputProfile; entries: I
     <>
       {[
         ...profile.targets.map((target) => {
-          const parts = [hasInput(target) ? inputShort(target.input, assignmentRaw(target, entries)) : "", levelSummary(target, text)].filter(Boolean);
+          const parts = [hasInput(target) ? assignmentPort(target, entries) : "", levelSummary(target, text)].filter(Boolean);
           return `${names.forAssignment(target) || text.name}: ${parts.join(", ")}`;
         }),
         ...(hidden ? [] : (profile.awake ?? [])).map((item) => `${awakeComputerName(item, text)}: ${text.awakeTitle} ${awakeModeLabel(item.mode, text)}`),
@@ -165,16 +165,13 @@ export function ProfileManager({ state, entries, text, locked, apply, applied, r
                 {profile.shortcut !== undefined && <Shortcut profile={profile} state={state} text={text} />}
               </strong>
               <ul className="chips">
-                {profile.targets.map((target) => {
-                  const raw = assignmentRaw(target, entries);
-                  return (
-                    <li key={target.path} className="chip">
-                      <span>{names.forAssignment(target) || text.name}</span>
-                      {hasInput(target) && <b title={inputLabel(target.input, raw)}>{inputShort(target.input, raw)}</b>}
-                      <LevelChips assignment={target} text={text} />
-                    </li>
-                  );
-                })}
+                {profile.targets.map((target) => (
+                  <li key={target.path} className="chip">
+                    <span>{names.forAssignment(target) || text.name}</span>
+                    {hasInput(target) && <b title={assignmentPort(target, entries, false)}>{assignmentPort(target, entries)}</b>}
+                    <LevelChips assignment={target} text={text} />
+                  </li>
+                ))}
                 {profile.schedule && (
                   <li className="chip awake-chip schedule-chip">
                     {icons.clock}

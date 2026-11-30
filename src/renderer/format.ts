@@ -37,6 +37,14 @@ export function desktopScreens(entries: InventoryEntry[]) {
   return entries.flatMap(({ target, online }) => (online && target.bounds && target.bounds.width > 0 && target.bounds.height > 0 ? [{ id: target.id, ...target.bounds }] : []));
 }
 // Without a matching target there is no reading to tell which port a code means.
+/** The port a profile names on a monitor, as that monitor's own keys call it: the verified Samsung says DP and USB-C. */
+export function assignmentPort(assignment: Assignment & { input: number }, entries: InventoryEntry[], short = true) {
+  return portName(
+    entries.find((item) => item.target.pathKnown && item.target.id === assignment.path && item.target.name === assignment.name),
+    assignment.input,
+    short,
+  );
+}
 export function assignmentRaw(assignment: Assignment, entries: InventoryEntry[]) {
   const entry = entries.find((item) => item.target.pathKnown && item.target.id === assignment.path && item.target.name === assignment.name);
   return !entry || !!entry.mappingIssue;

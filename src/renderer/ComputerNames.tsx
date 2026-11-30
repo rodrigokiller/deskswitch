@@ -19,6 +19,11 @@ export function ComputerNames({ entry, text }: { entry: InventoryEntry; text: Me
   const { view } = useSync();
   // This computer, the paired ones and the names already in use: one keystroke picks the same spelling again.
   const known = [...new Set([view.me.name, ...view.peers.map((peer) => peer.name), ...assignments.map((item) => item.computer)].filter(Boolean))];
+  // A name only links an input to a computer when it is that computer's name in Sync, whatever the case. The keys
+  // under each field write it exactly; the list says which names are computers and which are just labels.
+  const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+  const computers = [view.me.name, ...view.peers.map((peer) => peer.name)].filter(Boolean);
+  const kind = (name: string) => (same(name, view.me.name) ? text.computerThis : view.peers.some((peer) => same(name, peer.name)) ? text.computerPaired : null);
   const inputs = availableComputerInputs(entry);
   if (!inputs.length) return null;
   const saved = (input: number) => computerForInput(entry.target, input, assignments) ?? "";
@@ -57,7 +62,18 @@ export function ComputerNames({ entry, text }: { entry: InventoryEntry; text: Me
               <dt>
                 <span className="key">{portName(entry, input)}</span>
               </dt>
-              <dd>{saved(input) || <span className="fine">{text.noComputer}</span>}</dd>
+              <dd>
+                {saved(input) ? (
+                  <>
+                    <span className="computer-name">{saved(input)}</span>
+                    <small className="computer-kind" data-linked={kind(saved(input)) ? true : undefined} title={kind(saved(input)) ? undefined : text.computerLabelOnlyTip}>
+                      {kind(saved(input)) ?? text.computerLabelOnly}
+                    </small>
+                  </>
+                ) : (
+                  <span className="fine">{text.noComputer}</span>
+                )}
+              </dd>
             </div>
           ))}
         </dl>
@@ -85,19 +101,37 @@ export function ComputerNames({ entry, text }: { entry: InventoryEntry; text: Me
           }}
         >
           {inputs.map((input, index) => (
-            <label key={input} className="rename-field">
-              <span className="label">{portName(entry, input)}</span>
-              <input
-                className="field"
-                autoFocus={index === 0}
-                value={draft(input)}
-                maxLength={maxAliasLength}
-                placeholder={text.noComputer}
-                list={listId}
-                disabled={saving}
-                onChange={(event) => setDrafts((previous) => ({ ...previous, [input]: event.target.value }))}
-              />
-            </label>
+            <div key={input} className="rename-field">
+              <label className="rename-field">
+                <span className="label">{portName(entry, input)}</span>
+                <input
+                  className="field"
+                  autoFocus={index === 0}
+                  value={draft(input)}
+                  maxLength={maxAliasLength}
+                  placeholder={text.noComputer}
+                  list={listId}
+                  disabled={saving}
+                  onChange={(event) => setDrafts((previous) => ({ ...previous, [input]: event.target.value }))}
+                />
+              </label>
+              <div className="computer-picks">
+                {computers.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="key"
+                    aria-label={`${portName(entry, input)}: ${text.computerPick} ${name}`}
+                    aria-pressed={same(draft(input), name)}
+                    disabled={saving}
+                    onClick={() => setDrafts((previous) => ({ ...previous, [input]: same(draft(input), name) ? "" : name }))}
+                  >
+                    {name}
+                    {same(name, view.me.name) && <small>{text.computerThis}</small>}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
           <datalist id={listId} aria-label={text.computerSuggestions}>
             {known.map((name) => (

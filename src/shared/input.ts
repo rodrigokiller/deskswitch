@@ -168,10 +168,19 @@ export function entryPoint(screens: ScreenRect[], entry: Entry): Point {
 /** The edge the receiving computer gives the cursor back through, if any. */
 export const backSide = (entry: Entry): Side | null => (entry.kind === "follow" ? null : entry.side);
 
-/** A move on the receiving computer: where its cursor goes, or that it went back past the edge it came through. Going
- * back takes a move toward that edge, from a screen with no other screen beyond it in that direction. */
-export function remoteMove(screens: ScreenRect[], from: Point, dx: number, dy: number, back: Side | null): { to: Point } | { leave: { ratio: number } } {
+/**
+ * A move on the receiving computer: where its cursor goes, or that it went back past the edge it came through.
+ * - `entered` is the screen the cursor came in on, when both computers see that monitor. Leaving it past the edge it was
+ *   entered by gives the cursor back at once, whatever this computer has beyond that edge: on the desk, the sending
+ *   computer has a screen of its own there (the cursor came from it). `screen` says the ratio is along that screen.
+ * - Otherwise going back takes a move toward that edge from a screen with no other screen beyond it in that direction.
+ */
+export function remoteMove(screens: ScreenRect[], from: Point, dx: number, dy: number, back: Side | null, entered: Bounds | null = null): { to: Point } | { leave: { ratio: number; screen?: true } } {
   const wanted = { x: from.x + dx, y: from.y + dy };
+  if (back && entered && inside(entered, from)) {
+    const past = back === "left" ? wanted.x < entered.x : back === "right" ? wanted.x >= entered.x + entered.width : back === "top" ? wanted.y < entered.y : wanted.y >= entered.y + entered.height;
+    if (past) return { leave: { ratio: ratioAlong(entered, back, clampToDesktop([entered], wanted)), screen: true } };
+  }
   if (screenAt(screens, wanted)) return { to: wanted };
   if (back) {
     const horizontal = back === "left" || back === "right";
@@ -192,8 +201,26 @@ function screenBeyond(screens: Bounds[], here: Bounds, point: Point, side: Side)
     return rect.y >= here.y + here.height && point.x >= rect.x && point.x < rect.x + rect.width;
   });
 }
-/** Where this computer's cursor comes back when the other one gives it back through its edge. */
-export function returnPoint(screens: ScreenRect[], portals: Portal[], crossed: Crossing, ratio: number): Point {
+/** How far inside this computer's screen the cursor comes back, so a hand that shakes does not cross again at once. */
+const returnInset = 6;
+/** Where this computer's cursor comes back when the other one gives it back through its edge. `viaScreen` says it
+ * left the shared monitor itself past the edge it went in by: the cursor comes back beside that edge, at that height. */
+export function returnPoint(screens: ScreenRect[], portals: Portal[], crossed: Crossing, ratio: number, viaScreen = false): Point {
+  if (crossed.entry.kind === "screen" && viaScreen) {
+    const { physical, side } = crossed.entry;
+    const shared = screens.find((screen) => screen.physical === physical);
+    if (!shared) return crossed.park;
+    const across = (start: number, size: number) => Math.round(start + ratio * (size - 1));
+    const point =
+      side === "left"
+        ? { x: shared.x - returnInset, y: across(shared.y, shared.height) }
+        : side === "right"
+          ? { x: shared.x + shared.width - 1 + returnInset, y: across(shared.y, shared.height) }
+          : side === "top"
+            ? { x: across(shared.x, shared.width), y: shared.y - returnInset }
+            : { x: across(shared.x, shared.width), y: shared.y + shared.height - 1 + returnInset };
+    return clampToDesktop(homeScreens(screens, portals), point);
+  }
   if (crossed.entry.kind !== "side") return crossed.park;
   const home = homeScreens(screens, portals);
   const side = opposite(crossed.entry.side);
@@ -261,7 +288,7 @@ export type InputMessage =
   | { t: "input-button"; sid: string; button: MouseButton; down: boolean }
   | { t: "input-wheel"; sid: string; delta: number; horizontal: boolean }
   | { t: "input-key"; sid: string; key: KeyStroke; down: boolean }
-  | { t: "input-leave"; sid: string; ratio: number }
+  | { t: "input-leave"; sid: string; ratio: number; screen?: true }
   | { t: "input-release"; sid: string };
 
 const sid = (value: unknown) => typeof value === "string" && /^[\w-]{1,40}$/.test(value);
@@ -314,7 +341,7 @@ export function inputMessage(value: unknown): InputMessage | null {
       return ok ? { t: "input-key", sid: id, key: { vk: key!.vk as number, scan: key!.scan as number, extended: key!.extended as boolean }, down: item.down as boolean } : null;
     }
     case "input-leave":
-      return share(item.ratio) ? { t: "input-leave", sid: id, ratio: item.ratio } : null;
+      return share(item.ratio) ? { t: "input-leave", sid: id, ratio: item.ratio, ...(item.screen === true ? { screen: true as const } : {}) } : null;
     case "input-release":
       return { t: "input-release", sid: id };
     default:

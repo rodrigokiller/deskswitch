@@ -6,7 +6,7 @@ import { shortcutOwner } from "./ShortcutSettings";
 import { usePreferenceView } from "./usePreferences";
 import { noLevels, type ImageFeature, type ImageLevels } from "../shared/imageLevels";
 import type { Messages } from "../shared/locale";
-import { assignmentRaw, inputShort, ordinal, unnamed } from "./format";
+import { assignmentPort, inputShort, ordinal, portName, unnamed, verifiedPorts } from "./format";
 import { State } from "./status";
 import { BlockHead } from "./ui";
 import { useMonitorNames } from "./MonitorNames";
@@ -143,11 +143,13 @@ export function ProfileEditor({
         {rows.map((row) => {
           const { entry, path, name } = row;
           const assignment = targets.find((item) => item.path === path && item.name === name);
-          const conflict = !!entry.mappingIssue;
-          const advertised = entry.stale ? [] : (entry.reading?.advertised ?? []);
-          const options = [
-            ...new Set([...entry.lastPorts, ...(conflict ? [] : manualInputs), ...(entry.lastInput !== null ? [entry.lastInput] : []), ...(assignment?.input !== undefined ? [assignment.input] : [])]),
-          ];
+          // The verified Samsung offers its two proven inputs, as its keys do, whatever its own list says.
+          const verified = verifiedPorts(entry);
+          const conflict = !!entry.mappingIssue && !verified;
+          const advertised = verified ? [15, 27] : entry.stale ? [] : (entry.reading?.advertised ?? []);
+          const listed = verified ? [15, 27] : [...entry.lastPorts, ...(conflict ? [] : manualInputs), ...(entry.lastInput !== null ? [entry.lastInput] : [])];
+          const options = [...new Set([...listed, ...(assignment?.input !== undefined ? [assignment.input] : [])])];
+          const label = (code: number, short: boolean) => (verified ? portName(entry, code, short) : short ? inputShort(code, conflict) : inputLabel(code, conflict));
           const shown = names.forTarget(entry.target) || unnamed(entry.target, text);
           const levels = current.get(path);
           const features = shownFeatures(entry.target.hdr, levels ?? null).filter((feature) => levels?.[feature] || assignment?.levels?.[feature] !== undefined);
@@ -174,16 +176,16 @@ export function ProfileEditor({
                   {options.map((code) => {
                     const manual = !advertised.includes(code);
                     return (
-                      <label key={code} className="key" data-manual={manual || undefined} title={manual ? `${inputLabel(code, conflict)} · ${text.manualInput}` : inputLabel(code, conflict)}>
+                      <label key={code} className="key" data-manual={manual || undefined} title={manual ? `${label(code, false)} · ${text.manualInput}` : label(code, false)}>
                         <input className="sr-only" type="radio" name={path} value={code} checked={assignment?.input === code} onChange={() => setInput({ path, name }, String(code))} />
-                        <span>{inputShort(code, conflict)}</span>
+                        <span>{label(code, true)}</span>
                         {manual && <span className="sr-only"> · {text.manualInput}</span>}
                       </label>
                     );
                   })}
                 </fieldset>
               </div>
-              {entry.mappingIssue && <p className="fine">{text[entry.mappingIssue]}</p>}
+              {entry.mappingIssue && !verified && <p className="fine">{text[entry.mappingIssue]}</p>}
               <div className="assign-line">
                 <span className="assign-label label">{text.profileLevelsRow}</span>
                 <div className="level-fields">
@@ -236,7 +238,7 @@ export function ProfileEditor({
               <span className="fine">{text.unmatched}</span>
               {target.input !== undefined && (
                 <span className="key" data-manual>
-                  {inputShort(target.input, assignmentRaw(target, entries))}
+                  {assignmentPort({ ...target, input: target.input }, entries)}
                 </span>
               )}
               <LevelChips assignment={target} text={text} />

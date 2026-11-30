@@ -709,3 +709,42 @@ label.key.skip:has(:checked) {
   margin-left: auto;
   color: var(--ink-2);
 }
+
+/* Computers by input: beside each name, whether it is a computer of the Sync or only a label; in the form, keys that
+   write the exact name of each computer under the field. */
+.computer-name {
+  overflow-wrap: anywhere;
+}
+.computer-kind {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.computer-kind[data-linked] {
+  color: var(--ink-2);
+}
+.computer-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.computer-picks button.key {
+  height: 24px;
+  padding: 0 8px;
+  gap: 6px;
+  font-size: 12px;
+}
+.computer-picks button.key small {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.computer-picks button.key[aria-pressed="true"] small {
+  color: inherit;
+}
+.computer-picks button.key[aria-pressed="true"] {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-red);
+}

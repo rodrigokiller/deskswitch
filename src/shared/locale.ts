@@ -24,7 +24,8 @@ const corePt = {
   cursorBottom: "Abaixo",
   inputComputers: "Computadores por entrada",
   associatedComputer: "Computador associado",
-  inputComputerHint: "Informe o nome do computador ligado a cada entrada. Salve em branco para remover a associação.",
+  inputComputerHint:
+    "Diga qual computador está ligado em cada entrada, com o nome que ele tem na Sincronização: as teclas sob cada campo preenchem o nome exato. Quando a tela mostra a entrada de um computador pareado, o cursor passa para ele por ela. Salve em branco para remover.",
   noComputer: "Sem associação",
   inputComputerLoadError: "Não foi possível ler as associações.",
   inputComputerSaveError: "Não foi possível salvar a associação.",
@@ -249,7 +250,8 @@ const coreEn = {
   cursorBottom: "Below",
   inputComputers: "Computers by input",
   associatedComputer: "Assigned computer",
-  inputComputerHint: "Enter the name of the computer connected to each input. Save a blank name to clear the assignment.",
+  inputComputerHint:
+    "Say which computer is connected to each input, by the name it has in Sync: the keys under each field fill in the exact name. When the screen shows the input of a paired computer, the cursor crosses to it through that screen. Save a blank name to clear it.",
   noComputer: "Unassigned",
   inputComputerLoadError: "Could not load the assignments.",
   inputComputerSaveError: "Could not save the assignment.",
