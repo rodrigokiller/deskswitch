@@ -17,6 +17,7 @@
 
 ## Concluídas
 
+- [x] **Autorizar a publicação da 0.30.3** (2026-11-30). O proprietário escolheu "Publicar agora". Publicada em https://github.com/rodrigokiller/deskswitch/releases/tag/v0.30.3; o canal responde 0.30.3. Traz a tela do notebook, a leitura repetida do Samsung, o retorno imediato do Reiniciar e atualizar e o instalador menor. Na mesma rodada o proprietário confirmou que a 0.30.2 mostrou as teclas do Samsung no notebook.
 - [x] **Autorizar a publicação da 0.30.2** (2026-11-30). O proprietário escolheu "Publicar agora". Publicada em https://github.com/rodrigokiller/deskswitch/releases/tag/v0.30.2; o canal de atualização responde 0.30.2.
 - [x] **Descobrir com que identidade o Samsung chega ao notebook** (2026-11-30). Pela sessão remota do notebook, só leituras: `SAM7174:HNMX200072` pelo USB-C, contra `SAM7173:HNMX200072` pelo DisplayPort do desktop. Corrigido na 0.30.2.
 - [x] **Autorizar a publicação da 0.30.1** (2026-11-30). O proprietário escolheu "Publicar agora". Publicada em https://github.com/rodrigokiller/deskswitch/releases/tag/v0.30.1; o canal de atualização responde 0.30.1.
