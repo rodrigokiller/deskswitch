@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import type { InventoryEntry } from "../shared/monitor";
+import { isBuiltIn, type InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
 import type { Assignment } from "../shared/profiles";
 import type { SwitchResult } from "./SwitchResults";
-import { Facts, Issues, PanelHead, ReadButton, Readout } from "./TargetDetails";
+import { BuiltInNote, Facts, Issues, PanelHead, ReadButton, Readout } from "./TargetDetails";
 import { InputKeys } from "./InputKeys";
 import { NameEditor } from "./NameEditor";
 import { useMonitorNames } from "./MonitorNames";
@@ -50,6 +50,7 @@ export function MonitorPanel({
   const names = useMonitorNames();
   const [renaming, setRenaming] = useState(false);
   const canRename = online && target.pathKnown && !!target.name && names.status === "ready";
+  const builtIn = isBuiltIn(target);
   return (
     <section className="inspector" aria-label={text.selectedMonitor}>
       <PanelHead
@@ -58,9 +59,11 @@ export function MonitorPanel({
         text={text}
         tools={
           <>
-            <button className="icon-btn" type="button" aria-label={text.pictureToggle} title={text.pictureToggle} aria-pressed={pictureOpen} onClick={togglePicture}>
-              {icons.sliders}
-            </button>
+            {!builtIn && (
+              <button className="icon-btn" type="button" aria-label={text.pictureToggle} title={text.pictureToggle} aria-pressed={pictureOpen} onClick={togglePicture}>
+                {icons.sliders}
+              </button>
+            )}
             {canRename && (
               <button className="icon-btn" type="button" aria-label={text.renameMonitor} title={text.renameMonitor} aria-expanded={renaming} onClick={() => setRenaming(!renaming)}>
                 {icons.pencil}
@@ -79,27 +82,37 @@ export function MonitorPanel({
           </p>
         )}
       </PanelHead>
-      <Readout entry={entry} probing={probing} text={text} topologyUnconfirmed={topologyUnconfirmed} />
-      <Issues entry={entry} text={text} />
-      <div className="block">
-        <h3 className="label">{text.switchInput}</h3>
-        <InputKeys entry={entry} index={index} text={text} disabled={locked} apply={apply} />
-        {result?.input !== undefined && result.status && (
-          <p className="switch-line">
-            <strong>{portName(entry, result.input)}</strong>
-            <State kind={switchState(result.status)}>{text[result.status]}</State>
-          </p>
-        )}
-        {entry.lastPorts.length > 0 && entry.pendingInput === null && !entry.mappingIssue && (
-          <p className="fine">{staleList(entry) ? `${entry.reading?.portsUnavailable ? `${text.portsUnavailable} ` : ""}${text.cachedPorts}` : text.portsHint}</p>
-        )}
-      </div>
-      {pictureOpen && <Picture entry={entry} text={text} />}
-      <ComputerNames entry={entry} text={text} />
-      <Crossings entry={entry} entries={entries} text={text} />
-      <Elsewhere entry={entry} view={syncView} text={text} />
-      <ReadButton entry={entry} probing={probing} disabled={locked} read={read} text={text} />
-      <Facts entry={entry} text={text} />
+      {builtIn ? (
+        <>
+          <BuiltInNote text={text} />
+          <Crossings entry={entry} entries={entries} text={text} />
+          <Facts entry={entry} text={text} />
+        </>
+      ) : (
+        <>
+          <Readout entry={entry} probing={probing} text={text} topologyUnconfirmed={topologyUnconfirmed} />
+          <Issues entry={entry} text={text} />
+          <div className="block">
+            <h3 className="label">{text.switchInput}</h3>
+            <InputKeys entry={entry} index={index} text={text} disabled={locked} apply={apply} />
+            {result?.input !== undefined && result.status && (
+              <p className="switch-line">
+                <strong>{portName(entry, result.input)}</strong>
+                <State kind={switchState(result.status)}>{text[result.status]}</State>
+              </p>
+            )}
+            {entry.lastPorts.length > 0 && entry.pendingInput === null && !entry.mappingIssue && (
+              <p className="fine">{staleList(entry) ? `${entry.reading?.portsUnavailable ? `${text.portsUnavailable} ` : ""}${text.cachedPorts}` : text.portsHint}</p>
+            )}
+          </div>
+          {pictureOpen && <Picture entry={entry} text={text} />}
+          <ComputerNames entry={entry} text={text} />
+          <Crossings entry={entry} entries={entries} text={text} />
+          <Elsewhere entry={entry} view={syncView} text={text} />
+          <ReadButton entry={entry} probing={probing} disabled={locked} read={read} text={text} />
+          <Facts entry={entry} text={text} />
+        </>
+      )}
     </section>
   );
 }

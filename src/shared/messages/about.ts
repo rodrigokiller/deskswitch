@@ -18,6 +18,9 @@ const ptBR = {
   aboutCode: "Código no GitHub",
   updateLatestShort: "Atualizado",
   updateKey: "Procurar atualização",
+  updateInstalling: "Fechando para instalar a versão",
+  updateInstallingHint: "O DeskSwitch abre sozinho quando terminar.",
+  updateInstallingShort: "Instalando",
 };
 
 const en = {
@@ -39,6 +42,9 @@ const en = {
   aboutCode: "Code on GitHub",
   updateLatestShort: "Up to date",
   updateKey: "Check for updates",
+  updateInstalling: "Closing to install version",
+  updateInstallingHint: "DeskSwitch opens again by itself when it is done.",
+  updateInstallingShort: "Installing",
 } satisfies Record<keyof typeof ptBR, string>;
 
 export const aboutMessages = { ptBR, en };

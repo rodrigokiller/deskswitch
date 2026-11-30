@@ -127,6 +127,8 @@ export function About({ text, updates, computer, onClose }: { text: Messages; up
 // The updater in plain words, with the one action that fits each state.
 function UpdateRow({ updates, text }: { updates: Updates; text: Messages }) {
   const { status, check, install } = updates;
+  // The press answers at once, before the main process says the app is closing to install.
+  const [pressed, setPressed] = useState(false);
   const errors = errorText(text);
   const line: Record<UpdateStatus["state"], [StateKind, string]> = {
     off: ["unavailable", text.updateOff],
@@ -135,26 +137,35 @@ function UpdateRow({ updates, text }: { updates: Updates; text: Messages }) {
     latest: ["confirmed", status.state === "latest" ? `${text.updateLatest} ${text.updateCheckedAt}: ${time(status.at)}.` : ""],
     downloading: ["running", status.state === "downloading" ? `${text.updateDownloading} ${status.version} · ${status.percent}%` : ""],
     ready: ["pending", status.state === "ready" ? `${status.version} ${text.updateReady}` : ""],
+    installing: ["running", status.state === "installing" ? `${text.updateInstalling} ${status.version}. ${text.updateInstallingHint}` : ""],
     error: ["error", status.state === "error" ? errors[status.error] : ""],
   };
-  const [kind, label] = line[status.state];
+  const [kind, label] = pressed && status.state === "ready" ? (["running", `${text.updateInstalling} ${status.version}. ${text.updateInstallingHint}`] as const) : line[status.state];
   return (
     <div className="update-row" role="status">
       <h3 className="label">{text.updates}</h3>
       <State kind={kind}>{label}</State>
-      {status.state === "ready" && <p className="fine">{text.updateReadyHint}</p>}
-      {status.state === "ready" ? (
-        <button className="btn primary" type="button" onClick={install}>
-          {text.updateInstall}
-        </button>
-      ) : (
-        status.state !== "off" && (
-          <button className="btn" type="button" disabled={status.state === "checking" || status.state === "downloading"} onClick={check}>
-            {icons.update}
-            <span>{text.updateCheck}</span>
-          </button>
-        )
-      )}
+      {status.state === "ready" && !pressed && <p className="fine">{text.updateReadyHint}</p>}
+      {status.state === "ready"
+        ? !pressed && (
+            <button
+              className="btn primary"
+              type="button"
+              onClick={() => {
+                setPressed(true);
+                install();
+              }}
+            >
+              {text.updateInstall}
+            </button>
+          )
+        : status.state !== "off" &&
+          status.state !== "installing" && (
+            <button className="btn" type="button" disabled={status.state === "checking" || status.state === "downloading"} onClick={check}>
+              {icons.update}
+              <span>{text.updateCheck}</span>
+            </button>
+          )}
     </div>
   );
 }
@@ -182,6 +193,7 @@ export function StatusVersion({ updates, version, text, openAbout }: { updates: 
   let key = null;
   if (status.state === "checking") key = said("running", text.updateChecking);
   else if (status.state === "downloading") key = said("running", `${text.updateDownloading} ${status.version} · ${status.percent}%`, openAbout);
+  else if (status.state === "installing") key = said("running", `${text.updateInstallingShort} ${status.version}`);
   else if (status.state === "ready")
     key = (
       <button className="status-update" type="button" onClick={openAbout}>

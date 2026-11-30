@@ -15,6 +15,8 @@ export type UpdateStatus =
   | { state: "downloading"; version: string; percent: number }
   /** Downloaded: it installs when the app quits, or now with a restart. */
   | { state: "ready"; version: string }
+  /** Restart and update was pressed: the app is closing for the installer, which opens it again. */
+  | { state: "installing"; version: string }
   | { state: "error"; error: UpdateError; at: number };
 
 export type UpdateEvent =
@@ -29,7 +31,7 @@ const percent = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.mi
 
 /** The status after an event. A downloaded version stays ready whatever a later check says, and a check never hides a download in progress. */
 export function nextUpdate(previous: UpdateStatus, event: UpdateEvent): UpdateStatus {
-  if (previous.state === "off") return previous;
+  if (previous.state === "off" || previous.state === "installing") return previous;
   if (previous.state === "ready" && event.type !== "downloaded") return previous;
   const downloading = previous.state === "downloading" ? previous : null;
   switch (event.type) {

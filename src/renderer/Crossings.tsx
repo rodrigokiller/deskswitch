@@ -4,7 +4,7 @@ import type { InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
 import { useInputComputerAssignments } from "./InputComputerAssignments";
 import { useMonitorNames } from "./MonitorNames";
-import { desktopScreens, ordinal } from "./format";
+import { desktopScreens, ordinal, unnamed } from "./format";
 import { icons } from "./icons";
 
 // Where the cursor would go from the selected screen: the screens that share an edge with it in the Windows layout,
@@ -32,7 +32,7 @@ export function Crossings({ entry, entries, text }: { entry: InventoryEntry; ent
                   {edges[edge]}
                 </span>
                 <span className="ord">{ordinal(entries.indexOf(neighbor))}</span>
-                <span className="crossing-name">{names.forTarget(neighbor.target) || text.name}</span>
+                <span className="crossing-name">{names.forTarget(neighbor.target) || unnamed(neighbor.target, text)}</span>
                 <span className={computer ? "crossing-pc" : "crossing-pc fine"}>{computer ?? text.noComputer}</span>
               </li>
             );

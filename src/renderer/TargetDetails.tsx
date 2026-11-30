@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { inputLabel, type InventoryEntry } from "../shared/monitor";
+import { isBuiltIn, inputLabel, type InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
-import { connection, isPrimary, mode, ordinal, portName, staleList, verifiedPorts } from "./format";
+import { connection, isPrimary, mode, ordinal, portName, staleList, verifiedPorts, unnamed } from "./format";
 import { Glyph, State, communication, inputState } from "./status";
 import { useMonitorNames } from "./MonitorNames";
 import { BlockHead } from "./ui";
@@ -12,7 +12,7 @@ import { useInputComputerAssignments } from "./InputComputerAssignments";
 export function PanelHead({ entry, index, text, tools, children }: { entry: InventoryEntry; index: number; text: Messages; tools?: ReactNode; children?: ReactNode }) {
   const { target } = entry;
   const names = useMonitorNames();
-  const shown = names.forTarget(target) || text.name;
+  const shown = names.forTarget(target) || unnamed(target, text);
   return (
     <div className="insp-head">
       <BlockHead
@@ -164,6 +164,16 @@ export function ReadButton({
 }
 
 // Diagnostics: the advertised inputs are indicators here. Codes stay raw when the monitor contradicts its list.
+// A notebook's own screen: nothing to read or switch, said once instead of a failed read.
+export function BuiltInNote({ text }: { text: Messages }) {
+  return (
+    <div className="block">
+      <State kind="unavailable">{text.builtInNoDdc}</State>
+      <p className="fine">{text.builtInHint}</p>
+    </div>
+  );
+}
+
 export function TargetDetails({
   entry,
   index,
@@ -181,11 +191,40 @@ export function TargetDetails({
   topologyUnconfirmed: boolean;
   read: () => void;
 }) {
-  const { reading, stale, lastPorts, mappingIssue } = entry;
-  const current = !stale && !reading?.issue && !mappingIssue ? reading?.input : null;
   return (
     <section className="inspector" aria-label={text.details}>
       <PanelHead entry={entry} index={index} text={text} />
+      {isBuiltIn(entry.target) ? (
+        <>
+          <BuiltInNote text={text} />
+          <Facts entry={entry} text={text} />
+        </>
+      ) : (
+        <TargetReadings entry={entry} text={text} probing={probing} disabled={disabled} topologyUnconfirmed={topologyUnconfirmed} read={read} />
+      )}
+    </section>
+  );
+}
+
+function TargetReadings({
+  entry,
+  text,
+  probing,
+  disabled,
+  topologyUnconfirmed,
+  read,
+}: {
+  entry: InventoryEntry;
+  text: Messages;
+  probing: boolean;
+  disabled: boolean;
+  topologyUnconfirmed: boolean;
+  read: () => void;
+}) {
+  const { reading, stale, lastPorts, mappingIssue } = entry;
+  const current = !stale && !reading?.issue && !mappingIssue ? reading?.input : null;
+  return (
+    <>
       <Readout entry={entry} probing={probing} text={text} topologyUnconfirmed={topologyUnconfirmed} />
       <div className="block">
         <h3 className="label">{text.advertised}</h3>
@@ -211,6 +250,6 @@ export function TargetDetails({
       <Issues entry={entry} text={text} />
       <ReadButton entry={entry} probing={probing} disabled={disabled} read={read} text={text} primary />
       <Facts entry={entry} text={text} />
-    </section>
+    </>
   );
 }

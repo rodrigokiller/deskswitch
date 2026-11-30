@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { InventoryEntry } from "../shared/monitor";
+import { isBuiltIn, type InventoryEntry } from "../shared/monitor";
 import type { SwitchStatus } from "../shared/inputSwitch";
 import type { Messages } from "../shared/locale";
 
@@ -7,6 +7,8 @@ export type StateKind = "confirmed" | "stale" | "pending" | "running" | "unknown
 
 export function communication(entry: InventoryEntry, probing: boolean, text: Messages): { kind: StateKind; label: string } {
   if (!entry.online) return { kind: "unavailable", label: text.absent };
+  // Not a failure: a notebook's own screen does not answer DDC/CI.
+  if (isBuiltIn(entry.target)) return { kind: "unavailable", label: text.builtInNoDdc };
   if (probing) return { kind: "running", label: text.reading };
   if (entry.pendingInput !== null) return { kind: "running", label: text.pendingInput };
   if (entry.stale && entry.reading) return { kind: "stale", label: text.lastKnown };
@@ -18,6 +20,7 @@ export function communication(entry: InventoryEntry, probing: boolean, text: Mes
 }
 // The reported input is confirmed only by a fresh reading; otherwise it is requested, retained or unknown.
 export function inputState(entry: InventoryEntry): StateKind {
+  if (isBuiltIn(entry.target)) return "unavailable";
   if (entry.pendingInput !== null) return "running";
   if ((entry.mappingIssue && !entry.reading?.verifiedSamsungInputs) || entry.lastInput === null) return "unknown";
   return entry.stale || !entry.online || entry.reading?.input == null || entry.reading.issue ? "stale" : "confirmed";

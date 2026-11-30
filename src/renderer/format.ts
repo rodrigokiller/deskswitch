@@ -1,4 +1,4 @@
-import { inputLabel, samsungInputLabel, type DisplayTarget, type InventoryEntry } from "../shared/monitor";
+import { inputLabel, isBuiltIn, samsungInputLabel, type DisplayTarget, type InventoryEntry } from "../shared/monitor";
 import type { Assignment } from "../shared/profiles";
 import type { Messages } from "../shared/locale";
 
@@ -53,4 +53,8 @@ export function mode(target: DisplayTarget, text: Messages) {
 }
 export function isPrimary(target: DisplayTarget) {
   return target.bounds?.x === 0 && target.bounds.y === 0;
+}
+/** What a screen with no name of its own is called: the notebook's screen, or an unnamed monitor. */
+export function unnamed(target: Pick<DisplayTarget, "connector">, text: Messages) {
+  return isBuiltIn(target) ? text.builtInName : text.name;
 }

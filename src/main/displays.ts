@@ -9,7 +9,7 @@ import type { SyncComputer, SyncMonitor } from "../shared/sync";
 import { fixtureProbe, fixtureSwitch, fixtureTopology } from "./fixture";
 import { panelKey } from "../shared/edid";
 import { validInput, type InputDestination, type SwitchStatus } from "../shared/inputSwitch";
-import { portEvidence, type DisplayTarget, type InputReadMode, type PortEvidence, type Reading } from "../shared/monitor";
+import { isBuiltIn, portEvidence, type DisplayTarget, type InputReadMode, type PortEvidence, type Reading } from "../shared/monitor";
 
 type History = PortEvidence & { verifiedSamsungInputs?: true; reading: Reading };
 export interface DisplayDeps {
@@ -179,7 +179,8 @@ export class Displays {
 
   /** What paired computers see of this one: monitors by physical key, their confirmed input and the computer names. */
   syncState(aliases: MonitorAlias[], computers: InputComputer[]): { monitors: SyncMonitor[]; computers: SyncComputer[] } {
-    const displays = this.targets().filter((display) => display.physical);
+    // A notebook's own screen has nothing to switch: paired computers do not list it.
+    const displays = this.targets().filter((display) => display.physical && !isBuiltIn(display));
     const monitors = displays.map((display) => {
       const history = this.history(display);
       const reading = history?.reading;

@@ -113,6 +113,20 @@ export function readInput(handle: unknown, observer?: NativeObservation) {
   const max = Buffer.alloc(4);
   return call(observer, "GetVCPFeatureAndVCPFeatureReply", () => getVcp(handle, 0x60, null, current, max)) ? current.readUInt32LE() : null;
 }
+// Some monitors drop a DDC/CI reply now and then: the bench Samsung, with a notebook also on its USB-C, answered 6 reads
+// in 10 over the desktop's DisplayPort, the others failing in about 65 ms. A read with no answer is tried again a moment
+// later on the same handle. This runs in the monitor process, so the short wait holds up nothing else.
+const readTries = 4;
+const readGapMs = 150;
+const pause = (ms: number) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+export function readInputSteady(handle: unknown, observer?: NativeObservation) {
+  for (let attempt = 0; attempt < readTries; attempt++) {
+    if (attempt) pause(readGapMs);
+    const value = readInput(handle, observer);
+    if (value !== null) return value;
+  }
+  return null;
+}
 function readPorts(handle: unknown, observer?: NativeObservation): PortReport {
   const length = Buffer.alloc(4);
   if (call(observer, "GetCapabilitiesStringLength", () => getLength(handle, length)) && length.readUInt32LE() > 0 && length.readUInt32LE() <= 65536) {
@@ -127,7 +141,7 @@ export function advertisedInputs(handle: unknown, observer?: NativeObservation) 
 function inspect(handle: unknown): Reading {
   return inspectInputs(
     () => readPorts(handle),
-    () => readInput(handle),
+    () => readInputSteady(handle),
   );
 }
 export function sendInputOnce(handle: unknown, input: number, observer?: NativeObservation) {
@@ -138,7 +152,7 @@ export async function probe(id: string, mode: InputReadMode = "full", name: stri
   const sample = (previous?: Reading) =>
     withMonitor(id, name, unavailable, (handle, sameTarget) => {
       const ports = mode === "current" ? { advertised: null } : previous?.advertised ? previous : readPorts(handle);
-      const input = mode === "ports" ? null : (readInput(handle) ?? previous?.input ?? null);
+      const input = mode === "ports" ? null : (readInputSteady(handle) ?? previous?.input ?? null);
       const report = { advertised: ports.advertised, ...(ports.portsUnavailable ? { portsUnavailable: true as const } : {}) };
       const reading = { ...inputReading(input, report.advertised, Date.now()), ...report };
       if (mode === "ports") reading.issue = null;
@@ -161,7 +175,7 @@ async function switchVerifiedSamsung(id: string, name: string, destination: 15 |
       id,
       name,
       () => null,
-      (handle, same) => (same() ? readInput(handle) : null),
+      (handle, same) => (same() ? readInputSteady(handle) : null),
     );
   }
   if (current === destination) return "alreadyActive";
@@ -192,7 +206,7 @@ export async function changeInput(id: string, name: string, input: InputDestinat
         () => "missingTarget",
         (handle, sameTarget) => {
           if (!sameTarget()) return "missingTarget";
-          const value = readInput(handle);
+          const value = readInputSteady(handle);
           return sameTarget() ? value : "missingTarget";
         },
       ),

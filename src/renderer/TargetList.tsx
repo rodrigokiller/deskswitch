@@ -1,6 +1,6 @@
 import type { InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
-import { connection, mode, ordinal, portName } from "./format";
+import { connection, mode, ordinal, portName, unnamed } from "./format";
 import { State, communication, inputState } from "./status";
 import { useMonitorNames } from "./MonitorNames";
 
@@ -19,7 +19,7 @@ export function Rail({ entries, selected, select, text, all }: ListProps & { all
   return (
     <div className="rail" role="group" aria-label={text.inventory}>
       {entries.map((entry, index) => {
-        const name = names.forTarget(entry.target) || text.name;
+        const name = names.forTarget(entry.target) || unnamed(entry.target, text);
         return (
           <button
             key={entry.target.id}
@@ -64,7 +64,7 @@ export function TargetTable({ entries, selected, select, text, busy, topologyUnc
               <button type="button" className="target-row" aria-pressed={target.id === selected} onClick={() => select(target.id)}>
                 <span className="ord">{ordinal(index)}</span>
                 <span className="target-name">
-                  <strong>{names.forTarget(target) || text.name}</strong>
+                  <strong>{names.forTarget(target) || unnamed(target, text)}</strong>
                   <small className="num">{target.source || text.noData}</small>
                 </span>
                 <span className="wide-only clip">

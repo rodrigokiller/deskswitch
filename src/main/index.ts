@@ -809,7 +809,11 @@ async function start() {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on("second-instance", showMain);
+  // The installer opens the updated app with --updated. When the owner already opened it, that late start must not take
+  // the focus from whatever is being typed.
+  app.on("second-instance", (_event, argv) => {
+    if (!argv.includes("--updated")) showMain();
+  });
   app
     .whenReady()
     .then(start)

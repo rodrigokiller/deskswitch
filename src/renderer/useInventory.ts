@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { finishInputRequest, portCacheMaxAge, reconcile, withPortReading, withReading, type InputReadMode, type InventoryEntry, type Reading } from "../shared/monitor";
+import { isBuiltIn, finishInputRequest, portCacheMaxAge, reconcile, withPortReading, withReading, type InputReadMode, type InventoryEntry, type Reading } from "../shared/monitor";
 import { samsungDestination, type SwitchStatus } from "../shared/inputSwitch";
 import { assignmentLevels, hasInput, matchedEntry, type Assignment } from "../shared/profiles";
 import type { ImageStatus } from "../shared/imageLevels";
@@ -54,7 +54,7 @@ export function useInventory() {
         for (const [index, target] of targets.entries()) {
           if (request !== generation.current) return;
           setProgress({ done: index, total: targets.length, name: target.name });
-          if (!target.pathKnown) continue;
+          if (!target.pathKnown || isBuiltIn(target)) continue;
           const reading = await read(target.id, request, "current");
           const at = target.cachedPorts?.at;
           if (!reading.advertised && !reading.portsUnavailable && (forcePorts || at === undefined || at > Date.now() || Date.now() - at >= portCacheMaxAge)) refreshPorts.push(target.id);

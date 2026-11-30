@@ -7,6 +7,7 @@ import { profileMessages } from "./messages/profiles";
 import { inputMessages } from "./messages/input";
 import { clipboardMessages } from "./messages/clipboard";
 import { aboutMessages } from "./messages/about";
+import { builtInMessages } from "./messages/builtIn";
 
 const corePt = {
   profileShortcut: "Atalho global",
@@ -208,7 +209,7 @@ const corePt = {
   updateLatest: "Você está na versão mais recente.",
   updateDownloading: "Baixando a versão",
   updateReady: "pronta para instalar",
-  updateReadyHint: "Ela entra quando você fechar o app, ou agora com Reiniciar e atualizar.",
+  updateReadyHint: "Ela entra quando você fechar o app, ou agora com Reiniciar e atualizar: o DeskSwitch fecha e abre sozinho. Com antivírus, isso pode levar um minuto.",
   updateInstall: "Reiniciar e atualizar",
   updateCheck: "Procurar atualização",
   updateCheckedAt: "Última verificação",
@@ -433,7 +434,7 @@ const coreEn = {
   updateLatest: "You have the latest version.",
   updateDownloading: "Downloading version",
   updateReady: "ready to install",
-  updateReadyHint: "It goes in when you close the app, or now with Restart and update.",
+  updateReadyHint: "It goes in when you close the app, or now with Restart and update: DeskSwitch closes and opens again by itself. With an antivirus, that can take a minute.",
   updateInstall: "Restart and update",
   updateCheck: "Check for updates",
   updateCheckedAt: "Last check",
@@ -471,6 +472,7 @@ export const messageGroups = [
   inputMessages,
   clipboardMessages,
   aboutMessages,
+  builtInMessages,
 ];
 const ptBR = {
   ...corePt,
@@ -483,6 +485,7 @@ const ptBR = {
   ...inputMessages.ptBR,
   ...clipboardMessages.ptBR,
   ...aboutMessages.ptBR,
+  ...builtInMessages.ptBR,
 };
 const en = {
   ...coreEn,
@@ -495,6 +498,7 @@ const en = {
   ...inputMessages.en,
   ...clipboardMessages.en,
   ...aboutMessages.en,
+  ...builtInMessages.en,
 } satisfies Record<keyof typeof ptBR, string>;
 
 export type Messages = typeof ptBR;

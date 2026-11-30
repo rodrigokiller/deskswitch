@@ -12,6 +12,7 @@ import { testComeback } from "./smoke-comeback.mjs";
 import { testAwake } from "./smoke-awake.mjs";
 import { testShortcuts } from "./smoke-shortcuts.mjs";
 import { testAbout } from "./smoke-about.mjs";
+import { testBuiltIn } from "./smoke-builtin.mjs";
 
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 const profile = await mkdtemp(join(tmpdir(), "deskswitch-smoke-"));
@@ -270,6 +271,8 @@ async function openAndClose(theme, scenario = "monitors") {
       await idle();
       assert.equal(await readout.innerText(), "HDMI 1");
       await shot("unchanged");
+    } else if (scenario === "built-in") {
+      await testBuiltIn(page, (name, locator) => shot(name, locator));
     } else if (scenario !== "monitors") {
       await page
         .getByText(scenario === "empty" ? /O Windows não informou destinos ativos|Windows reported no active targets/ : /Não foi possível atualizar a topologia|Could not refresh the topology/)
@@ -504,6 +507,8 @@ try {
     await openAndClose("dark", "quick");
     await openAndClose("light", "comeback");
     await openAndClose("dark", "comeback");
+    await openAndClose("light", "built-in");
+    await openAndClose("dark", "built-in");
   }
   if (!live) {
     await openAndClose("light", "input-unverified");

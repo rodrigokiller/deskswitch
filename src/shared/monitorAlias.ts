@@ -1,4 +1,4 @@
-import type { DisplayTarget } from "./monitor";
+import { isBuiltIn, type DisplayTarget } from "./monitor";
 
 export interface MonitorAlias {
   path: string;
@@ -58,8 +58,11 @@ export function monitorNames(aliases: MonitorAlias[], shared: ReadonlyMap<string
   const saved = (path: string, name: string) => names.get(aliasKey(path, name));
   return {
     saved,
-    forTarget: (target: Pick<DisplayTarget, "pathKnown" | "id" | "name" | "physical">) =>
-      (target.pathKnown && saved(target.id, target.name)) || (target.physical && shared.get(target.physical)) || brandedName(target.name, target.physical),
+    // A built-in screen's EDID name is a panel part number; without a local name it is called the notebook's screen.
+    forTarget: (target: Pick<DisplayTarget, "pathKnown" | "id" | "name" | "physical"> & { connector?: number }) =>
+      (target.pathKnown && saved(target.id, target.name)) ||
+      (target.physical && shared.get(target.physical)) ||
+      (target.connector !== undefined && isBuiltIn({ connector: target.connector }) ? "" : brandedName(target.name, target.physical)),
     forAssignment: (item: Pick<MonitorAlias, "path" | "name">) => saved(item.path, item.name) || item.name,
   };
 }

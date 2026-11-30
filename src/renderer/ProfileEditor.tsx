@@ -6,7 +6,7 @@ import { shortcutOwner } from "./ShortcutSettings";
 import { usePreferenceView } from "./usePreferences";
 import { noLevels, type ImageFeature, type ImageLevels } from "../shared/imageLevels";
 import type { Messages } from "../shared/locale";
-import { assignmentRaw, inputShort, ordinal } from "./format";
+import { assignmentRaw, inputShort, ordinal, unnamed } from "./format";
 import { State } from "./status";
 import { BlockHead } from "./ui";
 import { useMonitorNames } from "./MonitorNames";
@@ -145,7 +145,7 @@ export function ProfileEditor({
           const options = [
             ...new Set([...entry.lastPorts, ...(conflict ? [] : manualInputs), ...(entry.lastInput !== null ? [entry.lastInput] : []), ...(assignment?.input !== undefined ? [assignment.input] : [])]),
           ];
-          const shown = names.forTarget(entry.target) || text.name;
+          const shown = names.forTarget(entry.target) || unnamed(entry.target, text);
           const levels = current.get(path);
           const features = shownFeatures(entry.target.hdr, levels ?? null).filter((feature) => levels?.[feature] || assignment?.levels?.[feature] !== undefined);
           return (

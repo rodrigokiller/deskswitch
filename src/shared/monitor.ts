@@ -141,6 +141,13 @@ export function vcpInputs(text: string): number[] | null {
 
 // The one Samsung tested on the bench answers 15 and 27 for DisplayPort and USB-C, whatever its list says. USB-C carries
 // DisplayPort: Windows reports it as DisplayPort, or as a USB tunnel over USB4 and Thunderbolt, as on a notebook.
+// Windows' connection types for a screen built into the computer: LVDS, embedded DisplayPort, embedded UDI, internal.
+const builtInConnectors = new Set([6, 11, 13, 0x80000000]);
+/** A notebook's own screen: it has no inputs to switch and does not answer DDC/CI, by design. */
+export function isBuiltIn(target: Pick<DisplayTarget, "connector">) {
+  return builtInConnectors.has(target.connector >>> 0);
+}
+
 export const verifiedSamsung = { physical: "SAM:HNMX200072", name: "LS27A600U" } as const;
 const displayPortConnectors = new Set([10, 18]);
 export function isVerifiedSamsungTarget(target: Pick<DisplayTarget, "connector" | "name" | "physical">) {

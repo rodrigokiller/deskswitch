@@ -7,7 +7,7 @@ import { computerForInput } from "../shared/inputComputer";
 import { useInputComputerAssignments } from "./InputComputerAssignments";
 import { useComputerDisplay } from "./ComputerDisplay";
 import { Glyph } from "./status";
-import { ordinal, portName, staleList, verifiedPorts } from "./format";
+import { ordinal, portName, staleList, verifiedPorts, unnamed as unnamedScreen } from "./format";
 
 // Input keys of one target, as on the source menu of a monitor. One click sends one switch request.
 // Ports come from the last list the monitor advertised; a dashed key marks a list that is not fresh.
@@ -39,7 +39,7 @@ export function InputKeys({
   const ports = verified ? [15, 27] : entry.lastPorts;
   const cached = verified ? entry.stale || !entry.online : staleList(entry);
   const unavailable = !entry.online || !target.pathKnown || reading?.issue === "ambiguous" || reading?.issue === "changed" || reading?.issue === "noPhysical";
-  const name = `${ordinal(index)} · ${names.forTarget(target) || text.name}`;
+  const name = `${ordinal(index)} · ${names.forTarget(target) || unnamedScreen(target, text)}`;
   // Without a reading that matches the advertised list, codes cannot be tied to ports: no keys at all.
   if (entry.mappingIssue && !verified) return <p className={compact ? "tile-note" : "tile-note wide"}>{text.unmappedPorts}</p>;
   if (!ports.length) {

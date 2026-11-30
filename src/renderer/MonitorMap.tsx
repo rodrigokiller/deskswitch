@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
-import type { InventoryEntry } from "../shared/monitor";
+import { isBuiltIn, type InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
 import type { Assignment } from "../shared/profiles";
-import { desktopScreens, hertz, isPrimary, ordinal, portName } from "./format";
+import { desktopScreens, hertz, isPrimary, ordinal, portName, unnamed } from "./format";
 import { cursorCrossings } from "../shared/cursorPreview";
 import { computerForInput, visibleComputer } from "../shared/inputComputer";
 import { useComputerDisplay } from "./ComputerDisplay";
@@ -66,7 +66,7 @@ export function MonitorMap({
             const { target, lastInput, pendingInput } = entry,
               probing = busy === target.id,
               state = communication(entry, probing, text),
-              name = names.forTarget(target) || text.name,
+              name = names.forTarget(target) || unnamed(target, text),
               computer = visibleComputer(entry, assignments);
             const failed = entry.reading?.issue && entry.reading.issue !== "unknownInput" && !entry.stale;
             const kind: StateKind = probing ? "running" : failed && pendingInput === null ? "error" : inputState(entry);
@@ -106,17 +106,19 @@ export function MonitorMap({
                       )}
                     </div>
                     {computer && <span className="tile-pc">{lead ? readout : computer}</span>}
-                    <InputKeys
-                      compact
-                      entry={entry}
-                      index={index}
-                      text={text}
-                      disabled={locked}
-                      apply={(targets) => {
-                        select(target.id);
-                        apply(targets);
-                      }}
-                    />
+                    {!isBuiltIn(target) && (
+                      <InputKeys
+                        compact
+                        entry={entry}
+                        index={index}
+                        text={text}
+                        disabled={locked}
+                        apply={(targets) => {
+                          select(target.id);
+                          apply(targets);
+                        }}
+                      />
+                    )}
                   </div>
                   <div className="tile-umd">
                     <span className="tile-name">{name}</span>

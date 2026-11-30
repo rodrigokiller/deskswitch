@@ -38,3 +38,9 @@ test("errors are sorted into what a person can act on", () => {
   assert.equal(updateError("EPERM: operation not permitted, rename"), "disk");
   assert.equal(updateError("something else"), "other");
 });
+
+test("a version being installed stays so whatever the updater says next", () => {
+  const installing = { state: "installing", version: "0.31.0" } as const;
+  assert.equal(nextUpdate(installing, { type: "checking" }), installing);
+  assert.equal(nextUpdate(installing, { type: "error", message: "net::ERR_INTERNET_DISCONNECTED", at: 1 }), installing);
+});

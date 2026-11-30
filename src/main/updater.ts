@@ -3,6 +3,8 @@ import { nextUpdate, type UpdateEvent, type UpdateStatus } from "../shared/updat
 
 const firstCheckMs = 15_000;
 const checkEveryMs = 4 * 60 * 60 * 1000;
+// Long enough for the window to show that it is closing to install.
+const installDelayMs = 400;
 
 export interface UpdateService {
   current(): UpdateStatus;
@@ -48,10 +50,13 @@ export class Updates implements UpdateService {
   }
 
   // Quits, installs and opens the new version, with no installer window: the same silent install the updater runs
-  // when the app quits with a version ready. Only a downloaded version is installed.
+  // when the app quits with a version ready. Only a downloaded version is installed. The window says so first, then
+  // the app closes a moment later, so the press answers at once.
   install() {
     if (this.closed || this.status.state !== "ready") return false;
-    setImmediate(() => autoUpdater.quitAndInstall(true, true));
+    this.status = { state: "installing", version: this.status.version };
+    this.publish(this.status);
+    this.timers.push(setTimeout(() => autoUpdater.quitAndInstall(true, true), installDelayMs));
     return true;
   }
 
@@ -119,8 +124,12 @@ export class ScriptedUpdates implements UpdateService {
     }
     return this.status;
   }
+  // Says it is installing, as the real one does, and stays open: nothing installs in a test.
   install() {
-    return false;
+    if (this.closed || this.status.state !== "ready") return false;
+    this.status = { state: "installing", version: this.status.version };
+    this.publish(this.status);
+    return true;
   }
   close() {
     this.closed = true;

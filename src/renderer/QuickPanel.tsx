@@ -13,7 +13,7 @@ import { State, type StateKind } from "./status";
 import { Mark, icons } from "./icons";
 import { AwakeControl, useAwake } from "./Awake";
 import { useSync } from "./useSync";
-import { ordinal } from "./format";
+import { ordinal, unnamed } from "./format";
 import { QuickKeys } from "./QuickKeys";
 
 // The quick panel by the clock: every monitor's inputs and brightness, the profiles, Keep awake and a way into the main
@@ -94,7 +94,7 @@ export function QuickPanel() {
     return {
       id: item.target.id,
       name: item.target.name,
-      title: names.forTarget(item.target) || text.name,
+      title: names.forTarget(item.target) || unnamed(item.target, text),
       ordinal: ordinal(index),
       hdr: !!item.target.hdr,
       detail: keys ? computer : port && (computer ? `${port} · ${computer}` : port),

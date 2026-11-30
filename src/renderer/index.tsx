@@ -16,7 +16,7 @@ import { MonitorPanel } from "./MonitorPanel";
 import { TargetDetails } from "./TargetDetails";
 import { Rail, TargetTable, allMonitors } from "./TargetList";
 import { PictureBoard, type BoardMonitor } from "./PictureBoard";
-import { ordinal, portName } from "./format";
+import { ordinal, portName, unnamed } from "./format";
 import { useMonitorNames } from "./MonitorNames";
 import { ProfileManager, QuickProfiles, useProfiles } from "./Profiles";
 import { Settings } from "./Settings";
@@ -253,7 +253,7 @@ function App() {
                     monitors={pictureMonitors.map((entry): BoardMonitor => ({
                       id: entry.target.id,
                       name: entry.target.name,
-                      title: names.forTarget(entry.target) || text.name,
+                      title: names.forTarget(entry.target) || unnamed(entry.target, text),
                       ordinal: ordinal(entries.indexOf(entry)),
                       hdr: !!entry.target.hdr,
                       detail: entry.lastInput !== null ? portName(entry, entry.lastInput) : undefined,

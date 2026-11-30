@@ -42,11 +42,17 @@ const syncPeerTargets: DisplayTarget[] = [
     hz: 60,
     physical: "TST:STUDIO27A",
   },
-  { id: "fixture:peer-field", pathKnown: true, source: "PEER2", name: "Field 15", connector: 11, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, rotation: 1, hz: 60, physical: "TST:FIELD15A" },
+  { id: "fixture:peer-field", pathKnown: true, source: "PEER2", name: "Field 15", connector: 10, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, rotation: 1, hz: 60, physical: "TST:FIELD15A" },
+];
+// A notebook: its own screen (internal connection, no name and no serial, as panels report) and one external monitor.
+const builtInTargets: DisplayTarget[] = [
+  { id: "fixture:panel", pathKnown: true, source: "NB1", name: "", connector: 0x80000000, bounds: { x: 0, y: 0, width: 1920, height: 1200 }, rotation: 1, hz: 60 },
+  { ...fixtureTargets[1]!, bounds: { x: 1920, y: 0, width: 1920, height: 1080 } },
 ];
 export function fixtureTopology(): DisplayTarget[] {
   if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "error") throw new Error("Simulated enumeration failure");
   if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "sync-peer") return syncPeerTargets;
+  if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "built-in") return builtInTargets;
   if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "removed-after-switch" && inputs.has("fixture:primary")) return fixtureTargets.filter((target) => target.id !== "fixture:primary");
   if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "comeback") return fixtureTargets;
   return process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "empty" ? [] : fixtureTargets;

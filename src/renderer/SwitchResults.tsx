@@ -5,7 +5,7 @@ import type { SwitchStatus } from "../shared/inputSwitch";
 import type { ImageFeature, ImageStatus } from "../shared/imageLevels";
 import { useMonitorNames } from "./MonitorNames";
 import { State, switchState } from "./status";
-import { portName } from "./format";
+import { portName, unnamed } from "./format";
 import { featureLabel, levelState, levelStatusText } from "./Picture";
 import type { ProfileAwakeResult } from "../shared/api";
 import type { StateKind } from "./status";
@@ -86,7 +86,7 @@ export function SwitchResults({
         {waiting && (
           <li className="result-row">
             <span className="ord">{String(entries.indexOf(waiting) + 1).padStart(2, "0")}</span>
-            <strong className="result-name">{names.forTarget(waiting.target) || text.name}</strong>
+            <strong className="result-name">{names.forTarget(waiting.target) || unnamed(waiting.target, text)}</strong>
             <span className="result-input">{portName(waiting, waiting.pendingInput!)}</span>
             <State kind="running">{text.pendingInput}</State>
           </li>

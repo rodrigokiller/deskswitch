@@ -38,6 +38,15 @@ export async function testAbout(page, shot) {
   assert.equal(await about.count(), 1);
   await page.mouse.click(6, 6);
   await about.waitFor({ state: "detached" });
+  // Restart and update answers at once; the scripted updater stays open instead of installing.
+  await open();
+  await about.getByRole("button", { name: "Reiniciar e atualizar", exact: true }).click();
+  await about.getByText(/^Fechando para instalar a versão 0\.\d+\.0\. O DeskSwitch abre sozinho quando terminar\.$/).waitFor();
+  await end.getByText(/^Instalando 0\.\d+\.0$/).waitFor();
+  assert.equal(await about.getByRole("button", { name: "Reiniciar e atualizar", exact: true }).count(), 0);
+  await shot("about-installing");
+  await page.keyboard.press("Escape");
+  await about.waitFor({ state: "detached" });
   // The title bar has its own key for it.
   await page.locator(".bar-tools").getByRole("button", { name: "Sobre o DeskSwitch", exact: true }).click();
   await about.waitFor();
