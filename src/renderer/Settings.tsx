@@ -4,7 +4,8 @@ import { useComputerDisplay } from "./ComputerDisplay";
 import type { Sync } from "./useSync";
 import { SyncSettings } from "./SyncSettings";
 import { ComputerSettings } from "./ComputerSettings";
-import { InputSettings } from "./InputSettings";
+import { InputWays } from "./InputWays";
+import { useUsb } from "./UsbSettings";
 import { ClipboardSettings } from "./ClipboardSettings";
 import { WindowSettings } from "./WindowSettings";
 import { ShortcutSettings } from "./ShortcutSettings";
@@ -64,6 +65,7 @@ export function Settings({
   const shownPage = hidden && page === "awake" ? "general" : page;
   const prefs = usePreferenceView();
   const input = useInput().view;
+  const usb = useUsb().view;
   const clipboard = useClipboard().view;
   const paired = sync.view.peers.length;
   const titles: Record<SettingsPage, string> = {
@@ -78,7 +80,8 @@ export function Settings({
   const states: Partial<Record<SettingsPage, string>> = {
     awake: awake.view.state.active ? text.awakeOn : text.awakeOff,
     sync: sync.view.enabled ? (paired ? `${text.syncOnLabel} · ${paired}` : text.syncOnLabel) : text.syncOffLabel,
-    input: { off: text.inputOff, receive: text.inputReceive, both: text.inputBoth }[input.settings.mode],
+    // The network way, and the USB switch beside it when it is followed.
+    input: `${{ off: text.inputOff, receive: text.inputReceive, both: text.inputBoth }[input.settings.mode]}${usb.settings.enabled && usb.settings.device ? " · USB" : ""}`,
     clipboard: { off: text.clipOff, receive: text.clipReceive, both: text.clipBoth }[clipboard.settings.mode],
   };
   return (
@@ -129,7 +132,7 @@ export function Settings({
           )}
           {shownPage === "awake" && <AwakeSettings awake={awake} sync={sync.view} prefs={prefs} changeKey={() => openShortcuts({ query: text.shortcutCoffee })} text={text} />}
           {shownPage === "sync" && <SyncSettings sync={sync} text={text} />}
-          {shownPage === "input" && <InputSettings sync={sync.view} entries={entries} text={text} />}
+          {shownPage === "input" && <InputWays sync={sync.view} entries={entries} text={text} />}
           {shownPage === "clipboard" && <ClipboardSettings sync={sync.view} text={text} />}
         </div>
       </div>

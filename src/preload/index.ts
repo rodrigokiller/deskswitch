@@ -18,6 +18,7 @@ import {
   versionChannel,
   aboutChannels,
   inputsChannels,
+  usbChannels,
   type DeskSwitchApi,
 } from "../shared/api";
 
@@ -101,6 +102,10 @@ const api: DeskSwitchApi = {
   installLockService: () => ipcRenderer.invoke(lockChannels.install),
   removeLockService: () => ipcRenderer.invoke(lockChannels.remove),
   onLockService: (callback) => subscribe(lockChannels.changed, callback),
+  getUsb: () => ipcRenderer.invoke(usbChannels.view),
+  setUsb: (patch) => ipcRenderer.invoke(usbChannels.set, patch),
+  listUsbDevices: () => ipcRenderer.invoke(usbChannels.devices),
+  onUsb: (callback) => subscribe(usbChannels.changed, callback),
   getClipboard: () => ipcRenderer.invoke(clipboardChannels.view),
   setClipboard: (patch) => ipcRenderer.invoke(clipboardChannels.set, patch),
   onClipboard: (callback) => subscribe(clipboardChannels.changed, callback),

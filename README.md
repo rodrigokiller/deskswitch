@@ -20,6 +20,7 @@ Between computers, all optional and off until you turn them on:
 
 - **Sync.** Pair DeskSwitch on two or more computers with a six-digit code. They show each other's monitors and can switch an input for one another. Local network only, over encrypted sessions.
 - **Keyboard and mouse.** Use one computer's keyboard and mouse on another: the cursor crosses at the edge of a screen that currently shows the other computer. An optional Windows service lets it reach the lock screen.
+- **USB switch.** With a plain button USB switch, DeskSwitch notices the keyboard arriving at this computer or leaving it and applies a profile, so the screens follow the switch. It also tells whether a [DeskHop](https://github.com/hrvach/deskhop) board is plugged in.
 - **Clipboard.** Copy on one computer and paste on the other: text, formatted text and images. Copies marked as private, such as passwords from a password manager, never leave the computer.
 - **Keep awake.** Hold this computer, or every paired one, awake for a while, until a time of day or at set hours.
 
@@ -39,7 +40,7 @@ The interface comes in English and Brazilian Portuguese, in light and dark theme
 - Windows 11, x64. It also runs on Windows 11 on ARM through emulation.
 - Monitors with DDC/CI turned on in their own menu, connected by DisplayPort, HDMI or USB-C. A notebook's built-in screen has no DDC/CI: it appears on the map without input keys.
 - It is used every day with an ASUS TUF Gaming VG279QM, a Samsung S27A600U (LS27A600U) and an Iiyama G2730HSU. Other monitors should work when they advertise their inputs correctly, but they have not been tested.
-- The Samsung above advertises a list that does not match its ports. DeskSwitch handles that one unit by its serial number, with codes proven on the bench; a general way to describe such monitors is planned.
+- A monitor that advertises a wrong list, a short one or none can have its inputs declared by you: the pencil of **Switch input** takes each code from a reading of the monitor, or typed, and gives it a name. The Samsung above is such a monitor; DeskSwitch still handles that one unit by its serial number, with codes proven on the bench.
 - Some monitors, several LG models among them, only change input through a vendor-specific command. Those are not supported yet.
 
 ## Install

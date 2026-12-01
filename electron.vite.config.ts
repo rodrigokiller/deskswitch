@@ -11,6 +11,7 @@ export default defineConfig({
           pictureWorker: "src/main/pictureWorker.ts",
           inputWorker: "src/main/inputWorker.ts",
           clipboardWorker: "src/main/clipboardWorker.ts",
+          usbWorker: "src/main/usbWorker.ts",
         },
         external: ["koffi", "electron-updater"],
       },

@@ -12,6 +12,7 @@ import {
   displayChannels,
   inputComputerChannels,
   inputsChannels,
+  usbChannels,
   pictureChannels,
   preferenceChannels,
   quickChannels,
@@ -63,6 +64,8 @@ import { LockAwareInject, LockService, ScriptedLock } from "./lockService";
 import { ProcessCapture, RecordedInject, ScriptedCapture } from "./inputCapture";
 import { ClipboardService } from "./clipboard";
 import { ProcessClipboard, ScriptedClipboard } from "./clipboardSystem";
+import { UsbFollow } from "./usbFollow";
+import { ProcessUsb, ScriptedUsb } from "./usbSystem";
 import { followTarget, rivalsRunning, type Portal, type ScreenRect } from "../shared/input";
 import { defaultComeback, isComebackMode, type ComebackView } from "../shared/comeback";
 import { inputLabel, isBuiltIn, samsungInputLabel } from "../shared/monitor";
@@ -606,6 +609,25 @@ async function start() {
       })
     : null;
   void withProfiles(() => profiles.list()).catch(() => {});
+  // Following a button USB switch. A test instance never lists the owner's USB devices: a stand-in has its own.
+  const usb = new UsbFollow(
+    folder,
+    // DESKSWITCH_TEST_USB=real lets a test instance list this computer's devices through the USB process: a read.
+    profile && process.env.DESKSWITCH_TEST_USB !== "real" ? new ScriptedUsb(process.env.DESKSWITCH_TEST_USB) : new ProcessUsb(),
+    {
+      profiles: () => profileList.map(({ id, name }) => ({ id, name })),
+      // Like a profile at its set hour: a window busy with something else gets a few more tries.
+      run: (id) => {
+        scheduleRetries.set(id, { tries: 0, timer: null });
+        return runProfile(id);
+      },
+      publish: (view) => pages.send("main", usbChannels.changed, view),
+    },
+    profile ? { pollMs: 300, settleMs: 600, wakeMs: 1_000 } : undefined,
+  );
+  void usb.start().catch(() => {});
+  const usbWoke = () => usb.woke();
+  if (!profile) powerMonitor.on("resume", usbWoke);
   // Profiles copied from paired computers. A monitor is told to them by its physical key and the name it has here;
   // one this computer does not list right now goes without a key, and stays out of the copy.
   const imports: ProfileImports = new ProfileImports({
@@ -858,6 +880,9 @@ async function start() {
   handlers.handle(lockChannels.install, mainOnly, () => lock.install());
   handlers.handle(lockChannels.remove, mainOnly, () => lock.remove());
   handlers.handle(clipboardChannels.view, mainOnly, () => clipboard!.view());
+  handlers.handle(usbChannels.view, mainOnly, () => usb.view());
+  handlers.handle(usbChannels.set, mainOnly, (patch) => usb.update(patch));
+  handlers.handle(usbChannels.devices, mainOnly, () => usb.devices());
   handlers.handle(clipboardChannels.set, mainOnly, async (patch) => {
     const view = await clipboard!.update(patch);
     sync.localChanged();
@@ -952,6 +977,8 @@ async function start() {
     input?.close();
     powerMonitor.off("lock-screen", screenLocked).off("unlock-screen", screenUnlocked);
     lock.close();
+    powerMonitor.off("resume", usbWoke);
+    usb.close();
     clipboard?.close();
     picture.close();
     quick.close();

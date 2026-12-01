@@ -12,7 +12,7 @@ import { LockScreenRow } from "./LockScreenRow";
 
 // DeskSwitch Input in Settings: what this computer does with keyboard and mouse, where each paired computer sits,
 // following the screens, and how it stands now. Off until the owner turns it on.
-export function InputSettings({ sync, entries, text }: { sync: SyncView; entries: InventoryEntry[]; text: Messages }) {
+export function InputSettings({ sync, entries, text, heading }: { sync: SyncView; entries: InventoryEntry[]; text: Messages; heading?: string }) {
   const { view, setView } = useInput();
   const [failed, setFailed] = useState(false);
   const names = useMonitorNames();
@@ -48,7 +48,7 @@ export function InputSettings({ sync, entries, text }: { sync: SyncView; entries
         : { kind: settings.mode === "off" ? "idle" : "confirmed", label: settings.mode === "off" ? text.inputOff : text.inputHere };
   return (
     <section className="block input-settings">
-      <h2 className="label">{text.inputTitle}</h2>
+      <h2 className="label">{heading ?? text.inputTitle}</h2>
       <p className="muted">{text.inputIntro}</p>
       <div className="prefs">
         <div className="pref">

@@ -14,6 +14,7 @@ import { testCoffee } from "./smoke-coffee.mjs";
 import { testShortcuts } from "./smoke-shortcuts.mjs";
 import { testAbout } from "./smoke-about.mjs";
 import { testOwnInputs } from "./smoke-own.mjs";
+import { testUsbFollow } from "./smoke-usb.mjs";
 import { testBuiltIn } from "./smoke-builtin.mjs";
 import { openSettings } from "./smoke-settings.mjs";
 
@@ -103,6 +104,10 @@ const api = [
   "installLockService",
   "removeLockService",
   "onLockService",
+  "getUsb",
+  "setUsb",
+  "listUsbDevices",
+  "onUsb",
   "getClipboard",
   "setClipboard",
   "onClipboard",
@@ -116,6 +121,7 @@ async function openAndClose(theme, scenario = "monitors") {
     DESKSWITCH_FIXTURE_KEEP_INPUT: scenario === "unchanged" ? "1" : "0",
     ...(scenario === "quick" ? { DESKSWITCH_TEST_QUICK: "1", DESKSWITCH_TEST_TRAY: "1" } : {}),
     ...(scenario === "monitors" ? { DESKSWITCH_TEST_UPDATE: "play" } : {}),
+    ...(scenario === "usb" ? { DESKSWITCH_TEST_USB: "play" } : {}),
   };
   const child = dev
     ? spawn(process.execPath, ["node_modules/electron-vite/bin/electron-vite.js", "dev", "--", ...flags], { env: launchEnv, windowsHide: true })
@@ -222,6 +228,8 @@ async function openAndClose(theme, scenario = "monitors") {
           assert.equal((await once(second, "exit"))[0], 0);
         },
       });
+    } else if (scenario === "usb") {
+      await testUsbFollow(page, (name) => shot(name));
     } else if (scenario === "input-code-only") {
       await testCodeWithoutPorts(page);
     } else if (scenario === "partial-after-switch") {
@@ -550,6 +558,8 @@ try {
     await openAndClose("dark", "comeback");
     await openAndClose("light", "built-in");
     await openAndClose("dark", "built-in");
+    await openAndClose("light", "usb");
+    await openAndClose("dark", "usb");
   }
   if (!live) {
     await openAndClose("light", "input-unverified");

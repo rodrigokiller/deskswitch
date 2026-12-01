@@ -11,6 +11,7 @@ import { aboutMessages } from "./messages/about";
 import { builtInMessages } from "./messages/builtIn";
 import { settingsMessages } from "./messages/settings";
 import { monitorInputMessages } from "./messages/monitorInputs";
+import { usbMessages } from "./messages/usb";
 
 const corePt = {
   profileShortcut: "Atalho global",
@@ -160,7 +161,7 @@ const corePt = {
   appearance: "Aparência",
   localOnly: "Funciona na sua rede, sem conta nem telemetria. Só sai para a internet para procurar atualizações no GitHub.",
   writesScope: "Entrada, brilho, contraste, brilho SDR e Manter acordado só mudam por ação sua, aqui ou num computador pareado. Resolução, disposição e tela principal não são alteradas.",
-  notYet: "A integração USB ainda não está habilitada.",
+  notYet: "Um switch USB de botão é só seguido: o DeskSwitch ainda não comanda nenhum hardware USB.",
   keyLegend: "Contorno contínuo: entrada anunciada pelo monitor. Tracejado: manual, não confirmada.",
   benchEmpty: "Crie um perfil ou edite um salvo. O resultado de cada aplicação aparece aqui.",
   scanStep: "Lendo",
@@ -391,7 +392,7 @@ const coreEn = {
   appearance: "Appearance",
   localOnly: "Runs on your network, with no account or telemetry. It goes online only to check GitHub for updates.",
   writesScope: "Input, brightness, contrast, SDR brightness and Keep awake change only when you act, here or on a paired computer. Resolution, layout and the primary display are never changed.",
-  notYet: "USB integration is not enabled yet.",
+  notYet: "A button USB switch is only followed: DeskSwitch does not command any USB hardware yet.",
   keyLegend: "Solid outline: input advertised by the monitor. Dashed: manual, unconfirmed.",
   benchEmpty: "Create a profile or edit a saved one. The result of each application appears here.",
   scanStep: "Reading",
@@ -491,6 +492,7 @@ export const messageGroups = [
   settingsMessages,
   coffeeMessages,
   monitorInputMessages,
+  usbMessages,
 ];
 const ptBR = {
   ...corePt,
@@ -507,6 +509,7 @@ const ptBR = {
   ...settingsMessages.ptBR,
   ...coffeeMessages.ptBR,
   ...monitorInputMessages.ptBR,
+  ...usbMessages.ptBR,
 };
 const en = {
   ...coreEn,
@@ -523,6 +526,7 @@ const en = {
   ...settingsMessages.en,
   ...coffeeMessages.en,
   ...monitorInputMessages.en,
+  ...usbMessages.en,
 } satisfies Record<keyof typeof ptBR, string>;
 
 export type Messages = typeof ptBR;

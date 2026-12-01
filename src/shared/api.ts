@@ -5,6 +5,7 @@ import type { MonitorAlias } from "./monitorAlias";
 import type { InputComputer } from "./inputComputer";
 import type { SwitchStatus, InputDestination } from "./inputSwitch";
 import type { OwnInputs } from "./monitorInputs";
+import type { UsbDevice, UsbSettings, UsbView } from "./usbFollow";
 import type { UpdateStatus } from "./update";
 import type { SyncView } from "./sync";
 import type { ImageFeature, ImageLevels, ImageResult } from "./imageLevels";
@@ -46,6 +47,7 @@ export const displayChannels = {
   targets: "display:targets",
 } as const;
 export const inputsChannels = { save: "monitorInputs:save" } as const;
+export const usbChannels = { view: "usb:view", set: "usb:set", devices: "usb:devices", changed: "usb:changed" } as const;
 export const quickChannels = { size: "quick:size", hide: "quick:hide", openMain: "quick:openMain", shown: "quick:shown", switch: "quick:switch" } as const;
 export const awakeChannels = { view: "awake:view", set: "awake:set", update: "awake:update", changed: "awake:changed", programs: "awake:programs" } as const;
 export const preferenceChannels = { get: "preferences:get", set: "preferences:set", changed: "preferences:changed", shortcut: "preferences:shortcut", pause: "shortcuts:pause" } as const;
@@ -206,6 +208,11 @@ export interface DeskSwitchApi {
   installLockService(): Promise<LockServiceView>;
   removeLockService(): Promise<LockServiceView>;
   onLockService(callback: (view: LockServiceView) => void): () => void;
+  /** Following a button USB switch: the settings and how things stand, the devices plugged in now to pick from. */
+  getUsb(): Promise<UsbView>;
+  setUsb(patch: Partial<UsbSettings>): Promise<UsbView>;
+  listUsbDevices(): Promise<UsbDevice[]>;
+  onUsb(callback: (view: UsbView) => void): () => void;
   /** DeskSwitch Clipboard on this computer. */
   getClipboard(): Promise<ClipboardView>;
   setClipboard(patch: Partial<ClipboardSettings>): Promise<ClipboardView>;

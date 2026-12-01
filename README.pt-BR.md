@@ -20,6 +20,7 @@ Entre computadores, tudo opcional e desligado até você ligar:
 
 - **Sincronização.** Pareie o DeskSwitch de dois ou mais computadores com um código de seis dígitos. Um mostra os monitores do outro e pode trocar uma entrada por ele. Só na rede local, em sessões cifradas.
 - **Teclado e mouse.** Use o teclado e o mouse de um computador no outro: o cursor passa pela borda de uma tela que mostra o outro computador naquele momento. Um serviço opcional do Windows permite alcançar a tela de bloqueio.
+- **Switch USB.** Com um switch USB comum, de botão, o DeskSwitch percebe o teclado chegando a este computador ou saindo dele e aplica um perfil, para as telas acompanharem o switch. Também diz se há uma placa [DeskHop](https://github.com/hrvach/deskhop) ligada.
 - **Área de transferência.** Copie num computador e cole no outro: texto, texto formatado e imagens. Cópias marcadas como privadas, como as senhas de um gerenciador de senhas, nunca saem do computador.
 - **Manter acordado.** Segure este computador, ou todos os pareados, acordado por um tempo, até um horário ou em horários marcados.
 
@@ -39,7 +40,7 @@ A interface existe em português do Brasil e em inglês, nos temas claro e escur
 - Windows 11, x64. Também roda no Windows 11 ARM, por emulação.
 - Monitores com o DDC/CI ligado no menu deles, conectados por DisplayPort, HDMI ou USB-C. A tela de um notebook não tem DDC/CI: ela aparece no mapa sem teclas de entrada.
 - É usado todos os dias com um ASUS TUF Gaming VG279QM, um Samsung S27A600U (LS27A600U) e um Iiyama G2730HSU. Outros monitores devem funcionar quando anunciam as entradas corretamente, mas não foram testados.
-- O Samsung acima anuncia uma lista que não corresponde às portas dele. O DeskSwitch trata essa unidade pelo número de série, com códigos comprovados em bancada; uma forma geral de descrever monitores assim está nos planos.
+- Um monitor que anuncia a lista errada, incompleta ou nenhuma pode ter as entradas definidas por você: o lápis de **Trocar entrada** pega cada código de uma leitura do monitor, ou digitado, e dá um nome a ele. O Samsung acima é um monitor assim; o DeskSwitch ainda trata essa unidade pelo número de série, com códigos comprovados em bancada.
 - Alguns monitores, entre eles vários modelos da LG, só trocam de entrada por um comando próprio do fabricante. Esses ainda não são atendidos.
 
 ## Instalar
