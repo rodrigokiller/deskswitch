@@ -54,6 +54,7 @@ export function Readout({ entry, probing, text, topologyUnconfirmed }: { entry: 
         {unmapped && pendingInput === null && !retained && online && !reading?.issue && lastInput !== null && (
           <span className="fine selectable">
             {text.reportedCode}: <span className="num">{inputLabel(lastInput, true)}</span>
+            {reading?.raw !== undefined && <span className="num"> (0x{reading.raw.toString(16).toUpperCase().padStart(4, "0")})</span>}
           </span>
         )}
       </div>

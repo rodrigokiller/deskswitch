@@ -32,6 +32,11 @@ const readDelays = [5000, 2500, 2500] as const;
 export const verifiedSamsungReadDelays = [1500, 2500, 3500, 3500, 2000, 2000, 2500, 2500] as const;
 export const verificationWaitMs = readDelays.reduce((total, delay) => total + delay, 0);
 
+/** The input a monitor names in its answer to VCP 0x60: the low byte. The standard gives the input one byte, and
+ * some monitors fill the high byte with something else; read whole, their answer would name no input at all. */
+export function inputCode(value: number | null): number | null {
+  return value === null ? null : value & 0xff;
+}
 export function validInput(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 255;
 }
@@ -65,7 +70,8 @@ export async function verifySwitch(
     try {
       const sample = readFresh();
       if (sample === "missingTarget") return "sentUnconfirmed";
-      const current = validInput(sample) ? sample : null;
+      const code = inputCode(sample);
+      const current = validInput(code) ? code : null;
       if (current !== null && current === previous) {
         if (current === input) return "switchConfirmed";
         if (index === delays.length - 1) return "reportedOtherInput";

@@ -1,4 +1,4 @@
-import { inputMappingIssue, validInput, type InputMappingIssue, type SwitchStatus } from "./inputSwitch";
+import { inputCode, inputMappingIssue, validInput, type InputMappingIssue, type SwitchStatus } from "./inputSwitch";
 
 const inputNames: Partial<Record<number, string>> = { 1: "VGA 1", 2: "VGA 2", 3: "DVI 1", 4: "DVI 2", 15: "DisplayPort 1", 16: "DisplayPort 2", 17: "HDMI 1", 18: "HDMI 2" };
 
@@ -34,6 +34,8 @@ export interface PortReport {
 export interface Reading extends PortReport {
   verifiedSamsungInputs?: true;
   input: number | null;
+  /** The whole answer to VCP 0x60, when it carries more than the input's byte. */
+  raw?: number;
   issue: ProbeIssue | null;
   at: number;
 }
@@ -52,8 +54,10 @@ export interface InventoryEntry extends PortEvidence {
 }
 
 export function inputReading(raw: number | null, advertised: number[] | null, at: number): Reading {
-  if (validInput(raw)) return { input: raw, advertised, at, issue: null };
-  return { input: null, advertised, at, issue: raw === null ? "unreachable" : "unknownInput" };
+  const input = inputCode(raw);
+  const whole = raw !== null && raw !== input ? { raw } : {};
+  if (validInput(input)) return { input, ...whole, advertised, at, issue: null };
+  return { input: null, ...whole, advertised, at, issue: raw === null ? "unreachable" : "unknownInput" };
 }
 
 export function inspectInputs(readPorts: () => PortReport, readCurrent: () => number | null): Reading {
@@ -128,8 +132,9 @@ export function vcpInputs(text: string): number[] | null {
       const inputs = new Set<number>();
       for (const value of tokens.slice(index + 2)) {
         if (value === ")") return inputs.size ? [...inputs] : null;
-        if (!/^[\da-f]{2}$/.test(value)) return null;
-        inputs.add(parseInt(value, 16));
+        // Two hex digits each; some monitors write them with no space between.
+        if (!/^([\da-f]{2})+$/.test(value)) return null;
+        for (const code of value.match(/../g)!) inputs.add(parseInt(code, 16));
       }
       return null;
     }

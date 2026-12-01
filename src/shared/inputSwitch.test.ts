@@ -106,7 +106,8 @@ test("a transient match cannot confirm and a consistent different input is not a
     [17, 17, 15],
     [15, null, 15],
     [0, 0, 0],
-    [300, 300, 300],
+    // Nothing in the input's byte: no input was named.
+    [0x100, 0x100, 0x100],
     [null, null, null],
   ])
     await observe(samples, "sentUnconfirmed");
@@ -172,4 +173,14 @@ test("the bench Samsung's proven inputs have their own destinations, and nothing
   assert.deepEqual((["verified-dp", "verified-usbc", "verified-hdmi", 18] as const).map(destinationInput), [15, 27, 5, 18]);
   assert.equal(isVerifiedDestination("verified-hdmi"), true);
   for (const value of ["verified-vga", "toString", 5, null]) assert.equal(isVerifiedDestination(value), false);
+});
+
+test("a switch is confirmed by the low byte of what the monitor answers", async () => {
+  const answers = [0x0f11, 0x0f11];
+  const status = await verifySwitch(
+    17,
+    () => answers.shift() ?? null,
+    async () => {},
+  );
+  assert.equal(status, "switchConfirmed");
 });
