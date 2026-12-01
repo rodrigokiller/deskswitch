@@ -17,7 +17,7 @@ export function inputShort(code: number, raw = false) {
   const labels: Record<number, string> = { 1: "VGA 1", 2: "VGA 2", 3: "DVI 1", 4: "DVI 2", 15: "DP 1", 16: "DP 2", 17: "HDMI 1", 18: "HDMI 2" };
   return (!raw && labels[code]) || `0x${code.toString(16).toUpperCase().padStart(2, "0")}`;
 }
-// The Samsung bench exception: on the verified serial its own codes name DP and USB-C even though its list advertises others.
+// The Samsung bench exception: on the verified serial its own codes name DP, USB-C and HDMI even though its list advertises others.
 export function verifiedPorts(entry: InventoryEntry | undefined) {
   return !!entry?.reading?.verifiedSamsungInputs;
 }
@@ -37,7 +37,7 @@ export function desktopScreens(entries: InventoryEntry[]) {
   return entries.flatMap(({ target, online }) => (online && target.bounds && target.bounds.width > 0 && target.bounds.height > 0 ? [{ id: target.id, ...target.bounds }] : []));
 }
 // Without a matching target there is no reading to tell which port a code means.
-/** The port a profile names on a monitor, as that monitor's own keys call it: the verified Samsung says DP and USB-C. */
+/** The port a profile names on a monitor, as that monitor's own keys call it: the verified Samsung says DP, USB-C and HDMI. */
 export function assignmentPort(assignment: Assignment & { input: number }, entries: InventoryEntry[], short = true) {
   return portName(
     entries.find((item) => item.target.pathKnown && item.target.id === assignment.path && item.target.name === assignment.name),

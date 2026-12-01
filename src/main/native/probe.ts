@@ -1,9 +1,9 @@
 import koffi from "koffi";
 import { setTimeout as wait } from "node:timers/promises";
 import { topology, wide } from "./topology";
-import { requestSwitch, verifySwitch, verifiedSamsungReadDelays, type InputDestination, type SwitchStatus } from "../../shared/inputSwitch";
+import { destinationInput, requestSwitch, verifySwitch, verifiedSamsungReadDelays, type InputDestination, type SwitchStatus } from "../../shared/inputSwitch";
 import { isVerifiedSamsung } from "./verifiedSamsung";
-import { inputReading, inspectInputs, vcpInputs, type InputReadMode, type PortReport, type Reading, type ProbeIssue } from "../../shared/monitor";
+import { inputReading, inspectInputs, vcpInputs, verifiedSamsungPorts, type InputReadMode, type PortReport, type Reading, type ProbeIssue } from "../../shared/monitor";
 import { measuredLevel, type DdcFeature } from "../../shared/imageLevels";
 
 const user = koffi.load("user32.dll"),
@@ -166,7 +166,7 @@ export async function probe(id: string, mode: InputReadMode = "full", name: stri
   if (verified && (!reading.issue || reading.issue === "unreachable" || reading.issue === "unknownInput")) reading.verifiedSamsungInputs = true;
   return reading;
 }
-async function switchVerifiedSamsung(id: string, name: string, destination: 15 | 27): Promise<SwitchStatus> {
+async function switchVerifiedSamsung(id: string, name: string, destination: number): Promise<SwitchStatus> {
   if (!isVerifiedSamsung(id)) return "missingTarget";
   let current: number | null = null;
   for (let i = 0; i < 4 && current === null; i++) {
@@ -179,7 +179,8 @@ async function switchVerifiedSamsung(id: string, name: string, destination: 15 |
     );
   }
   if (current === destination) return "alreadyActive";
-  if (current !== 15 && current !== 27) return "inputUnverified";
+  // Sent only from an input this monitor was proven on, read now: never blind.
+  if (current === null || !verifiedSamsungPorts.includes(current)) return "inputUnverified";
   await wait(1100);
   if (!isVerifiedSamsung(id)) return "missingTarget";
   return withMonitor<SwitchStatus>(
@@ -194,8 +195,8 @@ async function switchVerifiedSamsung(id: string, name: string, destination: 15 |
 }
 export async function changeInput(id: string, name: string, input: InputDestination): Promise<SwitchStatus> {
   const verified = typeof input !== "number";
-  const expected = input === "verified-dp" ? 15 : input === "verified-usbc" ? 27 : input;
-  const sent = verified ? await switchVerifiedSamsung(id, name, input === "verified-dp" ? 15 : 27) : await switchAdvertisedInput(id, name, input);
+  const expected = destinationInput(input);
+  const sent = verified ? await switchVerifiedSamsung(id, name, expected) : await switchAdvertisedInput(id, name, input);
   if (sent !== "sentUnconfirmed") return sent;
   return verifySwitch(
     expected,

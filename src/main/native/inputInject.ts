@@ -46,15 +46,18 @@ export function cursorPosition(): Point | null {
   const point = { x: 0, y: 0 };
   return GetCursorPos(point) ? point : null;
 }
-/** Moves the cursor to a point of the virtual desktop, in physical pixels. */
-export function injectMove(point: Point) {
+/** A point of the virtual desktop, in physical pixels, as Windows takes absolute moves: 0 to 65535 each way. */
+export function normalizedPoint(point: Point) {
   const left = GetSystemMetrics(76),
     top = GetSystemMetrics(77),
     width = GetSystemMetrics(78),
     height = GetSystemMetrics(79);
-  const dx = Math.round(((point.x - left) * 65535) / Math.max(width - 1, 1));
-  const dy = Math.round(((point.y - top) * 65535) / Math.max(height - 1, 1));
-  return mouse(dx, dy, 0, MOVE | ABSOLUTE | VIRTUALDESK);
+  return { nx: Math.round(((point.x - left) * 65535) / Math.max(width - 1, 1)), ny: Math.round(((point.y - top) * 65535) / Math.max(height - 1, 1)) };
+}
+/** Moves the cursor to a point of the virtual desktop, in physical pixels. */
+export function injectMove(point: Point) {
+  const { nx, ny } = normalizedPoint(point);
+  return mouse(nx, ny, 0, MOVE | ABSOLUTE | VIRTUALDESK);
 }
 export function injectButton(button: MouseButton, down: boolean) {
   const [press, release, data] = buttonFlags[button];

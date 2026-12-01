@@ -246,3 +246,20 @@ select.field {
 .input-way .state > span {
   white-space: normal;
 }
+/* The lock screen service: its state under the name, the keys on the right, the note below. */
+.lock-row .pref {
+  border-bottom: 1px solid var(--line);
+}
+/* Right under the rows above, their closing rule is this row's top rule. */
+.prefs + .lock-row .pref {
+  border-top: 0;
+}
+.lock-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lock-row .notice {
+  margin-top: 8px;
+}

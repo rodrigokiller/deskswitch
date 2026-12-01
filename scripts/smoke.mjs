@@ -23,6 +23,8 @@ const live = process.argv.includes("--live");
 // --packaged opens release/win-unpacked (npm run dist:dir) to prove the package loads without the development tree.
 const packaged = process.argv.includes("--packaged");
 const packagedExe = join(process.cwd(), "release", "win-unpacked", "DeskSwitch.exe");
+// The package carries the lock screen service as a resource: the installed app installs it from there.
+if (packaged) assert.ok((await readFile(join(process.cwd(), "release", "win-unpacked", "resources", "service", "DeskSwitchLockService.exe"))).length > 4096, "no lock screen service in the package");
 // --only=<scenario>[,<scenario>] runs those fixture scenarios in the themes they are listed with, in suite order.
 const only = process.argv.find((arg) => arg.startsWith("--only="))?.slice(7);
 const env = { ...process.env, DESKSWITCH_TEST_USER_DATA: profile, DESKSWITCH_FIXTURE: live ? "0" : "1" };
@@ -92,6 +94,10 @@ const api = [
   "getInput",
   "setInput",
   "onInput",
+  "getLockService",
+  "installLockService",
+  "removeLockService",
+  "onLockService",
   "getClipboard",
   "setClipboard",
   "onClipboard",
@@ -360,6 +366,13 @@ async function openAndClose(theme, scenario = "monitors") {
       if (theme === "light") {
         await page.getByRole("button", { name: "Criar perfil", exact: true }).click();
         await bench.locator(".editor-name input").fill("Studio QA");
+        // Each monitor shows its own ports; the ones it never declared wait behind "Outras entradas".
+        const firstRow = bench.locator(".assign").nth(0);
+        assert.equal(await firstRow.locator(".key[data-manual]").count(), 0);
+        await firstRow.getByRole("button", { name: "Outras entradas", exact: true }).click();
+        assert.ok((await firstRow.locator(".key[data-manual]").count()) > 0);
+        await firstRow.getByRole("button", { name: "Só as do monitor", exact: true }).click();
+        assert.equal(await firstRow.locator(".key[data-manual]").count(), 0);
         await bench.locator(".assign").nth(0).getByText("HDMI 1", { exact: true }).click();
         await bench.locator(".assign").nth(2).getByText("HDMI 1", { exact: true }).click();
         await bench.locator(".assign").nth(1).getByText("DP 1", { exact: true }).click();

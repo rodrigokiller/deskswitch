@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { inputLabel, type InventoryEntry } from "../shared/monitor";
+import { inputLabel, verifiedSamsungPorts, type InventoryEntry } from "../shared/monitor";
 import { isProfile, type Assignment, type AssignmentLevels, type InputProfile } from "../shared/profiles";
 import { ShortcutField } from "./ShortcutField";
 import { shortcutOwner } from "./ShortcutSettings";
@@ -16,7 +16,8 @@ import { ProfileAwakeFields } from "./ProfileAwakeFields";
 import { useAwakeHidden } from "./Awake";
 import { ProfileScheduleFields } from "./ProfileScheduleFields";
 
-// Manual inputs are dashed: they are plans, not ports the monitor advertised.
+// Manual inputs are dashed: they are plans, not ports the monitor advertised. They stay out of the way until asked
+// for, so each monitor shows its own ports first (asked by the owner on 01/12/2026).
 const manualInputs = [15, 16, 17, 18, 3, 4, 1, 2];
 type Row = { path: string; name: string; entry: InventoryEntry };
 
@@ -67,7 +68,9 @@ export function ProfileEditor({
     [targets, setTargets] = useState(initial.targets),
     [shortcut, setShortcut] = useState(initial.shortcut),
     [awake, setAwake] = useState(initial.awake ?? []),
-    [schedule, setSchedule] = useState(initial.schedule);
+    [schedule, setSchedule] = useState(initial.schedule),
+    // The monitors whose other inputs are on show.
+    [others, setOthers] = useState<string[]>([]);
   const names = useMonitorNames();
   const prefs = usePreferenceView();
   // Hidden by Coffee break, a profile keeps its Keep awake as saved; the editor only leaves it out of sight.
@@ -143,12 +146,16 @@ export function ProfileEditor({
         {rows.map((row) => {
           const { entry, path, name } = row;
           const assignment = targets.find((item) => item.path === path && item.name === name);
-          // The verified Samsung offers its two proven inputs, as its keys do, whatever its own list says.
+          // The verified Samsung offers its proven inputs, as its keys do, whatever its own list says.
           const verified = verifiedPorts(entry);
           const conflict = !!entry.mappingIssue && !verified;
-          const advertised = verified ? [15, 27] : entry.stale ? [] : (entry.reading?.advertised ?? []);
-          const listed = verified ? [15, 27] : [...entry.lastPorts, ...(conflict ? [] : manualInputs), ...(entry.lastInput !== null ? [entry.lastInput] : [])];
-          const options = [...new Set([...listed, ...(assignment?.input !== undefined ? [assignment.input] : [])])];
+          const advertised = verified ? verifiedSamsungPorts : entry.stale ? [] : (entry.reading?.advertised ?? []);
+          // The monitor's own ports: the list it declared and the input it was last seen on.
+          const own = verified ? [...verifiedSamsungPorts] : [...new Set([...entry.lastPorts, ...(entry.lastInput !== null ? [entry.lastInput] : [])])];
+          const extra = verified || conflict ? [] : manualInputs.filter((code) => !own.includes(code));
+          // A monitor that declared nothing has only the manual ones to offer.
+          const open = !own.length || others.includes(path);
+          const options = [...new Set([...own, ...(open ? extra : []), ...(assignment?.input !== undefined ? [assignment.input] : [])])];
           const label = (code: number, short: boolean) => (verified ? portName(entry, code, short) : short ? inputShort(code, conflict) : inputLabel(code, conflict));
           const shown = names.forTarget(entry.target) || unnamed(entry.target, text);
           const levels = current.get(path);
@@ -183,6 +190,17 @@ export function ProfileEditor({
                       </label>
                     );
                   })}
+                  {own.length > 0 && extra.length > 0 && (
+                    <button
+                      className="btn quiet small"
+                      type="button"
+                      aria-expanded={open}
+                      title={text.otherInputsHint}
+                      onClick={() => setOthers((previous) => (open ? previous.filter((item) => item !== path) : [...previous, path]))}
+                    >
+                      {open ? text.fewerInputs : text.otherInputs}
+                    </button>
+                  )}
                 </fieldset>
               </div>
               {entry.mappingIssue && !verified && <p className="fine">{text[entry.mappingIssue]}</p>}

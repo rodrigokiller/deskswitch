@@ -5,6 +5,7 @@ import {
   awakeChannels,
   comebackChannels,
   inputChannels,
+  lockChannels,
   clipboardChannels,
   chromeChannel,
   profileChannels,
@@ -41,7 +42,7 @@ import { MonitorAliasStore } from "./monitorAliasStore";
 import { MonitorService } from "./monitorService";
 import { MonitorPortCache } from "./monitorPortCache";
 import { InputComputerStore } from "./inputComputerStore";
-import { samsungDestination, validInput, type SwitchStatus } from "../shared/inputSwitch";
+import { isVerifiedDestination, samsungDestination, validInput, type SwitchStatus } from "../shared/inputSwitch";
 import type { DisplayTarget } from "../shared/monitor";
 import { Displays } from "./displays";
 import { Handlers, Pages, both, mainOnly, pageUrl } from "./pages";
@@ -53,6 +54,7 @@ import { awakeDurations, isAwakeManual, liveManual, untilIn, type AwakeManual, t
 import { computerForInput, type InputComputer } from "../shared/inputComputer";
 import { ComebackService, type ComebackSystem } from "./comeback";
 import { InputService } from "./input";
+import { LockAwareInject, LockService, ScriptedLock } from "./lockService";
 import { ProcessCapture, RecordedInject, ScriptedCapture } from "./inputCapture";
 import { ClipboardService } from "./clipboard";
 import { ProcessClipboard, ScriptedClipboard } from "./clipboardSystem";
@@ -347,18 +349,35 @@ async function start() {
   const inputPeers = () => sync.view().peers.map((peer) => ({ id: peer.id, name: peer.name, online: peer.online, accepts: !!peer.state?.input?.accepts }));
   let inputRoutes: { screens: ScreenRect[]; portals: Portal[]; shown: (string | null | undefined)[] } = { screens: [], portals: [], shown: [] };
   const injectNative = profile ? null : await import("./native/inputInject");
+  // The lock screen service. A test instance never asks Windows about services nor installs one: a stand-in keeps a
+  // state of its own (DESKSWITCH_TEST_LOCK_SERVICE says how it starts).
+  const lock = new LockService(
+    profile
+      ? new ScriptedLock(process.env.DESKSWITCH_TEST_LOCK_SERVICE)
+      : (await import("./native/lockService")).lockSystem(join(process.resourcesPath, "service", "DeskSwitchLockService.exe"), app.getPath("exe"), app.isPackaged),
+    (view) => pages.send("all", lockChannels.changed, view),
+  );
+  // Windows tells when this computer locks and unlocks: locked, the app reaches for the service's helper.
+  const screenLocked = () => lock.locked();
+  const screenUnlocked = () => lock.unlocked();
+  if (!profile) powerMonitor.on("lock-screen", screenLocked).on("unlock-screen", screenUnlocked);
   input = new InputService(
     folder,
     profile ? new ScriptedCapture(process.env.DESKSWITCH_TEST_INPUT === "play") : new ProcessCapture(),
     injectNative
-      ? {
-          screens: screenRects,
-          cursor: injectNative.cursorPosition,
-          move: (point) => void injectNative.injectMove(point),
-          button: (button, down) => void injectNative.injectButton(button, down),
-          wheel: (delta, horizontal) => void injectNative.injectWheel(delta, horizontal),
-          key: (key, down) => void injectNative.injectKey(key, down),
-        }
+      ? // On the password screen of a locked computer the service's helper plays what this app cannot.
+        new LockAwareInject(
+          {
+            screens: screenRects,
+            cursor: injectNative.cursorPosition,
+            move: (point) => void injectNative.injectMove(point),
+            button: (button, down) => void injectNative.injectButton(button, down),
+            wheel: (delta, horizontal) => void injectNative.injectWheel(delta, horizontal),
+            key: (key, down) => void injectNative.injectKey(key, down),
+          },
+          lock,
+          injectNative.normalizedPoint,
+        )
       : // A test may say which click "locks" this stand-in (DESKSWITCH_TEST_INPUT_LOCK), to play a password prompt.
         new RecordedInject(screenRects, Number(process.env.DESKSWITCH_TEST_INPUT_LOCK) || 0),
     {
@@ -722,7 +741,7 @@ async function start() {
   });
   handlers.handle(displayChannels.switch, mainOnly, (id, name, input) => {
     if (profile && !fixture) throw new Error("Hardware writes disabled for test instances");
-    if (typeof id !== "string" || typeof name !== "string" || (input !== "verified-dp" && input !== "verified-usbc" && !validInput(input))) throw new Error("Invalid input switch");
+    if (typeof id !== "string" || typeof name !== "string" || (!isVerifiedDestination(input) && !validInput(input))) throw new Error("Invalid input switch");
     return displays.switchTarget(id, name, input);
   });
   handlers.handle(displayChannels.known, both, () => displays.known());
@@ -749,6 +768,9 @@ async function start() {
     void checkRivals();
     return view;
   });
+  handlers.handle(lockChannels.view, mainOnly, () => lock.view());
+  handlers.handle(lockChannels.install, mainOnly, () => lock.install());
+  handlers.handle(lockChannels.remove, mainOnly, () => lock.remove());
   handlers.handle(clipboardChannels.view, mainOnly, () => clipboard!.view());
   handlers.handle(clipboardChannels.set, mainOnly, async (patch) => {
     const view = await clipboard!.update(patch);
@@ -842,6 +864,8 @@ async function start() {
     awake.close();
     comeback.close();
     input?.close();
+    powerMonitor.off("lock-screen", screenLocked).off("unlock-screen", screenUnlocked);
+    lock.close();
     clipboard?.close();
     picture.close();
     quick.close();

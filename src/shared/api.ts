@@ -10,6 +10,7 @@ import type { AwakeManual, AwakeSettings, AwakeView } from "./awake";
 import type { AppShortcutAction, AppShortcuts } from "./shortcuts";
 import type { ComebackMode, ComebackView } from "./comeback";
 import type { InputSettings, InputView } from "./input";
+import type { LockServiceView } from "./lockService";
 import type { ClipboardSettings, ClipboardView } from "./clipboard";
 import type { AboutInfo, AboutLink } from "./about";
 export const profileChannels = {
@@ -44,6 +45,7 @@ export const awakeChannels = { view: "awake:view", set: "awake:set", update: "aw
 export const preferenceChannels = { get: "preferences:get", set: "preferences:set", changed: "preferences:changed", shortcut: "preferences:shortcut", pause: "shortcuts:pause" } as const;
 export const pictureChannels = { read: "picture:read", set: "picture:set" } as const;
 export const inputChannels = { view: "input:view", set: "input:set", changed: "input:changed" } as const;
+export const lockChannels = { view: "lock:view", install: "lock:install", remove: "lock:remove", changed: "lock:changed" } as const;
 export const clipboardChannels = { view: "clipboard:view", set: "clipboard:set", changed: "clipboard:changed" } as const;
 export const comebackChannels = { view: "comeback:view", changed: "comeback:changed", restore: "comeback:restore", home: "comeback:home", dismiss: "comeback:dismiss" } as const;
 export const syncChannels = {
@@ -185,6 +187,11 @@ export interface DeskSwitchApi {
   getInput(): Promise<InputView>;
   setInput(patch: Partial<InputSettings>): Promise<InputView>;
   onInput(callback: (view: InputView) => void): () => void;
+  /** The lock screen service: whether it is installed, installing it (an administrator prompt) and removing it. */
+  getLockService(): Promise<LockServiceView>;
+  installLockService(): Promise<LockServiceView>;
+  removeLockService(): Promise<LockServiceView>;
+  onLockService(callback: (view: LockServiceView) => void): () => void;
   /** DeskSwitch Clipboard on this computer. */
   getClipboard(): Promise<ClipboardView>;
   setClipboard(patch: Partial<ClipboardSettings>): Promise<ClipboardView>;

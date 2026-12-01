@@ -13,7 +13,7 @@ export interface SyncMonitor {
   input: number | null;
   /** Inputs this computer can switch to on that monitor. */
   inputs: number[];
-  /** The verified Samsung: 15 and 27 mean DisplayPort and USB-C. */
+  /** The verified Samsung: 15, 27 and 5 mean DisplayPort, USB-C and HDMI. */
   verified?: true;
   /** When that computer last sent a switch to it (absent before 0.24.0): a switch someone asked for. */
   switchedAt?: number;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { InventoryEntry } from "../shared/monitor";
+import { verifiedSamsungPorts, type InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
 import type { Assignment } from "../shared/profiles";
 import { useMonitorNames } from "./MonitorNames";
@@ -36,7 +36,7 @@ export function InputKeys({
   const { display } = useComputerDisplay();
   const [expanded, setExpanded] = useState(false);
   const verified = verifiedPorts(entry);
-  const ports = verified ? [15, 27] : entry.lastPorts;
+  const ports = verified ? [...verifiedSamsungPorts] : entry.lastPorts;
   const cached = verified ? entry.stale || !entry.online : staleList(entry);
   const unavailable = !entry.online || !target.pathKnown || reading?.issue === "ambiguous" || reading?.issue === "changed" || reading?.issue === "noPhysical";
   const name = `${ordinal(index)} · ${names.forTarget(target) || unnamedScreen(target, text)}`;

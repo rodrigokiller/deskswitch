@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { requestSwitch, validInput, verificationWaitMs, verifySwitch } from "./inputSwitch";
+import { destinationInput, isVerifiedDestination, requestSwitch, samsungDestination, validInput, verificationWaitMs, verifySwitch } from "./inputSwitch";
 import { inputReading, type Reading } from "./monitor";
 
 const reading: Reading = { input: 17, advertised: [15, 17], at: 1, issue: null };
@@ -164,4 +164,12 @@ test("Samsung readback tolerates missing responses without confirming across a d
       expected,
     );
   }
+});
+
+test("the bench Samsung's proven inputs have their own destinations, and nothing else does", () => {
+  assert.deepEqual([15, 27, 5].map(samsungDestination), ["verified-dp", "verified-usbc", "verified-hdmi"]);
+  assert.deepEqual([17, 6, 1, 3].map(samsungDestination), [undefined, undefined, undefined, undefined]);
+  assert.deepEqual((["verified-dp", "verified-usbc", "verified-hdmi", 18] as const).map(destinationInput), [15, 27, 5, 18]);
+  assert.equal(isVerifiedDestination("verified-hdmi"), true);
+  for (const value of ["verified-vga", "toString", 5, null]) assert.equal(isVerifiedDestination(value), false);
 });

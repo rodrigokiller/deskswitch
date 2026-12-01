@@ -8,8 +8,8 @@ import type { KnownDisplay } from "../shared/api";
 import type { SyncComputer, SyncMonitor } from "../shared/sync";
 import { fixtureProbe, fixtureSwitch, fixtureTopology } from "./fixture";
 import { panelKey } from "../shared/edid";
-import { validInput, type InputDestination, type SwitchStatus } from "../shared/inputSwitch";
-import { isBuiltIn, portEvidence, type DisplayTarget, type InputReadMode, type PortEvidence, type Reading } from "../shared/monitor";
+import { destinationInput, validInput, type InputDestination, type SwitchStatus } from "../shared/inputSwitch";
+import { isBuiltIn, portEvidence, verifiedSamsungPorts, type DisplayTarget, type InputReadMode, type PortEvidence, type Reading } from "../shared/monitor";
 
 type History = PortEvidence & { verifiedSamsungInputs?: true; reading: Reading };
 export interface DisplayDeps {
@@ -75,7 +75,7 @@ export class Displays {
   /** Inputs this computer can switch to on a target: the verified Samsung pair, or the confirmed list. */
   switchablePorts(display: DisplayTarget) {
     const history = this.history(display);
-    return history?.verifiedSamsungInputs ? [15, 27] : history?.mappingIssue ? [] : (history?.lastPorts ?? []);
+    return history?.verifiedSamsungInputs ? [...verifiedSamsungPorts] : history?.mappingIssue ? [] : (history?.lastPorts ?? []);
   }
 
   async list() {
@@ -143,7 +143,7 @@ export class Displays {
       // A confirmed switch is a fresh reading of the new input: paired computers learn it without another read.
       const now = this.inputHistory.get(key);
       if ((status === "switchConfirmed" || status === "alreadyActive") && now)
-        this.inputHistory.set(key, { ...now, reading: { ...now.reading, input: typeof input === "number" ? input : input === "verified-dp" ? 15 : 27, issue: null, at: Date.now() } });
+        this.inputHistory.set(key, { ...now, reading: { ...now.reading, input: destinationInput(input), issue: null, at: Date.now() } });
       if (fixture && !fixtureTopology().some((display) => display.id === id)) this.changed();
       return status;
     } catch {
@@ -190,7 +190,7 @@ export class Displays {
         model: display.name || "Monitor",
         ...(alias ? { alias } : {}),
         input: reading && !reading.issue && validInput(reading.input) ? reading.input : null,
-        inputs: history?.verifiedSamsungInputs ? [15, 27] : history?.mappingIssue ? [] : (history?.lastPorts ?? display.cachedPorts?.advertised ?? []),
+        inputs: history?.verifiedSamsungInputs ? [...verifiedSamsungPorts] : history?.mappingIssue ? [] : (history?.lastPorts ?? display.cachedPorts?.advertised ?? []),
         ...(history?.verifiedSamsungInputs ? { verified: true as const } : {}),
         ...(this.switched.has(this.key(display)) ? { switchedAt: this.switched.get(this.key(display))! } : {}),
       };

@@ -3,13 +3,13 @@ import { openSettings } from "./smoke-settings.mjs";
 
 const idle = (page) => page.waitForFunction(() => document.querySelector(".bar-tools .icon-btn")?.disabled === false);
 
-// The verified Samsung: DP and USB-C keys although its list advertises other codes. A key switches it; a profile never does.
+// The verified Samsung: DP, USB-C and HDMI keys although its list advertises other codes. A key switches it, and so does a profile.
 export async function testVerifiedSamsung(page, capture) {
   const inspector = page.locator(".side .inspector");
   const tile = page.locator(".tile").nth(0);
   await page.locator(".rail button").nth(0).click();
   await inspector.locator(".readout-value").getByText("USB-C", { exact: true }).waitFor();
-  assert.deepEqual(await tile.locator("button.key").allTextContents(), ["DP", "USB-C"]);
+  assert.deepEqual(await tile.locator("button.key").allTextContents(), ["DP", "USB-C", "HDMI"]);
   assert.equal(await page.getByText(/Entradas não identificadas|Inputs not identified|Troca desativada|esses códigos a portas/).count(), 0);
   assert.equal(await page.getByText(/firmware/).count(), 0);
   assert.equal(await inspector.getByRole("button", { name: /USB-C$/ }).isDisabled(), true);
@@ -47,12 +47,12 @@ export async function testVerifiedSamsung(page, capture) {
   assert.equal(await tile.locator("button.key[data-current]").textContent(), "DP");
   await tile.locator(".tile-pc").getByText("Desktop", { exact: true }).waitFor();
   await idle(page);
-  // A profile offers the same two proven inputs, by the names of the keys, and switches by the same path.
+  // A profile offers the same proven inputs, by the names of the keys, and switches by the same path.
   await page.locator(".tab").nth(1).click();
   await page.getByRole("button", { name: "Criar perfil", exact: true }).click();
   const bench = page.locator(".bench");
   const samsungRow = bench.locator(".assign").filter({ hasText: "USB-C" });
-  assert.deepEqual(await samsungRow.locator("label.key:not(.skip)").allTextContents(), ["DP", "USB-C"]);
+  assert.deepEqual(await samsungRow.locator("label.key:not(.skip)").allTextContents(), ["DP", "USB-C", "HDMI"]);
   assert.equal(await samsungRow.locator("fieldset.keys:disabled").count(), 0);
   await bench.locator(".editor-name input").fill("Samsung no notebook");
   await samsungRow.locator("label.key").filter({ hasText: "USB-C" }).click();
@@ -69,6 +69,14 @@ export async function testVerifiedSamsung(page, capture) {
   await page.locator(".tab").nth(0).click();
   await page.locator(".rail button").nth(0).click();
   await tile.locator("button.key[data-current]").getByText("USB-C", { exact: true }).waitFor();
+  await idle(page);
+  await inspector.getByRole("button", { name: /DisplayPort$/ }).click();
+  await inspector.locator(".readout-value").getByText("DisplayPort", { exact: true }).waitFor({ timeout: 30000 });
+  await idle(page);
+  // HDMI, the third proven input: there by its key and back, each confirmed by the reading.
+  await inspector.getByRole("button", { name: /HDMI$/ }).click();
+  await inspector.locator(".readout-value").getByText("HDMI", { exact: true }).waitFor({ timeout: 30000 });
+  assert.equal(await tile.locator("button.key[data-current]").textContent(), "HDMI");
   await idle(page);
   await inspector.getByRole("button", { name: /DisplayPort$/ }).click();
   await inspector.locator(".readout-value").getByText("DisplayPort", { exact: true }).waitFor({ timeout: 30000 });
@@ -192,8 +200,9 @@ export async function testComputerDisplay(page, capture) {
   await settings("Em destaque", "Computador");
   await samsung.locator(".tile-input").getByText("Desktop", { exact: true }).waitFor();
   assert.equal(await samsung.locator(".tile-pc").textContent(), "DP");
-  assert.deepEqual(await samsung.locator(".key-main").allTextContents(), ["Desktop", "Notebook"]);
-  assert.deepEqual(await samsung.locator(".key-sub").allTextContents(), ["DP", "USB-C"]);
+  // HDMI has no computer named: its key keeps the port's own name, with nothing under it.
+  assert.deepEqual(await samsung.locator(".key-main").allTextContents(), ["Desktop", "Notebook", "HDMI"]);
+  assert.deepEqual(await samsung.locator(".key-sub").allTextContents(), ["DP", "USB-C", ""]);
   // Name one input of the primary screen: its keys grow together and the unnamed ones can collapse.
   await page.locator(".rail button").nth(1).click();
   const rows = inspector.locator(".computer-row dd");

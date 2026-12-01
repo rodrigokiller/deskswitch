@@ -41,6 +41,20 @@ const ptBR = {
   inputNote:
     "Ctrl+Alt+Shift+Home traz o teclado, o mouse e as telas de volta a qualquer momento, apertado em qualquer um dos dois computadores. Pelo limite do Windows, o que é enviado não chega à tela de senha, ao Ctrl+Alt+Del nem a pedidos e janelas de administrador do outro computador. Quando ele entra numa tela dessas, o teclado e o mouse voltam sozinhos para cá. Só computadores pareados, pela conexão cifrada da Sincronização.",
   inputTooltipSending: "teclado e mouse em",
+  inputLock: "Alcançar a tela de bloqueio",
+  inputLockNote:
+    "Instala um serviço do Windows neste computador, com a aprovação de um administrador. Com ele, o teclado e o mouse de um computador pareado chegam à tela de senha deste. O serviço só age enquanto este computador está bloqueado e não alcança pedidos nem janelas de administrador. Desligar aqui remove o serviço, e desinstalar o DeskSwitch também.",
+  inputLockAbsent: "Serviço não instalado",
+  inputLockRunning: "Serviço instalado e ativo",
+  inputLockStopped: "Serviço instalado, mas parado",
+  inputLockOutdated: "Serviço de uma versão anterior",
+  inputLockInstalling: "Aguardando o administrador e instalando",
+  inputLockRemoving: "Removendo o serviço",
+  inputLockUpdate: "Atualizar o serviço",
+  inputLockRepair: "Reinstalar o serviço",
+  inputLockDeclined: "O pedido de administrador foi recusado. Nada mudou.",
+  inputLockFailed: "Não foi possível concluir. O estado ao lado é o que o Windows informa agora.",
+  inputLockUnavailable: "Só o DeskSwitch instalado consegue instalar o serviço. Esta execução não.",
 };
 const en = {
   inputTitle: "Keyboard and mouse",
@@ -86,6 +100,20 @@ const en = {
   inputNote:
     "Ctrl+Alt+Shift+Home brings keyboard, mouse and screens back at any time, pressed on either computer. Windows keeps what is sent away from the password screen, Ctrl+Alt+Del and the other computer's administrator prompts and windows. When it goes to one of those screens, keyboard and mouse come back here by themselves. Paired computers only, over Sync's encrypted connection.",
   inputTooltipSending: "keyboard and mouse on",
+  inputLock: "Reach the lock screen",
+  inputLockNote:
+    "Installs a Windows service on this computer, with an administrator's approval. With it, the keyboard and mouse of a paired computer reach this one's password screen. The service acts only while this computer is locked and does not reach administrator prompts or windows. Turning this off removes the service, and so does uninstalling DeskSwitch.",
+  inputLockAbsent: "Service not installed",
+  inputLockRunning: "Service installed and running",
+  inputLockStopped: "Service installed, but stopped",
+  inputLockOutdated: "Service from an earlier version",
+  inputLockInstalling: "Waiting for the administrator and installing",
+  inputLockRemoving: "Removing the service",
+  inputLockUpdate: "Update the service",
+  inputLockRepair: "Reinstall the service",
+  inputLockDeclined: "The administrator prompt was refused. Nothing changed.",
+  inputLockFailed: "It could not be finished. The state beside it is what Windows says now.",
+  inputLockUnavailable: "Only the installed DeskSwitch can install the service. This run cannot.",
 } satisfies Record<keyof typeof ptBR, string>;
 
 export const inputMessages = { ptBR, en };

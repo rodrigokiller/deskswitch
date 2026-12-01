@@ -31,6 +31,8 @@ async function launch(name, topology, index, theme) {
     ...(index === 0 ? { DESKSWITCH_TEST_INPUT: "play", DESKSWITCH_TEST_CLIP: "play", DESKSWITCH_TEST_PROGRAMS: "PowerToys.MouseWithoutBorders.exe" } : {}),
     // The Notebook's stand-in "locks" at the second click it gets: from then on it plays a password prompt.
     ...(index === 1 ? { DESKSWITCH_TEST_INPUT_LOCK: "2" } : {}),
+    // Windows' services are played by a stand-in on both: on the Desktop the administrator refuses the prompt.
+    ...(index === 0 ? { DESKSWITCH_TEST_LOCK_SERVICE: "decline" } : {}),
   };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ELECTRON_RENDERER_URL;
@@ -178,9 +180,31 @@ try {
   await openSettings(b.page, "Teclado e mouse");
   const inputB = b.page.locator(".input-settings");
   await inputB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Só receber", exact: true }).click();
+  // The lock screen service on the Notebook: off until asked for, installed by the key, its state read back before
+  // the key says so, and removed by the same key. Nothing is installed on this machine: a stand-in answers.
+  const lockB = inputB.locator(".lock-row");
+  const lockKeys = (row) => row.getByRole("group", { name: "Alcançar a tela de bloqueio" });
+  await lockB.getByText("Serviço não instalado", { exact: true }).waitFor();
+  assert.equal(await lockKeys(lockB).getByRole("button", { name: "Não", exact: true }).getAttribute("aria-pressed"), "true");
+  await lockKeys(lockB).getByRole("button", { name: "Sim", exact: true }).click();
+  await lockB.getByText("Serviço instalado e ativo", { exact: true }).waitFor({ timeout: 10000 });
+  assert.equal((await b.page.evaluate(() => window.api.getLockService())).state, "running");
+  await lockB.scrollIntoViewIfNeeded();
+  // The Notebook runs in the dark theme: both are captured and it goes back to its own.
+  await b.page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await shot(b.page, "input-lock-service-light");
+  await b.page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await shot(b.page, "input-lock-service-dark");
+  await lockKeys(lockB).getByRole("button", { name: "Não", exact: true }).click();
+  await lockB.getByText("Serviço não instalado", { exact: true }).waitFor({ timeout: 10000 });
   await openSettings(a.page, "Teclado e mouse");
   const inputA = a.page.locator(".input-settings");
   await inputA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Enviar e receber", exact: true }).click();
+  // On the Desktop the administrator says no: nothing changes, and the page says why.
+  const lockA = inputA.locator(".lock-row");
+  await lockKeys(lockA).getByRole("button", { name: "Sim", exact: true }).click();
+  await lockA.getByText("O pedido de administrador foi recusado. Nada mudou.", { exact: true }).waitFor({ timeout: 10000 });
+  await lockA.getByText("Serviço não instalado", { exact: true }).waitFor();
   const where = inputA.getByRole("combobox", { name: "Onde fica: Notebook" });
   await where.waitFor({ timeout: 15000 });
   await until(a.page, () => window.api.getSyncView().then((view) => view.peers.some((peer) => peer.state?.input?.accepts)), 15000);

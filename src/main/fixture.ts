@@ -1,5 +1,5 @@
 import type { DisplayTarget, InputReadMode, Reading } from "../shared/monitor";
-import { requestSwitch, verifySwitch, type InputDestination } from "../shared/inputSwitch";
+import { destinationInput, requestSwitch, verifySwitch, type InputDestination } from "../shared/inputSwitch";
 const inputs = new Map<string, number>();
 
 const fixtureTargets: DisplayTarget[] = [
@@ -96,7 +96,7 @@ export function fixtureReading(id: string): Reading {
 export async function fixtureSwitch(id: string, name: string, input: InputDestination) {
   if (typeof input !== "number") {
     if (!fixtureReading(id).verifiedSamsungInputs || !fixtureTopology().some((t) => t.id === id && t.name === name)) return "unsupportedInput";
-    const destination = input === "verified-dp" ? 15 : 27;
+    const destination = destinationInput(input);
     if (fixtureReading(id).input === destination) return "alreadyActive";
     inputs.set(id, destination);
     return verifySwitch(

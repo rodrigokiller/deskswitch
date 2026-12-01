@@ -1,6 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { finishInputRequest, inputLabel, inputReading, inspectInputs, isBuiltIn, isVerifiedSamsungTarget, reconcile, vcpInputs, withReading, type DisplayTarget } from "./monitor";
+import {
+  finishInputRequest,
+  inputLabel,
+  inputReading,
+  inspectInputs,
+  isBuiltIn,
+  isVerifiedSamsungTarget,
+  reconcile,
+  samsungInputLabel,
+  vcpInputs,
+  verifiedSamsungPorts,
+  withReading,
+  type DisplayTarget,
+} from "./monitor";
 
 const target = (id: string, pathKnown = true): DisplayTarget => ({ id, pathKnown, name: "Identical 24", source: "DISPLAY1", connector: 10, hz: null, rotation: 1, bounds: null });
 test("requests the capability list before VCP 60, once each, including on a partial read", () => {
@@ -164,4 +177,10 @@ test("the bench Samsung is known by its EDID on DisplayPort, straight or over US
 test("a notebook's own screen is known by its connection type", () => {
   for (const connector of [6, 11, 13, 0x80000000, -0x80000000]) assert.equal(isBuiltIn({ connector }), true);
   for (const connector of [0, 4, 5, 10, 15, 16, 17, 18]) assert.equal(isBuiltIn({ connector }), false);
+});
+
+test("the bench Samsung names its three proven inputs, HDMI among them, and no other code", () => {
+  assert.deepEqual(verifiedSamsungPorts.map(samsungInputLabel), ["DisplayPort", "USB-C", "HDMI"]);
+  // 1 and 3 are what its own list advertises, and 6 was HDMI only on the old firmware.
+  assert.deepEqual([1, 3, 6, 17].map(samsungInputLabel), [undefined, undefined, undefined, undefined]);
 });

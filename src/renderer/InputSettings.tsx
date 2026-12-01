@@ -8,6 +8,7 @@ import { State, type StateKind } from "./status";
 import { useInput } from "./useInput";
 import { useMonitorNames } from "./MonitorNames";
 import { useInputComputerAssignments } from "./InputComputerAssignments";
+import { LockScreenRow } from "./LockScreenRow";
 
 // DeskSwitch Input in Settings: what this computer does with keyboard and mouse, where each paired computer sits,
 // following the screens, and how it stands now. Off until the owner turns it on.
@@ -79,6 +80,7 @@ export function InputSettings({ sync, entries, text }: { sync: SyncView; entries
         )}
       </div>
       {settings.mode === "both" && <p className="fine">{text.inputFollowNote}</p>}
+      {settings.mode !== "off" && <LockScreenRow text={text} />}
       <p className="input-state">
         <State kind={line.kind}>{line.label}</State>
       </p>

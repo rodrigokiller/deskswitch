@@ -139,7 +139,8 @@ export function vcpInputs(text: string): number[] | null {
   return null;
 }
 
-// The one Samsung tested on the bench answers 15 and 27 for DisplayPort and USB-C, whatever its list says. USB-C carries
+// The one Samsung tested on the bench answers 15, 27 and 5 for DisplayPort, USB-C and HDMI, whatever its list says
+// (HDMI proven there and back from DisplayPort on 01/12/2026, with the owner watching the screen). USB-C carries
 // DisplayPort: Windows reports it as DisplayPort, or as a USB tunnel over USB4 and Thunderbolt, as on a notebook.
 // Windows' connection types for a screen built into the computer: LVDS, embedded DisplayPort, embedded UDI, internal.
 const builtInConnectors = new Set([6, 11, 13, 0x80000000]);
@@ -154,8 +155,10 @@ export function isVerifiedSamsungTarget(target: Pick<DisplayTarget, "connector" 
   return target.physical === verifiedSamsung.physical && target.name === verifiedSamsung.name && displayPortConnectors.has(target.connector);
 }
 
+/** The inputs proven on that Samsung, in the order its keys show them. */
+export const verifiedSamsungPorts: readonly number[] = [15, 27, 5];
 export function samsungInputLabel(code: number): string | undefined {
-  return code === 15 ? "DisplayPort" : code === 27 ? "USB-C" : undefined;
+  return code === 15 ? "DisplayPort" : code === 27 ? "USB-C" : code === 5 ? "HDMI" : undefined;
 }
 
 export function inputLabel(code: number, raw = false): string {

@@ -1,9 +1,18 @@
 import type { Reading } from "./monitor";
 
-export type InputDestination = number | "verified-dp" | "verified-usbc";
+export type VerifiedDestination = "verified-dp" | "verified-usbc" | "verified-hdmi";
+export type InputDestination = number | VerifiedDestination;
+const verifiedCodes: Record<VerifiedDestination, number> = { "verified-dp": 15, "verified-usbc": 27, "verified-hdmi": 5 };
 
-export function samsungDestination(input: number): "verified-dp" | "verified-usbc" | undefined {
-  return input === 15 ? "verified-dp" : input === 27 ? "verified-usbc" : undefined;
+export function samsungDestination(input: number): VerifiedDestination | undefined {
+  return input === 15 ? "verified-dp" : input === 27 ? "verified-usbc" : input === 5 ? "verified-hdmi" : undefined;
+}
+export function isVerifiedDestination(value: unknown): value is VerifiedDestination {
+  return typeof value === "string" && Object.hasOwn(verifiedCodes, value);
+}
+/** The input code a destination means. */
+export function destinationInput(destination: InputDestination): number {
+  return typeof destination === "number" ? destination : verifiedCodes[destination];
 }
 
 export type InputMappingIssue = "inputConflict" | "inputUnverified";
