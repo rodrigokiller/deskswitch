@@ -1,6 +1,6 @@
 # DeskSwitch Hardware: arquitetura e protocolo
 
-Rascunho 1, de 01/12/2026. A direção foi aprovada pelo proprietário nessa data, a partir do [estudo de viabilidade](hardware.pt-BR.md). Nada aqui está programado, nem no aplicativo nem na placa. Os tempos e tamanhos são valores de partida, a ajustar com a placa na mesa. O Teclado e mouse atual do aplicativo não muda até a implementação ser autorizada, numa etapa à parte.
+Versão 1, de 01/12/2026, aprovada pelo proprietário nessa data a partir do [estudo de viabilidade](hardware.pt-BR.md). Fica fechada até a placa chegar: o que mudar daqui em diante vem de medida na placa, e não de mais discussão no papel. Nada aqui está programado, nem no aplicativo nem na placa. Os tempos e tamanhos são valores de partida, a ajustar com a placa na mesa. O Teclado e mouse atual do aplicativo não muda até a implementação ser autorizada, numa etapa à parte.
 
 ## Decisões aprovadas
 
@@ -11,6 +11,9 @@ Rascunho 1, de 01/12/2026. A direção foi aprovada pelo proprietário nessa dat
 5. A conversa entre o aplicativo e a placa passa por uma interface HID própria, com uma lista fechada de comandos.
 6. Área de transferência e arquivos não passam pela placa. Fica no roteiro, como opção futura (veja "Sem rede").
 7. Sem o aplicativo, a placa continua funcionando por um acorde no teclado.
+8. Um computador só entrega o teclado, nunca toma (regra 4 de segurança).
+9. Uma placa só para começar. O programa original é gravado e medido antes de qualquer mudança no programa da placa.
+10. O lado sem energia é um limite aceito na placa do DeskHop (veja "Um lado fica sem energia"), e não motivo para uma placa nossa agora.
 
 ## Palavras usadas aqui
 
@@ -28,7 +31,7 @@ Valem para o programa da placa e para o protocolo. Qualquer mudança nelas pede 
 1. **Só o teclado e o mouse geram entrada.** A placa encaminha o que eles mandam, para um lado de cada vez. A única entrada que ela mesma cria é soltar as teclas e os botões apertados no lado que ficou para trás e, num lado sem aplicativo, pôr o cursor na borda de chegada.
 2. **Nada do computador vira tecla, clique ou movimento.** Nenhuma mensagem do protocolo carrega isso.
 3. **A placa não guarda nem repassa teclas.** Não há registro. O que foi digitado só vai, como USB comum, ao lado ativo. A versão de depuração, que escreve numa porta serial, nunca é distribuída.
-4. **Um computador só entrega o teclado, nunca toma.** O comando de troca só é aceito vindo do lado ativo. Um programa no outro computador não consegue puxar o teclado no meio de uma senha. O caminho de volta, para quem está diante de um computador travado, é o acorde.
+4. **Um computador só entrega o teclado, nunca toma.** O comando de troca só é aceito vindo do lado ativo. Um programa no outro computador não consegue puxar o teclado no meio de uma senha. O caminho de volta, para quem está diante de um computador travado, é o acorde. Vale também para um atalho apertado no teclado do próprio notebook: ele não puxa para si o teclado que está na placa.
 5. **Entre os dois computadores, pela placa, só atravessa estado da própria placa:** de que lado o teclado está, se a troca está travada e se há aplicativo e computador acordado do outro lado. Nenhum dado fornecido por um computador chega ao outro.
 6. **Lista fechada de mensagens, de tamanho fixo.** O que não está na lista é descartado. Nada é repassado cru de uma metade à outra.
 7. **O canal não é protegido por senha, e não precisa ser.** No Windows, qualquer programa do usuário consegue abrir essa interface. Por isso o canal é inofensivo por desenho: o pior que um programa mal-intencionado consegue é mandar o teclado embora do computador em que ele mesmo está, o que se percebe na hora e se desfaz com o acorde.
@@ -49,7 +52,13 @@ O objetivo de longo prazo é o teclado e o mouse não dependerem da rede. Na pri
 | Manter acordado em todos, nomes e perfis entre computadores | Sim                                       | Sim                                      | Não                                             |
 | Funciona sem rede local                                     | Não                                       | Em parte                                 | Sim, com os limites acima                       |
 
-O aplicativo não pede para escolher um modo. O caminho da placa funciona com o que houver e diz, no estado dele, o que está limitado: "Sem Sincronização: o cursor entra no meio da borda".
+Por padrão, o aplicativo não pede para escolher um modo. O caminho da placa funciona com o que houver e diz, no estado dele, o que está limitado: "Sem Sincronização: o cursor entra no meio da borda".
+
+**A borda de chegada, sem a Sincronização.** O aplicativo que recebe o teclado sabe que ele chegou, mas não por qual borda o cursor saiu do outro computador. Com uma só borda entre as telas dos dois, não há dúvida. Com mais de uma (quatro monitores com telas dos dois computadores intercaladas, por exemplo), ele não tem como saber. Ponto de partida: o cursor entra pelo meio da borda por onde saiu daquele computador da última vez. A borda certa em qualquer disposição, e o ponto exato, dependem da Sincronização ou do item "lugar do cursor pela placa" do roteiro abaixo.
+
+**Provar a coluna "sem rede".** Não precisa de opção nova: a Sincronização é desligada por padrão e, desligada, o aplicativo não anuncia nem aceita conexão de outro computador. Os testes da placa são feitos também assim, e com a rede dos computadores desligada de verdade.
+
+**Escolher o caminho (ideia do proprietário, no backlog).** O automático continua sendo o padrão. Mais adiante, o aplicativo pode deixar escolher, por par de computadores, por onde o teclado e o mouse vão: automático (a placa quando ela está ali, senão a rede), só a placa, ou só a rede. Serve para isolar um defeito e para quem não quer o teclado passando pela rede. São duas escolhas separadas, e a segunda já existe: o caminho do teclado e do mouse, e a Sincronização ligada ou desligada. "Exclusivamente USB" é a placa com a Sincronização desligada. Não é um transporte da Sincronização: pela regra 5, nada dela passa pela placa, então nesse uso não há área de transferência nem estados entre os computadores, e a tela tem de dizer isso.
 
 Roteiro, sem data: levar pela placa o que hoje depende da rede, cada item como uma opção própria, desligada até ser ligada no aplicativo. A ordem natural é o lugar do cursor (dois números por passagem), depois estados, e por último a área de transferência, que é o item que mais pesa na regra 5 e que só entra com um desenho e uma revisão de segurança próprios.
 
@@ -71,10 +80,10 @@ Roteiro, sem data: levar pela placa o que hoje depende da rede, cada item como u
 ### Como ela se comporta
 
 - **Lado com aplicativo:** a placa não troca sozinha. Entrega o mouse como movimento, que é o que jogos esperam e o que não fica preso à tela principal do Windows. Troca quando o aplicativo desse lado manda, ou pelo acorde.
-- **Lado sem aplicativo:** vale o comportamento do DeskHop original, com o que estiver guardado na configuração dela (uma borda da tela principal, se ligada) e o acorde.
-- **O aplicativo some** (fechou, travou, o computador bloqueou sem o serviço): depois de 3 segundos sem sinal de vida, aquele lado passa a ser um lado sem aplicativo. Quando o aplicativo volta, ele se apresenta de novo.
+- **Lado sem aplicativo:** vale o comportamento do DeskHop original, com o que estiver guardado na configuração dela (uma borda da tela principal, se ligada) e o acorde. A exceção é o item seguinte.
+- **O aplicativo some** (travou, foi encerrado à força, o computador bloqueou sem o serviço): depois de 3 segundos sem sinal de vida, aquele lado passa a ser um lado sem aplicativo, mas **o silêncio nunca liga a troca pela borda**. A placa continua entregando o mouse como movimento e só troca pelo acorde, até o aplicativo voltar ou a placa religar. É o que impede uma troca sozinha no meio de um jogo quando o aplicativo trava. Um lado que não teve aplicativo desde que a placa ligou usa a configuração guardada nela. Quando o aplicativo volta, ele se apresenta de novo.
 - **A placa religa:** sorteia outra marca de partida e começa sem aplicativo dos dois lados. O lado ativo ao ligar é o que estiver guardado nela. Os aplicativos percebem a marca nova e se apresentam de novo.
-- **Um lado fica sem energia** (computador desligado, cabo tirado, notebook levado embora): cada metade é alimentada pelo seu computador, então a metade daquele lado apaga, junto com o aparelho ligado nela. O teclado entra por uma metade e o mouse pela outra: sem o computador do lado do mouse, o mouse para. É assim no DeskHop original, e não é defeito da placa. Contornos conhecidos: ligar o cabo daquela metade a outra porta USB com energia (do outro computador ou de um carregador), ou pôr teclado e mouse num hub na metade que ficou. A metade que ficou recusa a troca, com o motivo, e avisa o aplicativo dela.
+- **Um lado fica sem energia** (computador desligado, cabo tirado, notebook levado embora): cada metade é alimentada pelo seu computador, então a metade daquele lado apaga, junto com o aparelho ligado nela. O teclado entra por uma metade e o mouse pela outra: sem o computador do lado do mouse, o mouse para. É assim no DeskHop original, e não é defeito da placa. Contornos conhecidos: ligar o cabo daquela metade a outra porta USB com energia (do outro computador ou de um carregador), ou pôr teclado e mouse num hub na metade que ficou. A metade que ficou recusa a troca, com o motivo, e avisa o aplicativo dela. O proprietário aceitou esse limite em 01/12/2026: o desktop fica sempre ligado e, ao levar o notebook, o cabo daquela metade passa para uma porta USB livre do desktop. Falta provar na placa.
 - **A ligação entre as metades cai com os dois lados ligados:** a troca é recusada, com o motivo, e as duas metades avisam os seus aplicativos.
 - **O outro computador está suspenso ou desligado:** a troca mandada pelo aplicativo é recusada, com o motivo, em vez de levar o teclado para um computador que não responde. O acorde continua valendo, para quem quer acordá-lo pelo teclado.
 
@@ -96,18 +105,20 @@ Toda mensagem começa com o tipo e um número de pedido. A resposta repete o nú
 | Placa para aplicativo | Apresentação da placa | Versão do protocolo, versão do programa, o que ela sabe fazer, marca de partida, qual lado é este |                                  |
 | Aplicativo para placa | Estado?               | Nada                                                                                              | Estado                           |
 | Aplicativo para placa | Sinal de vida         | "Este lado tem aplicativo"                                                                        | Nenhuma, a não ser que algo mude |
-| Aplicativo para placa | Selecionar lado       | O destino (A ou B) e o contador de trocas que o aplicativo viu por último                         | Estado, ou Recusa                |
-| Aplicativo para placa | Trava                 | Ligar ou desligar                                                                                 | Estado, ou Recusa                |
+| Aplicativo para placa | Selecionar lado       | O destino (A ou B), a marca de partida e o contador de trocas que o aplicativo viu por último     | Estado, ou Recusa                |
+| Aplicativo para placa | Trava                 | Ligar ou desligar, e a marca de partida                                                           | Estado, ou Recusa                |
 | Placa para aplicativo | Estado                | Tudo da tabela "O que ela sabe", e o motivo da última troca (aplicativo, acorde, borda, partida)  |                                  |
 | Placa para aplicativo | Recusa                | O motivo, e o Estado atual                                                                        |                                  |
 
-Motivos de recusa: não é o lado ativo, travada, contador desatualizado, ligação caída, outro computador suspenso ou ausente, mensagem desconhecida, versão não atendida.
+Motivos de recusa: não é o lado ativo, travada, contador desatualizado, marca de partida de antes de a placa religar, ligação caída, outro computador suspenso ou ausente, mensagem desconhecida, versão não atendida.
 
 ### Comandos explícitos e repetidos
 
 - **O destino é sempre dito: A ou B.** Não existe "troque". Selecionar o lado que já está ativo não faz nada e responde o Estado.
 - **Todo pedido de troca diz em que contador se baseia.** Se o contador da placa já é outro, o pedido é de uma situação que não existe mais (um pedido atrasado ou repetido depois de o cursor ter ido e voltado) e é recusado, com o Estado atual. Isso é o que impede uma repetição de virar uma segunda troca.
+- **Todo pedido que muda algo diz também a marca de partida.** Se a placa religou, a marca dela é outra, e um pedido feito antes disso é recusado, mesmo que o contador coincida. O aplicativo se apresenta de novo e lê o Estado antes de pedir qualquer coisa.
 - **O aplicativo só considera a troca feita ao receber o Estado com o lado novo e o contador novo.** Sem resposta em 150 milissegundos, repete o mesmo pedido, no máximo duas vezes; por ser o mesmo pedido, repetir não faz mal. Sem resposta depois disso, o cursor fica onde está e o aplicativo diz que a placa não respondeu.
+- **Sem confirmação, o aplicativo não supõe.** A troca pode ter acontecido e só a resposta ter se perdido. Depois de um pedido sem resposta, o aplicativo não decide mais nada (nem outra troca, nem as telas) até ler o Estado da placa. O Estado que a placa manda vale sempre mais do que o que o aplicativo supõe.
 
 ### Versão
 
@@ -136,7 +147,11 @@ Um DeskHop com o programa original não tem essa interface. O aplicativo o recon
 
 **O aplicativo de B não está aberto.** A placa trata B como lado sem aplicativo: põe o cursor na borda de chegada, e a volta é pelo acorde ou pela borda da tela principal.
 
-**A placa religa no meio do uso.** Os aplicativos veem a marca de partida nova, se apresentam de novo e leem o Estado antes de qualquer pedido.
+**A troca acontece e as respostas se perdem.** O aplicativo de A diz que a placa não respondeu e pergunta o Estado. A resposta mostra B ativo: ele passa a tratar o teclado como entregue. O aplicativo de B já tinha recebido o Estado por conta própria.
+
+**A placa religa no meio do uso.** Os aplicativos veem a marca de partida nova, se apresentam de novo e leem o Estado antes de qualquer pedido. Um pedido que estava a caminho leva a marca antiga e é recusado.
+
+**O aplicativo trava no meio de um jogo.** Depois de 3 segundos a placa trata aquele lado como sem aplicativo, mas não liga a troca pela borda: o mouse continua como movimento e o teclado fica onde está. Só o acorde troca.
 
 **O computador de B está suspenso.** O pedido é recusado com esse motivo. O aplicativo de A mostra por que o cursor não passou.
 
@@ -170,7 +185,7 @@ Regras de convivência:
 - **As telas seguem qualquer caminho que saiba Perceber.** O que hoje é **Seguir o switch USB** vale para a placa também.
 - **O outro lado da placa precisa de um nome.** Uma vez, o aplicativo pergunta qual computador está na outra metade, com os mesmos nomes usados em **Computadores por entrada**.
 
-O que muda na tela, quando chegar a hora (com prévia para aprovar antes, como sempre): o cartão **DeskHop** de Teclado e mouse passa a mostrar o lado ativo, se a troca está travada, e o que está limitado sem a Sincronização. Não haverá seletor de modo.
+O que muda na tela, quando chegar a hora (com prévia para aprovar antes, como sempre): o cartão **DeskHop** de Teclado e mouse passa a mostrar o lado ativo, se a troca está travada e por onde cada coisa está indo agora (teclado e mouse pela placa; lugar do cursor pela Sincronização, ou aproximado sem ela). Na primeira versão não há seletor: a escolha do caminho fica no backlog (veja "Com rede e sem rede").
 
 O que não muda agora: nada. O código do Teclado e mouse fica como está até a implementação ser autorizada.
 
@@ -178,18 +193,20 @@ O que não muda agora: nada. O código do Teclado e mouse fica como está até a
 
 Antes de mexer no programa da placa, tudo isto é medido com o programa original, para saber o ponto de partida. Depois, de novo com o nosso, e nada pode piorar.
 
-| O quê                    | Como                                                                                           | Passa se                                                                                                      |
-| ------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Taxa de leitura do mouse | Um medidor de taxa, direto no computador e pela placa, nos dois lados                          | A taxa pela placa é a do mouse direto, até 1000 por segundo                                                   |
-| Atraso                   | Um terceiro chip faz de teclado e marca o instante; um analisador mede a chegada do outro lado | A placa acrescenta menos de 2 milissegundos, e não varia de forma perceptível                                 |
-| Teclas simultâneas       | Um testador de teclado, apertando mais de 6 teclas                                             | Registra o que o teclado registra direto. O original entrega 6: aqui é esperado falhar, e vira trabalho nosso |
-| Receptores sem fio       | Os seus (Logitech e outros), ligados na placa                                                  | Sem atraso nem engasgo, nos dois lados                                                                        |
-| Botões extras do mouse   | Os dois laterais e o que mais o seu mouse tiver                                                | Chegam todos, com a mesma função                                                                              |
-| Roda de rolagem          | Rolagem normal e, se o mouse tiver, a de alta precisão                                         | Igual ao mouse direto                                                                                         |
-| Suspender e acordar      | Suspender cada computador e acordar pelo teclado; suspender com o teclado no outro lado        | O teclado volta sem tirar e pôr o cabo, e nenhuma tecla fica presa                                            |
-| Tela de bloqueio e BIOS  | Digitar a senha e entrar na BIOS pelo teclado na placa                                         | Funciona nos dois lados                                                                                       |
-| Troca                    | Mil trocas seguidas pelo aplicativo, com teclas apertadas                                      | Nenhuma tecla presa, nenhum contador pulado, nenhuma troca dobrada                                            |
-| Falhas                   | Fechar o aplicativo, tirar a energia de um lado, tirar o cabo no meio                          | A placa cai para o modo sem aplicativo e o acorde funciona                                                    |
+| O quê                    | Como                                                                                                                                                                             | Passa se                                                                                                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Taxa de leitura do mouse | Um medidor de taxa, direto no computador e pela placa, nos dois lados                                                                                                            | A taxa pela placa é a do mouse direto, até 1000 por segundo                                                                                                                                   |
+| Atraso                   | Um terceiro chip faz de teclado e marca o instante; um analisador mede a chegada do outro lado. Milhares de eventos: média, máximo, percentil 99 e a regularidade dos intervalos | A média acrescentada fica abaixo de 2 milissegundos e não há picos que se sintam no jogo. Os cortes do máximo e do percentil 99 são fixados depois da primeira medida com o programa original |
+| Teclas simultâneas       | Um testador de teclado, apertando mais de 6 teclas                                                                                                                               | Registra o que o teclado registra direto. O original entrega 6: aqui é esperado falhar, e vira trabalho nosso                                                                                 |
+| Receptores sem fio       | Os seus (Logitech e outros), ligados na placa                                                                                                                                    | Sem atraso nem engasgo, nos dois lados                                                                                                                                                        |
+| Botões extras do mouse   | Os dois laterais e o que mais o seu mouse tiver                                                                                                                                  | Chegam todos, com a mesma função                                                                                                                                                              |
+| Roda de rolagem          | Rolagem normal e, se o mouse tiver, a de alta precisão                                                                                                                           | Igual ao mouse direto                                                                                                                                                                         |
+| Suspender e acordar      | Suspender cada computador e acordar pelo teclado; suspender com o teclado no outro lado                                                                                          | O teclado volta sem tirar e pôr o cabo, e nenhuma tecla fica presa                                                                                                                            |
+| Tela de bloqueio e BIOS  | Digitar a senha e entrar na BIOS pelo teclado na placa                                                                                                                           | Funciona nos dois lados                                                                                                                                                                       |
+| Troca                    | Mil trocas seguidas pelo aplicativo, com teclas apertadas                                                                                                                        | Nenhuma tecla presa, nenhum contador pulado, nenhuma troca dobrada                                                                                                                            |
+| Falhas                   | Fechar o aplicativo, travá-lo no meio de um jogo, tirar a energia de um lado, tirar o cabo no meio                                                                               | A placa cai para o modo sem aplicativo, o acorde funciona e nenhuma troca acontece sozinha                                                                                                    |
+| Sem rede                 | A Sincronização desligada nos dois computadores, e depois a rede deles desligada                                                                                                 | Vale por inteiro a coluna "Só a placa, sem rede"                                                                                                                                              |
+| Um lado sem energia      | Tirar o notebook; ligar o cabo daquela metade numa porta livre do desktop, e depois num carregador; repetir com teclado e mouse num hub                                          | O desktop continua com o teclado e o mouse                                                                                                                                                    |
 
 O que o código e as queixas abertas do DeskHop já mostram, antes de qualquer medida:
 
@@ -287,7 +304,7 @@ Ligar a placa a um computador de uma organização, ou instalar o DeskSwitch nel
 Cada etapa só começa com o sim do proprietário.
 
 1. **Comprar a placa** e ter na mesa o que ela precisa (veja "O que comprar").
-2. **Medir o ponto de partida** com o programa original: a tabela de testes acima.
+2. **Medir o ponto de partida** com o programa original: a tabela de testes acima. Nenhuma mudança no programa da placa antes disso. A primeira pergunta é se dá para esquecer que a placa está entre o mouse e o computador.
 3. **Criar o repositório da placa** a partir do DeskHop original, e publicar a descrição do protocolo.
 4. **Primeira entrega:** a interface nova só com Apresentação, Estado e Sinal de vida. No aplicativo, o caminho da placa passa a Perceber e Responder: as telas seguem a placa.
 5. **Segunda entrega:** Selecionar e Trava. No aplicativo, a passagem pela borda manda a placa.
@@ -316,7 +333,7 @@ O que mais ter na mesa:
 
 Opcional, e não precisa ser agora:
 
-- **Uma segunda placa.** As Pico vêm soldadas, então a reserva de uma placa é outra placa. Com duas, uma fica com o programa original, como referência e para o uso do dia a dia, e a outra recebe o nosso. Como o envio leva semanas, vale decidir na primeira compra.
+- **Uma segunda placa.** Decidido em 01/12/2026: por enquanto, uma só. A placa de desenvolvimento é a de uso, e a volta ao programa original é pelo BOOTSEL. Uma segunda entra se passarmos a ter testes automáticos com a placa ligada, ou como reserva (as Pico vêm soldadas).
 - **Um hub USB simples**, para o caso de um dos computadores ficar desligado (veja "Um lado fica sem energia").
 - **Uma Raspberry Pi Pico avulsa**, para o teste de atraso, mais adiante.
 
@@ -328,8 +345,9 @@ Não conferido: se as unidades enviadas hoje são iguais às das fotos, e as con
 
 - Se a interface de controle abre para um programa comum no Windows sem atrapalhar o teclado e o mouse da mesma placa (o DeskHopPlus funciona assim; falta ver com o nosso).
 - O número USB do nosso programa. Projetos abertos conseguem um de graça, por pedido público; até lá, só em desenvolvimento.
-- O acorde de cada ação, e se os do DeskHop original são mantidos.
+- O acorde de cada ação, e se os do DeskHop original são mantidos. Decide-se depois de alguns dias de uso do programa original.
 - O lado ativo ao ligar a placa: o último usado, ou sempre o mesmo.
-- Se vale manter o "só entrega, nunca toma" (regra 4) também para o atalho de trazer as telas apertado no teclado do próprio notebook: hoje a proposta é que sim, e a volta nesse caso é o acorde.
-- O que fazer com o lado sem energia além dos contornos conhecidos. Uma placa nossa poderia alimentar as duas metades por qualquer um dos lados; na do DeskHop, não.
+- A borda de chegada sem a Sincronização, quando há mais de uma borda entre as telas dos dois computadores (veja "Com rede e sem rede").
+- Se fechar o aplicativo de propósito avisa a placa e devolve aquele lado à configuração guardada nela, ao contrário do silêncio de um travamento.
+- Uma solução elétrica para o lado sem energia que mantenha o isolamento entre os computadores. Só numa placa nossa; está entre os motivos dela no backlog.
 - Se o aplicativo acorda o outro computador ao mandar o teclado para lá.
