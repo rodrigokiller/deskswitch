@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { inputLabel, verifiedSamsungPorts, type InventoryEntry } from "../shared/monitor";
+import { inputLabel, type InventoryEntry } from "../shared/monitor";
 import { isProfile, type Assignment, type AssignmentLevels, type InputProfile } from "../shared/profiles";
 import { ShortcutField } from "./ShortcutField";
 import { shortcutOwner } from "./ShortcutSettings";
@@ -7,7 +7,7 @@ import { usePreferenceView } from "./usePreferences";
 import { noLevels, type ImageFeature, type ImageLevels } from "../shared/imageLevels";
 import type { Messages } from "../shared/locale";
 import { entryInputs } from "../shared/monitorInputs";
-import { assignmentPort, inputShort, ordinal, portName, unnamed, verifiedPorts } from "./format";
+import { assignmentPort, inputShort, ordinal, portName, unnamed } from "./format";
 import { State } from "./status";
 import { BlockHead } from "./ui";
 import { useMonitorNames } from "./MonitorNames";
@@ -147,19 +147,17 @@ export function ProfileEditor({
         {rows.map((row) => {
           const { entry, path, name } = row;
           const assignment = targets.find((item) => item.path === path && item.name === name);
-          // The verified Samsung offers its proven inputs, as its keys do, whatever its own list says.
-          const verified = verifiedPorts(entry);
-          // So does a monitor with inputs its owner declared.
+          // A monitor with inputs its owner declared offers those, as its keys do, whatever its own list says.
           const fixed = entryInputs(entry);
-          const conflict = !!fixed.issue && !verified;
-          const advertised = verified ? verifiedSamsungPorts : fixed.own ? fixed.ports : entry.stale ? [] : (entry.reading?.advertised ?? []);
+          const conflict = !!fixed.issue;
+          const advertised = fixed.own ? fixed.ports : entry.stale ? [] : (entry.reading?.advertised ?? []);
           // The monitor's own ports: the list it declared and the input it was last seen on.
-          const own = verified ? [...verifiedSamsungPorts] : fixed.own ? fixed.ports : [...new Set([...entry.lastPorts, ...(entry.lastInput !== null ? [entry.lastInput] : [])])];
-          const extra = verified || conflict || fixed.own ? [] : manualInputs.filter((code) => !own.includes(code));
+          const own = fixed.own ? fixed.ports : [...new Set([...entry.lastPorts, ...(entry.lastInput !== null ? [entry.lastInput] : [])])];
+          const extra = conflict || fixed.own ? [] : manualInputs.filter((code) => !own.includes(code));
           // A monitor that declared nothing has only the manual ones to offer.
           const open = !own.length || others.includes(path);
           const options = [...new Set([...own, ...(open ? extra : []), ...(assignment?.input !== undefined ? [assignment.input] : [])])];
-          const label = (code: number, short: boolean) => (verified || fixed.own ? portName(entry, code, short) : short ? inputShort(code, conflict) : inputLabel(code, conflict));
+          const label = (code: number, short: boolean) => (fixed.own ? portName(entry, code, short) : short ? inputShort(code, conflict) : inputLabel(code, conflict));
           const shown = names.forTarget(entry.target) || unnamed(entry.target, text);
           const levels = current.get(path);
           const features = shownFeatures(entry.target.hdr, levels ?? null).filter((feature) => levels?.[feature] || assignment?.levels?.[feature] !== undefined);
@@ -206,7 +204,7 @@ export function ProfileEditor({
                   )}
                 </fieldset>
               </div>
-              {entry.mappingIssue && !verified && <p className="fine">{text[entry.mappingIssue]}</p>}
+              {fixed.issue && <p className="fine">{text[fixed.issue]}</p>}
               <div className="assign-line">
                 <span className="assign-label label">{text.profileLevelsRow}</span>
                 <div className="level-fields">

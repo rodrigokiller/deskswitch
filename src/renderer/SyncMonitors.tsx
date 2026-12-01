@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { inputLabel, samsungInputLabel, type InventoryEntry } from "../shared/monitor";
+import { inputLabel, type InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
 import type { SwitchStatus } from "../shared/inputSwitch";
 import type { SyncMonitor, SyncPeer, SyncView } from "../shared/sync";
@@ -7,7 +7,7 @@ import { State, switchState } from "./status";
 import { Glyph } from "./status";
 
 // A name the other computer's owner gave the input comes first.
-const portOf = (monitor: SyncMonitor, code: number) => monitor.labels?.find((item) => item.input === code)?.label ?? ((monitor.verified && samsungInputLabel(code)) || inputLabel(code));
+const portOf = (monitor: SyncMonitor, code: number) => monitor.labels?.find((item) => item.input === code)?.label ?? inputLabel(code);
 const computerOf = (peer: SyncPeer, monitor: SyncMonitor, code: number) => peer.state?.computers.find((item) => item.physical === monitor.physical && item.input === code)?.computer;
 
 // What the paired computers report about the selected monitor: same screen, matched by its EDID serial.

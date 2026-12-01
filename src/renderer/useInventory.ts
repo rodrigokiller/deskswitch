@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { isBuiltIn, finishInputRequest, portCacheMaxAge, reconcile, withPortReading, withReading, type InputReadMode, type InventoryEntry, type Reading } from "../shared/monitor";
-import { samsungDestination, type SwitchStatus } from "../shared/inputSwitch";
+import type { SwitchStatus } from "../shared/inputSwitch";
 import { entryInputs } from "../shared/monitorInputs";
 import { assignmentLevels, hasInput, matchedEntry, type Assignment } from "../shared/profiles";
 import type { ImageStatus } from "../shared/imageLevels";
@@ -172,16 +172,14 @@ export function useInventory() {
         if (!hasInput(target)) continue;
         const entry = matchedEntry(target, entries);
         let status: SwitchStatus = "missingTarget";
-        // The verified Samsung takes its two proven inputs by their own path, from a key or from a profile alike.
-        const destination = entry?.reading?.verifiedSamsungInputs ? samsungDestination(target.input) : undefined;
         // A monitor with inputs its owner declared goes by them, not by its own list.
         const gate = entry ? entryInputs(entry).issue : null;
-        if (!destination && (gate || entry?.reading?.verifiedSamsungInputs)) status = gate ?? "inputUnverified";
+        if (gate) status = gate;
         else if (entry) {
           const matches = (item: InventoryEntry) => item.online && item.target.pathKnown && item.target.id === target.path && item.target.name === target.name;
           setEntries((previous) => previous.map((item) => (matches(item) ? { ...item, stale: true, pendingInput: target.input } : item)));
           try {
-            status = await window.api.switchInput(target.path, target.name, destination ?? target.input);
+            status = await window.api.switchInput(target.path, target.name, target.input);
           } catch {
             status = "deliveryUnknown";
           }
@@ -190,7 +188,7 @@ export function useInventory() {
           if (status === "reportedOtherInput" || status === "sentUnconfirmed" || status === "deliveryUnknown") followUp.add(target.path);
           if (mounted.current) setEntries((previous) => previous.map((item) => (matches(item) ? finishInputRequest(item, target.input, status, at) : item)));
         }
-        const row = { ...target, status, levelResults: outcomes.get(target.path), verifiedSamsung: !!destination, ordinal: entry ? entries.indexOf(entry) + 1 : undefined };
+        const row = { ...target, status, levelResults: outcomes.get(target.path), ordinal: entry ? entries.indexOf(entry) + 1 : undefined };
         finished.push(row);
         if (mounted.current) setResults((previous) => [...previous, row]);
       }

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import electron from "electron";
-import { testCodeWithoutPorts, testComputerDisplay, testPortCache, testUnmappedInputs, testVerifiedSamsung } from "./smoke-inputs.mjs";
+import { testCodeWithoutPorts, testComputerDisplay, testPortCache, testUnmappedInputs, testProvenSamsung } from "./smoke-inputs.mjs";
 import { testQuickPanel } from "./smoke-quick.mjs";
 import { testComeback } from "./smoke-comeback.mjs";
 import { testAwake } from "./smoke-awake.mjs";
@@ -16,6 +16,7 @@ import { testAbout } from "./smoke-about.mjs";
 import { testOwnInputs } from "./smoke-own.mjs";
 import { testUsbFollow } from "./smoke-usb.mjs";
 import { testBuiltIn } from "./smoke-builtin.mjs";
+import { testFirstUse } from "./smoke-first.mjs";
 import { openSettings } from "./smoke-settings.mjs";
 
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
@@ -86,6 +87,7 @@ const api = [
   "setShortcut",
   "pauseShortcuts",
   "onPreferences",
+  "firstUseSeen",
   "getAwake",
   "setAwake",
   "updateAwake",
@@ -117,12 +119,16 @@ async function openAndClose(theme, scenario = "monitors") {
   if (only && !only.split(",").includes(scenario)) return;
   const launchEnv = {
     ...env,
-    DESKSWITCH_FIXTURE_TOPOLOGY: scenario === "quick" ? "monitors" : scenario,
+    DESKSWITCH_FIXTURE_TOPOLOGY: scenario === "quick" || scenario === "first-use" ? "monitors" : scenario,
     DESKSWITCH_FIXTURE_KEEP_INPUT: scenario === "unchanged" ? "1" : "0",
     ...(scenario === "quick" ? { DESKSWITCH_TEST_QUICK: "1", DESKSWITCH_TEST_TRAY: "1" } : {}),
     ...(scenario === "monitors" ? { DESKSWITCH_TEST_UPDATE: "play" } : {}),
     ...(scenario === "usb" ? { DESKSWITCH_TEST_USB: "play" } : {}),
+    ...(scenario === "first-use" ? { DESKSWITCH_TEST_FIRST_USE: "1" } : {}),
   };
+  // The suite shares one data folder, and earlier scenarios saved preferences there. The first run of the first-use
+  // scenario plays a computer that never opened the app: it starts without them.
+  if (scenario === "first-use" && theme === "light") await rm(join(profile, "preferences.json"), { force: true });
   const child = dev
     ? spawn(process.execPath, ["node_modules/electron-vite/bin/electron-vite.js", "dev", "--", ...flags], { env: launchEnv, windowsHide: true })
     : packaged
@@ -184,7 +190,7 @@ async function openAndClose(theme, scenario = "monitors") {
     assert.equal(new URL(page.url()).protocol, dev ? "http:" : "file:");
     const state = await page.evaluate(() => ({ api: Object.keys(window.api), node: typeof window.require, theme: getComputedStyle(document.documentElement).colorScheme }));
     assert.deepEqual(state, { api, node: "undefined", theme });
-    if (!live) {
+    if (!live && scenario !== "first-use") {
       // Fix the language so labels and captures do not depend on the machine locale.
       await tab(3);
       await page.getByRole("button", { name: "Português do Brasil" }).click();
@@ -207,8 +213,13 @@ async function openAndClose(theme, scenario = "monitors") {
       await testUnmappedInputs(page, scenario, (name) => shot(name));
       if (scenario === "input-conflict") await testOwnInputs(page, (name) => shot(name));
     } else if (scenario === "verified-dp") {
-      await testVerifiedSamsung(page, (name) => shot(name));
+      await testProvenSamsung(page, (name) => shot(name));
       await testComputerDisplay(page, (name) => shot(name));
+      if (theme === "dark") {
+        // Removed by the owner, the proven inputs stay removed: the next listing does not give them again.
+        assert.equal((await page.evaluate(() => window.api.saveMonitorInputs("fixture:portrait", "LS27A600U", null))).find((target) => target.id === "fixture:portrait").own, undefined);
+        assert.equal((await page.evaluate(() => window.api.listDisplays())).find((target) => target.id === "fixture:portrait").own, undefined);
+      }
     } else if (scenario === "port-cache") {
       await testPortCache(page);
       await idle();
@@ -230,6 +241,9 @@ async function openAndClose(theme, scenario = "monitors") {
       });
     } else if (scenario === "usb") {
       await testUsbFollow(page, (name) => shot(name));
+    } else if (scenario === "first-use") {
+      // The two themes share one data folder: only the first run finds a computer that never opened the app.
+      await testFirstUse(page, (name) => shot(name), theme === "light");
     } else if (scenario === "input-code-only") {
       await testCodeWithoutPorts(page);
     } else if (scenario === "partial-after-switch") {
@@ -560,6 +574,8 @@ try {
     await openAndClose("dark", "built-in");
     await openAndClose("light", "usb");
     await openAndClose("dark", "usb");
+    await openAndClose("light", "first-use");
+    await openAndClose("dark", "first-use");
   }
   if (!live) {
     await openAndClose("light", "input-unverified");

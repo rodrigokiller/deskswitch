@@ -40,6 +40,10 @@ const ptBR = {
   usbLastNotRan: "o perfil não pôde ser aplicado:",
   usbLastNone: "nenhum perfil para aplicar.",
   usbSaveError: "Não foi possível salvar. Nada mudou.",
+  usbNoticeDone: "Perfil {name} aplicado.",
+  usbNoticePartial: "Perfil {name}: {confirmed} de {total} confirmados. Clique para ver o que faltou.",
+  usbNoticeBusy: "O perfil {name} não foi aplicado: a janela estava ocupada.",
+  usbNoticeNote: "Um aviso perto do relógio diz qual perfil foi aplicado.",
   deskhopIntro: "O DeskHop é uma placa que liga um teclado e um mouse a dois computadores por USB, sem rede e sem atraso, e funciona também na tela de bloqueio.",
   deskhopNone: "Nenhuma placa DeskHop responde no USB deste computador.",
   deskhopFound:
@@ -87,6 +91,10 @@ const en = {
   usbLastNotRan: "the profile could not be applied:",
   usbLastNone: "no profile to apply.",
   usbSaveError: "Could not save. Nothing changed.",
+  usbNoticeDone: "Profile {name} applied.",
+  usbNoticePartial: "Profile {name}: {confirmed} of {total} confirmed. Click to see what was left.",
+  usbNoticeBusy: "Profile {name} was not applied: the window was busy.",
+  usbNoticeNote: "A notice by the clock says which profile was applied.",
   deskhopIntro: "DeskHop is a board that connects one keyboard and mouse to two computers over USB, with no network and no delay, and it also works on the lock screen.",
   deskhopNone: "No DeskHop board answers on this computer's USB.",
   deskhopFound:

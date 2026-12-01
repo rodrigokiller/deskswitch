@@ -1,6 +1,6 @@
 import { validInput } from "./inputSwitch";
 import { validAliasText } from "./monitorAlias";
-import { verifiedSamsungPorts, type DisplayTarget, type InventoryEntry } from "./monitor";
+import type { DisplayTarget, InventoryEntry } from "./monitor";
 import { entryInputs } from "./monitorInputs";
 
 export interface InputComputer {
@@ -35,7 +35,6 @@ export function isInputComputer(value: unknown): value is InputComputer {
 
 export function availableComputerInputs(entry: InventoryEntry): number[] {
   if (!entry.online || !entry.target.pathKnown || !entry.target.name) return [];
-  if (entry.reading?.verifiedSamsungInputs) return [...verifiedSamsungPorts];
   const fixed = entryInputs(entry);
   return fixed.issue ? [] : fixed.ports;
 }

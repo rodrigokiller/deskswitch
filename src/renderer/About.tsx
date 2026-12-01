@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { aboutText, windowsName, type AboutInfo } from "../shared/about";
 import type { Messages } from "../shared/locale";
 import type { UpdateStatus } from "../shared/update";
-import { Mark, icons } from "./icons";
+import { icons } from "./icons";
+import { Plate, PlateTop } from "./Plate";
 import { Glyph, State, type StateKind } from "./status";
 import type { Updates } from "./useUpdates";
 
@@ -13,14 +14,10 @@ const errorText = (text: Messages) => ({ offline: text.updateErrorOffline, feed:
 
 // Sobre: the app's own window over the main one. Esc, the close key or a click that starts and ends on the backdrop
 // closes it. What the app is, the update with the one action that fits it, the system it runs on and who made it.
-export function About({ text, updates, computer, onClose }: { text: Messages; updates: Updates; computer: string; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const pressedBackdrop = useRef(false);
+export function About({ text, updates, computer, onClose, openFirstUse }: { text: Messages; updates: Updates; computer: string; onClose: () => void; openFirstUse: () => void }) {
   const [info, setInfo] = useState<AboutInfo | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
   useEffect(() => {
-    const node = dialog.current;
-    if (node && !node.open) node.showModal();
     let live = true;
     window.api.getAbout().then(
       (value) => live && setInfo(value),
@@ -28,7 +25,6 @@ export function About({ text, updates, computer, onClose }: { text: Messages; up
     );
     return () => {
       live = false;
-      node?.close();
     };
   }, []);
   useEffect(() => {
@@ -44,93 +40,71 @@ export function About({ text, updates, computer, onClose }: { text: Messages; up
     );
   };
   return (
-    <dialog
-      ref={dialog}
-      className="about-window"
-      aria-labelledby="about-name"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      // The sheet fills the dialog, so only the backdrop reports the dialog itself as the target.
-      onPointerDown={(event) => (pressedBackdrop.current = event.target === event.currentTarget)}
-      onClick={(event) => {
-        if (pressedBackdrop.current && event.target === event.currentTarget) onClose();
-        pressedBackdrop.current = false;
-      }}
-    >
-      <div className="about-sheet">
-        <header className="about-top">
-          <Mark />
-          <div className="about-name">
-            <h2 id="about-name">DeskSwitch</h2>
-            <span className="num">{info ? `${text.version} ${info.version} · ${info.installed ? text.aboutInstalled : text.aboutDevelopment}` : " "}</span>
-          </div>
-          <button className="icon-btn" type="button" aria-label={text.aboutClose} title={text.aboutClose} onClick={onClose}>
-            {icons.close}
+    <Plate labelledBy="about-name" onClose={onClose}>
+      <PlateTop id="about-name" line={info ? `${text.version} ${info.version} · ${info.installed ? text.aboutInstalled : text.aboutDevelopment}` : " "} close={text.aboutClose} onClose={onClose} />
+      <p className="about-what">{text.aboutWhat}</p>
+      <UpdateRow updates={updates} text={text} />
+      <section className="about-system" aria-labelledby="about-system">
+        <div className="about-system-head">
+          <h3 className="label" id="about-system">
+            {text.aboutSystem}
+          </h3>
+          <button className="btn quiet" type="button" disabled={!info} data-state={copied === null ? undefined : copied ? "confirmed" : "error"} onClick={copy}>
+            {copied === null ? icons.copy : <Glyph kind={copied ? "confirmed" : "error"} />}
+            <span>{copied === null ? text.aboutCopy : copied ? text.aboutCopied : text.aboutCopyFailed}</span>
           </button>
-        </header>
-        <p className="about-what">{text.aboutWhat}</p>
-        <UpdateRow updates={updates} text={text} />
-        <section className="about-system" aria-labelledby="about-system">
-          <div className="about-system-head">
-            <h3 className="label" id="about-system">
-              {text.aboutSystem}
-            </h3>
-            <button className="btn quiet" type="button" disabled={!info} data-state={copied === null ? undefined : copied ? "confirmed" : "error"} onClick={copy}>
-              {copied === null ? icons.copy : <Glyph kind={copied ? "confirmed" : "error"} />}
-              <span>{copied === null ? text.aboutCopy : copied ? text.aboutCopied : text.aboutCopyFailed}</span>
-            </button>
+        </div>
+        <dl className="about-rows">
+          <div>
+            <dt>{text.aboutWindows}</dt>
+            <dd>{info ? `${windowsName(info.windows).replace(/^Windows /, "")} · ${info.arch}` : ""}</dd>
           </div>
-          <dl className="about-rows">
+          <div>
+            <dt>{text.aboutEngine}</dt>
+            <dd>{info ? `${info.electron} · Chromium ${info.chrome.split(".")[0]} · Node ${info.node}` : ""}</dd>
+          </div>
+          {computer && (
             <div>
-              <dt>{text.aboutWindows}</dt>
-              <dd>{info ? `${windowsName(info.windows).replace(/^Windows /, "")} · ${info.arch}` : ""}</dd>
+              <dt>{text.aboutComputer}</dt>
+              <dd className="about-plain">{computer}</dd>
             </div>
-            <div>
-              <dt>{text.aboutEngine}</dt>
-              <dd>{info ? `${info.electron} · Chromium ${info.chrome.split(".")[0]} · Node ${info.node}` : ""}</dd>
-            </div>
-            {computer && (
-              <div>
-                <dt>{text.aboutComputer}</dt>
-                <dd className="about-plain">{computer}</dd>
-              </div>
-            )}
-            <div>
-              <dt>{text.aboutData}</dt>
-              <dd title={info?.data}>{info?.data ?? ""}</dd>
-            </div>
-          </dl>
-        </section>
-        <ul className="about-notes">
-          <li>{text.localOnly}</li>
-          <li>{text.writesScope}</li>
-          <li>{text.notYet}</li>
-          <li>
-            {text.aboutLicense}{" "}
-            <button className="about-inline" type="button" onClick={() => void window.api.openAboutLink("license").catch(() => {})}>
-              {text.aboutLicenseLink}
-              {icons.external}
-            </button>
-          </li>
-          <li>{text.aboutThanks}</li>
-        </ul>
-        <footer className="about-foot">
-          <span>{text.aboutBy}</span>
-          <nav className="about-links" aria-label={text.aboutLinks}>
-            <button className="btn quiet" type="button" onClick={() => void window.api.openAboutLink("site").catch(() => {})}>
-              <span>sanguanini.dev</span>
-              {icons.external}
-            </button>
-            <button className="btn quiet" type="button" onClick={() => void window.api.openAboutLink("code").catch(() => {})}>
-              <span>{text.aboutCode}</span>
-              {icons.external}
-            </button>
-          </nav>
-        </footer>
-      </div>
-    </dialog>
+          )}
+          <div>
+            <dt>{text.aboutData}</dt>
+            <dd title={info?.data}>{info?.data ?? ""}</dd>
+          </div>
+        </dl>
+      </section>
+      <ul className="about-notes">
+        <li>{text.localOnly}</li>
+        <li>{text.writesScope}</li>
+        <li>{text.notYet}</li>
+        <li>
+          {text.aboutLicense}{" "}
+          <button className="about-inline" type="button" onClick={() => void window.api.openAboutLink("license").catch(() => {})}>
+            {text.aboutLicenseLink}
+            {icons.external}
+          </button>
+        </li>
+        <li>{text.aboutThanks}</li>
+      </ul>
+      <footer className="about-foot">
+        <span>{text.aboutBy}</span>
+        <nav className="about-links" aria-label={text.aboutLinks}>
+          <button className="btn quiet" type="button" onClick={openFirstUse}>
+            <span>{text.firstTitle}</span>
+          </button>
+          <button className="btn quiet" type="button" onClick={() => void window.api.openAboutLink("site").catch(() => {})}>
+            <span>sanguanini.dev</span>
+            {icons.external}
+          </button>
+          <button className="btn quiet" type="button" onClick={() => void window.api.openAboutLink("code").catch(() => {})}>
+            <span>{text.aboutCode}</span>
+            {icons.external}
+          </button>
+        </nav>
+      </footer>
+    </Plate>
   );
 }
 

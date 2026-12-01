@@ -35,7 +35,6 @@ export interface PortReport {
   portsAt?: number;
 }
 export interface Reading extends PortReport {
-  verifiedSamsungInputs?: true;
   input: number | null;
   /** The whole answer to VCP 0x60, when it carries more than the input's byte. */
   raw?: number;
@@ -98,7 +97,7 @@ export function finishInputRequest(entry: InventoryEntry, input: number, status:
     pendingInput: null,
     stale: false,
     lastInput: input,
-    reading: { ...(entry.reading?.verifiedSamsungInputs ? { verifiedSamsungInputs: true as const } : {}), input, advertised: null, issue: null, at },
+    reading: { input, advertised: null, issue: null, at },
   };
 }
 
@@ -147,26 +146,11 @@ export function vcpInputs(text: string): number[] | null {
   return null;
 }
 
-// The one Samsung tested on the bench answers 15, 27 and 5 for DisplayPort, USB-C and HDMI, whatever its list says
-// (HDMI proven there and back from DisplayPort on 01/12/2026, with the owner watching the screen). USB-C carries
-// DisplayPort: Windows reports it as DisplayPort, or as a USB tunnel over USB4 and Thunderbolt, as on a notebook.
 // Windows' connection types for a screen built into the computer: LVDS, embedded DisplayPort, embedded UDI, internal.
 const builtInConnectors = new Set([6, 11, 13, 0x80000000]);
 /** A notebook's own screen: it has no inputs to switch and does not answer DDC/CI, by design. */
 export function isBuiltIn(target: Pick<DisplayTarget, "connector">) {
   return builtInConnectors.has(target.connector >>> 0);
-}
-
-export const verifiedSamsung = { physical: "SAM:HNMX200072", name: "LS27A600U" } as const;
-const displayPortConnectors = new Set([10, 18]);
-export function isVerifiedSamsungTarget(target: Pick<DisplayTarget, "connector" | "name" | "physical">) {
-  return target.physical === verifiedSamsung.physical && target.name === verifiedSamsung.name && displayPortConnectors.has(target.connector);
-}
-
-/** The inputs proven on that Samsung, in the order its keys show them. */
-export const verifiedSamsungPorts: readonly number[] = [15, 27, 5];
-export function samsungInputLabel(code: number): string | undefined {
-  return code === 15 ? "DisplayPort" : code === 27 ? "USB-C" : code === 5 ? "HDMI" : undefined;
 }
 
 export function inputLabel(code: number, raw = false): string {

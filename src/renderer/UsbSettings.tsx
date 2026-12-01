@@ -209,7 +209,9 @@ export function UsbSettings({ text }: { text: Messages }) {
           {view.last.profile === null ? text.usbLastNone : `${view.last.ran ? text.usbLastRan : text.usbLastNotRan} ${view.last.profile}`}
         </p>
       )}
-      <p className="fine">{text.usbNote}</p>
+      <p className="fine">
+        {text.usbNote} {text.usbNoticeNote}
+      </p>
     </section>
   );
 }

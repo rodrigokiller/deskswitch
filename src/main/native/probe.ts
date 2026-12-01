@@ -1,9 +1,8 @@
 import koffi from "koffi";
 import { setTimeout as wait } from "node:timers/promises";
 import { topology, wide } from "./topology";
-import { destinationInput, inputCode, requestSwitch, verifySwitch, verifiedSamsungReadDelays, type InputDestination, type SwitchStatus } from "../../shared/inputSwitch";
-import { isVerifiedSamsung } from "./verifiedSamsung";
-import { inputReading, inspectInputs, vcpInputs, verifiedSamsungPorts, type InputReadMode, type PortReport, type Reading, type ProbeIssue } from "../../shared/monitor";
+import { declaredReadDelays, declaredWriteWaitMs, inputCode, requestSwitch, verifySwitch, type SwitchStatus } from "../../shared/inputSwitch";
+import { inputReading, inspectInputs, vcpInputs, type InputReadMode, type PortReport, type Reading, type ProbeIssue } from "../../shared/monitor";
 import { measuredLevel, type DdcFeature } from "../../shared/imageLevels";
 
 const user = koffi.load("user32.dll"),
@@ -150,7 +149,6 @@ export function sendInputOnce(handle: unknown, input: number, observer?: NativeO
   return !!call(observer, "SetVCPFeature", () => setVcp(handle, 0x60, input));
 }
 export async function probe(id: string, mode: InputReadMode = "full", name: string | null = null): Promise<Reading> {
-  const verified = mode !== "ports" && isVerifiedSamsung(id);
   const sample = (previous?: Reading) =>
     withMonitor(id, name, unavailable, (handle, sameTarget) => {
       const ports = mode === "current" ? { advertised: null } : previous?.advertised ? previous : readPorts(handle);
@@ -165,38 +163,11 @@ export async function probe(id: string, mode: InputReadMode = "full", name: stri
     await wait(600);
     reading = sample(reading);
   }
-  if (verified && (!reading.issue || reading.issue === "unreachable" || reading.issue === "unknownInput")) reading.verifiedSamsungInputs = true;
   return reading;
 }
-async function switchVerifiedSamsung(id: string, name: string, destination: number): Promise<SwitchStatus> {
-  if (!isVerifiedSamsung(id)) return "missingTarget";
-  let current: number | null = null;
-  for (let i = 0; i < 4 && current === null; i++) {
-    if (i) await wait(750);
-    current = withMonitor(
-      id,
-      name,
-      () => null,
-      (handle, same) => (same() ? inputCode(readInputSteady(handle)) : null),
-    );
-  }
-  if (current === destination) return "alreadyActive";
-  // Sent only from an input this monitor was proven on, read now: never blind.
-  if (current === null || !verifiedSamsungPorts.includes(current)) return "inputUnverified";
-  await wait(1100);
-  if (!isVerifiedSamsung(id)) return "missingTarget";
-  return withMonitor<SwitchStatus>(
-    id,
-    name,
-    () => "missingTarget",
-    (handle, same) => {
-      if (!same()) return "missingTarget";
-      return sendInputOnce(handle, destination) ? "sentUnconfirmed" : "writeFailed";
-    },
-  );
-}
 // A monitor with inputs its owner declared: its own list is not asked. The write goes only from an input among the
-// allowed ones, read now, and is confirmed by reading again like any other.
+// allowed ones, read now: never blind. The sequence is the one proven on the bench Samsung, which is such a monitor:
+// read, wait a moment, open the monitor again, write once, then read until two answers in a row name the destination.
 async function changeOwnInput(id: string, name: string, input: number, allowed: number[]): Promise<SwitchStatus> {
   if (!allowed.includes(input)) return "unsupportedInput";
   let current: number | null = null;
@@ -211,16 +182,20 @@ async function changeOwnInput(id: string, name: string, input: number, allowed: 
   }
   if (current === input) return "alreadyActive";
   if (current === null || !allowed.includes(current)) return "inputUnverified";
-  const sent = withMonitor<SwitchStatus>(
+  await wait(declaredWriteWaitMs);
+  return withMonitor<SwitchStatus>(
     id,
     name,
     () => "missingTarget",
     (handle, same) => {
       if (!same()) return "missingTarget";
-      pause(writeGapMs);
       return sendInputOnce(handle, input) ? "sentUnconfirmed" : "writeFailed";
     },
   );
+}
+/** One switch: among the declared inputs when the owner gave any (`allowed`), by the monitor's own list otherwise. */
+export async function changeInput(id: string, name: string, input: number, allowed?: number[]): Promise<SwitchStatus> {
+  const sent = allowed ? await changeOwnInput(id, name, input, allowed) : await switchAdvertisedInput(id, name, input);
   if (sent !== "sentUnconfirmed") return sent;
   return verifySwitch(
     input,
@@ -236,30 +211,8 @@ async function changeOwnInput(id: string, name: string, input: number, allowed: 
         },
       ),
     wait,
-  );
-}
-export async function changeInput(id: string, name: string, input: InputDestination, allowed?: number[]): Promise<SwitchStatus> {
-  if (typeof input === "number" && allowed) return changeOwnInput(id, name, input, allowed);
-  const verified = typeof input !== "number";
-  const expected = destinationInput(input);
-  const sent = verified ? await switchVerifiedSamsung(id, name, expected) : await switchAdvertisedInput(id, name, input);
-  if (sent !== "sentUnconfirmed") return sent;
-  return verifySwitch(
-    expected,
-    () =>
-      withMonitor<number | null | "missingTarget">(
-        id,
-        name,
-        () => "missingTarget",
-        (handle, sameTarget) => {
-          if (!sameTarget()) return "missingTarget";
-          const value = readInputSteady(handle);
-          return sameTarget() ? value : "missingTarget";
-        },
-      ),
-    wait,
-    verified ? verifiedSamsungReadDelays : undefined,
-    verified,
+    allowed ? declaredReadDelays : undefined,
+    !!allowed,
   );
 }
 

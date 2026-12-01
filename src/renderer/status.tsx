@@ -15,7 +15,7 @@ export function communication(entry: InventoryEntry, probing: boolean, text: Mes
   if (entry.stale && entry.reading) return { kind: "stale", label: text.lastKnown };
   if (!entry.reading) return { kind: "unknown", label: text.notRead };
   // The monitor answered, but with a value that does not name a port it advertised.
-  if (entry.reading.issue === "unknownInput" || (!entry.reading.issue && !!entryInputs(entry).issue && !entry.reading.verifiedSamsungInputs)) return { kind: "unknown", label: text.readReceived };
+  if (entry.reading.issue === "unknownInput" || (!entry.reading.issue && !!entryInputs(entry).issue)) return { kind: "unknown", label: text.readReceived };
   if (entry.reading.issue) return { kind: "error", label: text.readFailed };
   return { kind: "confirmed", label: text.confirmed };
 }
@@ -23,7 +23,7 @@ export function communication(entry: InventoryEntry, probing: boolean, text: Mes
 export function inputState(entry: InventoryEntry): StateKind {
   if (isBuiltIn(entry.target)) return "unavailable";
   if (entry.pendingInput !== null) return "running";
-  if ((entryInputs(entry).issue && !entry.reading?.verifiedSamsungInputs) || entry.lastInput === null) return "unknown";
+  if (entryInputs(entry).issue || entry.lastInput === null) return "unknown";
   return entry.stale || !entry.online || entry.reading?.input == null || entry.reading.issue ? "stale" : "confirmed";
 }
 // Confirmed by readback, sent without confirmation, failed, or never sent.

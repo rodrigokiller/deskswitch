@@ -90,7 +90,4 @@ test("with declared inputs, a monitor's keys and gate follow them and not its co
   // After the monitor's list instead of in its place.
   const added = withReading(reconcile([], [target({ own: { ...own, replace: false } })])[0]!, inputReading(15, [15, 17], 1));
   assert.deepEqual(entryInputs(added).ports, [15, 17, 6, 27]);
-  // The bench Samsung keeps its own proven path.
-  const samsung = withReading(declared, { ...inputReading(27, [1, 3], 4), verifiedSamsungInputs: true });
-  assert.equal(entryInputs(samsung).own, undefined);
 });

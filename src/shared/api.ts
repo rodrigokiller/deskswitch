@@ -3,7 +3,7 @@ import type { InputProfile, ProfileAwakeMode, ProfileListing } from "./profiles"
 import type { ImportPick, ImportResult, ProfileOffer } from "./profileImport";
 import type { MonitorAlias } from "./monitorAlias";
 import type { InputComputer } from "./inputComputer";
-import type { SwitchStatus, InputDestination } from "./inputSwitch";
+import type { SwitchStatus } from "./inputSwitch";
 import type { OwnInputs } from "./monitorInputs";
 import type { UsbDevice, UsbSettings, UsbView } from "./usbFollow";
 import type { UpdateStatus } from "./update";
@@ -50,7 +50,14 @@ export const inputsChannels = { save: "monitorInputs:save" } as const;
 export const usbChannels = { view: "usb:view", set: "usb:set", devices: "usb:devices", changed: "usb:changed" } as const;
 export const quickChannels = { size: "quick:size", hide: "quick:hide", openMain: "quick:openMain", shown: "quick:shown", switch: "quick:switch" } as const;
 export const awakeChannels = { view: "awake:view", set: "awake:set", update: "awake:update", changed: "awake:changed", programs: "awake:programs" } as const;
-export const preferenceChannels = { get: "preferences:get", set: "preferences:set", changed: "preferences:changed", shortcut: "preferences:shortcut", pause: "shortcuts:pause" } as const;
+export const preferenceChannels = {
+  get: "preferences:get",
+  set: "preferences:set",
+  changed: "preferences:changed",
+  shortcut: "preferences:shortcut",
+  pause: "shortcuts:pause",
+  firstUse: "preferences:firstUseSeen",
+} as const;
 export const pictureChannels = { read: "picture:read", set: "picture:set" } as const;
 export const inputChannels = { view: "input:view", set: "input:set", changed: "input:changed" } as const;
 export const lockChannels = { view: "lock:view", install: "lock:install", remove: "lock:remove", changed: "lock:changed" } as const;
@@ -71,11 +78,16 @@ export interface KnownDisplay {
   target: DisplayTarget;
   input: number | null;
   mappingIssue: boolean;
-  verifiedSamsungInputs?: true;
-  /** Inputs this computer may switch to on it: the verified Samsung pair, or the advertised list. */
+  /** Inputs this computer may switch to on it: the ones its owner declared, or the advertised list. */
   ports: number[];
   /** Windows changed the displays and the monitor was not listed again yet: nothing here may be switched. */
   stale?: true;
+}
+/** A profile the main window is asked to apply from outside it. */
+export interface ProfileRequest {
+  id: string;
+  /** Nobody asked just now (a set hour, the USB switch): the window stays on the page it is on. */
+  own?: true;
 }
 /** How a profile ended when something other than the main window asked for it (the quick panel or the tray). */
 export interface ProfileOutcome {
@@ -111,6 +123,8 @@ export interface PreferenceView extends Preferences {
   shortcuts: AppShortcuts;
   /** Actions whose combination Windows refused (another app holds it). */
   refusedShortcuts: AppShortcutAction[];
+  /** The first-use guide was never closed on this computer: the window opens with it. */
+  firstUse: boolean;
 }
 /** Keep awake set here and, with "All", on each connected paired computer that answered. */
 export interface AwakeChange {
@@ -133,7 +147,7 @@ export interface DeskSwitchApi {
   listProfiles(): Promise<ProfileListing>;
   saveProfile(profile: InputProfile): Promise<ProfileListing>;
   removeProfile(id: string): Promise<ProfileListing>;
-  onProfileActivate(callback: (id: string) => void): () => void;
+  onProfileActivate(callback: (request: ProfileRequest) => void): () => void;
   runProfile(id: string): Promise<boolean>;
   reportProfile(outcome: ProfileOutcome): Promise<void>;
   onProfileOutcome(callback: (outcome: ProfileOutcome) => void): () => void;
@@ -151,7 +165,7 @@ export interface DeskSwitchApi {
   openAboutLink(link: AboutLink): Promise<void>;
   listDisplays(): Promise<DisplayTarget[]>;
   readInput(id: string, mode?: InputReadMode): Promise<Reading>;
-  switchInput(id: string, name: string, input: InputDestination): Promise<SwitchStatus>;
+  switchInput(id: string, name: string, input: number): Promise<SwitchStatus>;
   onTopologyChanged(callback: () => void): () => void;
   /** Declares the inputs of a monitor whose own list is wrong or missing (null removes them); the listed monitors come back with them. */
   saveMonitorInputs(path: string, name: string, inputs: OwnInputs | null): Promise<DisplayTarget[]>;
@@ -187,6 +201,8 @@ export interface DeskSwitchApi {
   /** While the owner records a combination, every global shortcut steps aside so the keys reach the page. */
   pauseShortcuts(paused: boolean): Promise<void>;
   onPreferences(callback: (view: PreferenceView) => void): () => void;
+  /** The first-use guide was closed: it does not open by itself again on this computer. */
+  firstUseSeen(): Promise<void>;
   getAwake(): Promise<AwakeView>;
   setAwake(manual: AwakeManual, everyone: boolean): Promise<AwakeChange>;
   updateAwake(patch: AwakePatch): Promise<AwakeView>;

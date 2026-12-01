@@ -1,20 +1,5 @@
 import type { Reading } from "./monitor";
 
-export type VerifiedDestination = "verified-dp" | "verified-usbc" | "verified-hdmi";
-export type InputDestination = number | VerifiedDestination;
-const verifiedCodes: Record<VerifiedDestination, number> = { "verified-dp": 15, "verified-usbc": 27, "verified-hdmi": 5 };
-
-export function samsungDestination(input: number): VerifiedDestination | undefined {
-  return input === 15 ? "verified-dp" : input === 27 ? "verified-usbc" : input === 5 ? "verified-hdmi" : undefined;
-}
-export function isVerifiedDestination(value: unknown): value is VerifiedDestination {
-  return typeof value === "string" && Object.hasOwn(verifiedCodes, value);
-}
-/** The input code a destination means. */
-export function destinationInput(destination: InputDestination): number {
-  return typeof destination === "number" ? destination : verifiedCodes[destination];
-}
-
 export type InputMappingIssue = "inputConflict" | "inputUnverified";
 export type SwitchStatus =
   | "alreadyActive"
@@ -29,8 +14,13 @@ export type SwitchStatus =
   | "missingTarget"
   | "writeFailed";
 const readDelays = [5000, 2500, 2500] as const;
-export const verifiedSamsungReadDelays = [1500, 2500, 3500, 3500, 2000, 2000, 2500, 2500] as const;
 export const verificationWaitMs = readDelays.reduce((total, delay) => total + delay, 0);
+// A switch among declared inputs follows the sequence proven on the bench Samsung, a monitor whose list is wrong and
+// that drops answers while it changes: the write waits a moment after the reading, and the readings that confirm it
+// start sooner, go on for longer and forgive the ones that do not come.
+export const declaredWriteWaitMs = 1100;
+export const declaredReadDelays = [1500, 2500, 3500, 3500, 2000, 2000, 2500, 2500] as const;
+export const declaredWaitMs = declaredWriteWaitMs + declaredReadDelays.reduce((total, delay) => total + delay, 0);
 
 /** The input a monitor names in its answer to VCP 0x60: the low byte. The standard gives the input one byte, and
  * some monitors fill the high byte with something else; read whole, their answer would name no input at all. */

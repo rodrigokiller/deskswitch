@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { destinationInput, isVerifiedDestination, requestSwitch, samsungDestination, validInput, verificationWaitMs, verifySwitch } from "./inputSwitch";
+import { declaredReadDelays, declaredWaitMs, requestSwitch, validInput, verificationWaitMs, verifySwitch } from "./inputSwitch";
 import { inputReading, type Reading } from "./monitor";
 
 const reading: Reading = { input: 17, advertised: [15, 17], at: 1, issue: null };
@@ -147,7 +147,40 @@ test("a failed capability read never authorizes switching to a guessed port", ()
   );
 });
 
-test("Samsung readback tolerates missing responses without confirming across a different input", async () => {
+test("a switch among declared inputs is read sooner and for longer than one by the monitor's list", async () => {
+  // Two answers in a row on the destination confirm it at 4 s, where the monitor's own list waits 7.5 s.
+  let time = 0;
+  const answers: (number | null)[] = [27, 27];
+  const status = await verifySwitch(
+    27,
+    () => answers.shift() ?? null,
+    async (delay) => {
+      time += delay;
+    },
+    declaredReadDelays,
+    true,
+  );
+  assert.equal(status, "switchConfirmed");
+  assert.equal(time, 4000);
+  // A monitor that stops answering is waited for through every reading, and the write is still never repeated.
+  time = 0;
+  assert.equal(
+    await verifySwitch(
+      27,
+      () => null,
+      async (delay) => {
+        time += delay;
+      },
+      declaredReadDelays,
+      true,
+    ),
+    "sentUnconfirmed",
+  );
+  assert.equal(time + 1100, declaredWaitMs);
+  assert.ok(declaredWaitMs > verificationWaitMs);
+});
+
+test("declared readback tolerates missing responses without confirming across a different input", async () => {
   for (const [samples, expected] of [
     [[27, null, 27], "switchConfirmed"],
     [[27, 15, 27], "sentUnconfirmed"],
@@ -165,14 +198,6 @@ test("Samsung readback tolerates missing responses without confirming across a d
       expected,
     );
   }
-});
-
-test("the bench Samsung's proven inputs have their own destinations, and nothing else does", () => {
-  assert.deepEqual([15, 27, 5].map(samsungDestination), ["verified-dp", "verified-usbc", "verified-hdmi"]);
-  assert.deepEqual([17, 6, 1, 3].map(samsungDestination), [undefined, undefined, undefined, undefined]);
-  assert.deepEqual((["verified-dp", "verified-usbc", "verified-hdmi", 18] as const).map(destinationInput), [15, 27, 5, 18]);
-  assert.equal(isVerifiedDestination("verified-hdmi"), true);
-  for (const value of ["verified-vga", "toString", 5, null]) assert.equal(isVerifiedDestination(value), false);
 });
 
 test("a switch is confirmed by the low byte of what the monitor answers", async () => {

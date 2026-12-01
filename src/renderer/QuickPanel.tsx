@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { dictionaries, quietMessages, resolveLocale } from "../shared/locale";
-import { inputLabel, samsungInputLabel } from "../shared/monitor";
+import { inputLabel } from "../shared/monitor";
 import { ownLabel } from "../shared/monitorInputs";
 import { computerForInput } from "../shared/inputComputer";
 import { listedProfiles, type InputProfile } from "../shared/profiles";
@@ -92,12 +92,9 @@ export function QuickPanel() {
 
   // With keys, the lit key says the port and the name beside it only the computer; without them, both in words.
   const monitors = (known ?? []).map((item, index): BoardMonitor => {
-    const port =
-      item.input === null
-        ? undefined
-        : (item.verifiedSamsungInputs && samsungInputLabel(item.input)) || (!item.verifiedSamsungInputs && ownLabel(item.target.own, item.input)) || inputLabel(item.input, item.mappingIssue);
+    const port = item.input === null ? undefined : ownLabel(item.target.own, item.input) || inputLabel(item.input, item.mappingIssue);
     const computer = item.input === null ? undefined : computerForInput(item.target, item.input, assignments);
-    const keys = item.ports.length > 0 && (!item.mappingIssue || !!item.verifiedSamsungInputs);
+    const keys = item.ports.length > 0 && !item.mappingIssue;
     return {
       id: item.target.id,
       name: item.target.name,

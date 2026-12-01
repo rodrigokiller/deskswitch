@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { verifiedSamsungPorts, type InventoryEntry } from "../shared/monitor";
+import type { InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
 import { entryInputs, unseenInput } from "../shared/monitorInputs";
 import type { Assignment } from "../shared/profiles";
@@ -8,11 +8,11 @@ import { computerForInput } from "../shared/inputComputer";
 import { useInputComputerAssignments } from "./InputComputerAssignments";
 import { useComputerDisplay } from "./ComputerDisplay";
 import { Glyph } from "./status";
-import { ordinal, portName, staleList, verifiedPorts, unnamed as unnamedScreen } from "./format";
+import { ordinal, portName, staleList, unnamed as unnamedScreen } from "./format";
 
 // Input keys of one target, as on the source menu of a monitor. One click sends one switch request.
 // Ports come from the last list the monitor advertised; a dashed key marks a list that is not fresh.
-// The verified Samsung is the exception: its keys are the two inputs proven on the bench, whatever its list says.
+// A monitor with inputs its owner declared shows those, whatever its list says.
 // The computer behind each input can label the key (Settings → Computers on screens). In two-line keys, every key of
 // the monitor grows together so the row stays even; collapsed unnamed inputs wait behind a +N key, never the current one.
 // Once a monitor has one input named, its other inputs carry a small amber dot until they are named too.
@@ -36,15 +36,14 @@ export function InputKeys({
   const { assignments } = useInputComputerAssignments();
   const { display } = useComputerDisplay();
   const [expanded, setExpanded] = useState(false);
-  const verified = verifiedPorts(entry);
   // The owner's inputs, when the monitor has any, stand for its list: here and in what may be switched.
   const fixed = entryInputs(entry);
-  const ports = verified ? [...verifiedSamsungPorts] : fixed.ports;
-  const cached = verified || fixed.own ? entry.stale || !entry.online : staleList(entry);
+  const ports = fixed.ports;
+  const cached = fixed.own ? entry.stale || !entry.online : staleList(entry);
   const unavailable = !entry.online || !target.pathKnown || reading?.issue === "ambiguous" || reading?.issue === "changed" || reading?.issue === "noPhysical";
   const name = `${ordinal(index)} · ${names.forTarget(target) || unnamedScreen(target, text)}`;
   // Without a reading that matches the advertised list, codes cannot be tied to ports: no keys at all.
-  if (fixed.issue && !verified) return <p className={compact ? "tile-note" : "tile-note wide"}>{text.unmappedPorts}</p>;
+  if (fixed.issue) return <p className={compact ? "tile-note" : "tile-note wide"}>{text.unmappedPorts}</p>;
   if (!ports.length) {
     if (compact) return null;
     return (

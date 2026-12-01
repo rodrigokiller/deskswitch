@@ -60,7 +60,8 @@ export async function testOwnInputs(page, capture) {
   assert.deepEqual(await keys.allTextContents(), ["DisplayPort", "USB-C"]);
   assert.equal(await keys.nth(0).getAttribute("data-current"), "true");
   assert.equal(await keys.nth(1).getAttribute("data-manual"), "true");
-  assert.deepEqual(await tile.locator(".tile-keys .key").allTextContents(), ["DisplayPort", "USB-C"]);
+  // On the map, where room is short, DisplayPort is written DP, as in the app's own names.
+  assert.deepEqual(await tile.locator(".tile-keys .key").allTextContents(), ["DP", "USB-C"]);
   await inspector.locator(".readout-value").getByText("DisplayPort", { exact: true }).waitFor();
   await inspector.locator(".readout-main").getByText("0x06", { exact: true }).waitFor();
   assert.equal(await inspector.locator(".notice.warn").count(), 0);

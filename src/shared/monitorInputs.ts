@@ -95,11 +95,10 @@ export function markSeen<Entry extends OwnInputs>(own: Entry, code: number, at: 
   return { ...own, inputs: own.inputs.map((item) => (item === input ? { ...item, seenAt: at } : item)) };
 }
 
-/** What a monitor's keys and gates go by: the owner's inputs when it has any, its own evidence otherwise. The bench
- * Samsung keeps its own path, proven before any of this. */
+/** What a monitor's keys and gates go by: the owner's inputs when it has any, its own evidence otherwise. */
 export function entryInputs(entry: Pick<InventoryEntry, "target" | "lastPorts" | "mappingIssue" | "reading">): { ports: number[]; issue: InputMappingIssue | null; own: OwnInputs | undefined } {
   const own = entry.target.own;
-  if (!own || entry.reading?.verifiedSamsungInputs) return { ports: entry.lastPorts, issue: entry.mappingIssue, own: undefined };
+  if (!own) return { ports: entry.lastPorts, issue: entry.mappingIssue, own: undefined };
   const ports = effectivePorts(own, entry.lastPorts);
   const read = entry.reading && !entry.reading.issue && validInput(entry.reading.input) ? entry.reading.input : null;
   // On an input nobody declared, nothing is sent: the owner adds it first.

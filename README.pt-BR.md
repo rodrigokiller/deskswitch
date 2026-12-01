@@ -20,7 +20,7 @@ Entre computadores, tudo opcional e desligado até você ligar:
 
 - **Sincronização.** Pareie o DeskSwitch de dois ou mais computadores com um código de seis dígitos. Um mostra os monitores do outro e pode trocar uma entrada por ele. Só na rede local, em sessões cifradas.
 - **Teclado e mouse.** Use o teclado e o mouse de um computador no outro: o cursor passa pela borda de uma tela que mostra o outro computador naquele momento. Um serviço opcional do Windows permite alcançar a tela de bloqueio.
-- **Switch USB.** Com um switch USB comum, de botão, o DeskSwitch percebe o teclado chegando a este computador ou saindo dele e aplica um perfil, para as telas acompanharem o switch. Também diz se há uma placa [DeskHop](https://github.com/hrvach/deskhop) ligada.
+- **Switch USB.** Com um switch USB comum, de botão, o DeskSwitch percebe o teclado chegando a este computador ou saindo dele e aplica um perfil, para as telas acompanharem o switch, e avisa perto do relógio. Também diz se há uma placa [DeskHop](https://github.com/hrvach/deskhop) ligada.
 - **Área de transferência.** Copie num computador e cole no outro: texto, texto formatado e imagens. Cópias marcadas como privadas, como as senhas de um gerenciador de senhas, nunca saem do computador.
 - **Manter acordado.** Segure este computador, ou todos os pareados, acordado por um tempo, até um horário ou em horários marcados.
 
@@ -40,7 +40,7 @@ A interface existe em português do Brasil e em inglês, nos temas claro e escur
 - Windows 11, x64. Também roda no Windows 11 ARM, por emulação.
 - Monitores com o DDC/CI ligado no menu deles, conectados por DisplayPort, HDMI ou USB-C. A tela de um notebook não tem DDC/CI: ela aparece no mapa sem teclas de entrada.
 - É usado todos os dias com um ASUS TUF Gaming VG279QM, um Samsung S27A600U (LS27A600U) e um Iiyama G2730HSU. Outros monitores devem funcionar quando anunciam as entradas corretamente, mas não foram testados.
-- Um monitor que anuncia a lista errada, incompleta ou nenhuma pode ter as entradas definidas por você: o lápis de **Trocar entrada** pega cada código de uma leitura do monitor, ou digitado, e dá um nome a ele. O Samsung acima é um monitor assim; o DeskSwitch ainda trata essa unidade pelo número de série, com códigos comprovados em bancada.
+- Um monitor que anuncia a lista errada, incompleta ou nenhuma pode ter as entradas definidas por você: o lápis de **Trocar entrada** pega cada código de uma leitura do monitor, ou digitado, e dá um nome a ele. O Samsung acima é um monitor assim: o exemplar testado já chega com as três entradas comprovadas em bancada preenchidas.
 - Alguns monitores, entre eles vários modelos da LG, só trocam de entrada por um comando próprio do fabricante. Esses ainda não são atendidos.
 
 ## Instalar
@@ -53,13 +53,14 @@ Perfis, nomes e preferências ficam em `%APPDATA%\DeskSwitch`.
 
 ## Como usar
 
-1. **Monitores** abre com o mapa. Escolha uma tela no mapa ou pelo número; o painel ao lado mostra o que ela informa. Clique numa tecla de entrada, na tela ou no painel, para trocar.
-2. Use o lápis de **Computadores por entrada** para dizer qual computador está em cada entrada. Use o lápis ao lado do nome do monitor para dar à tela um nome seu.
-3. O ícone de controles do painel abre **Imagem**: brilho, contraste e brilho SDR.
-4. Em **Perfis**, crie um perfil e escolha, para cada monitor, a entrada e os níveis de imagem. Dê um atalho ou um horário, se quiser. **Importar** copia perfis de um computador pareado.
-5. O ícone perto do relógio abre o painel rápido. O botão direito nele lista os perfis.
-6. Em **Configurações → Sincronização**, ligue a Sincronização nos dois computadores, clique em **Parear** e confirme os mesmos seis dígitos nas duas telas.
-7. Com os computadores pareados, ligue **Teclado e mouse** e **Área de transferência** nas Configurações, escolhendo em cada computador se ele envia, recebe ou os dois. `Ctrl+Alt+Shift+Home` encerra o Teclado e mouse a partir de qualquer um dos dois e traz as telas para o computador em que você apertar.
+1. Na primeira vez, um guia mostra o que foi encontrado: os monitores que respondem, com as entradas, e os que não responderam, com o que fazer. Ele continua em **Sobre → Primeiro uso**.
+2. **Monitores** abre com o mapa. Escolha uma tela no mapa ou pelo número; o painel ao lado mostra o que ela informa. Clique numa tecla de entrada, na tela ou no painel, para trocar.
+3. Use o lápis de **Computadores por entrada** para dizer qual computador está em cada entrada. Use o lápis ao lado do nome do monitor para dar à tela um nome seu.
+4. O ícone de controles do painel abre **Imagem**: brilho, contraste e brilho SDR.
+5. Em **Perfis**, crie um perfil e escolha, para cada monitor, a entrada e os níveis de imagem. Dê um atalho ou um horário, se quiser. **Importar** copia perfis de um computador pareado.
+6. O ícone perto do relógio abre o painel rápido. O botão direito nele lista os perfis.
+7. Em **Configurações → Sincronização**, ligue a Sincronização nos dois computadores, clique em **Parear** e confirme os mesmos seis dígitos nas duas telas.
+8. Com os computadores pareados, ligue **Teclado e mouse** e **Área de transferência** nas Configurações, escolhendo em cada computador se ele envia, recebe ou os dois. `Ctrl+Alt+Shift+Home` encerra o Teclado e mouse a partir de qualquer um dos dois e traz as telas para o computador em que você apertar.
 
 O passo a passo de cada parte está no [guia de uso](docs/guia.pt-BR.md).
 
@@ -72,7 +73,7 @@ O passo a passo de cada parte está no [guia de uso](docs/guia.pt-BR.md).
 - O Teclado e mouse usa ganchos de baixo nível no computador que envia e `SendInput` no que recebe. O serviço opcional da tela de bloqueio é um programa pequeno em C#, em [service/](service/), que roda como LocalSystem e só reproduz teclado e mouse enquanto a tela de bloqueio está aparecendo.
 - As regras que não dependem do Electron nem do DOM ficam em `src/shared`, com os testes ao lado.
 
-As regras do produto estão em [PRODUCT.md](PRODUCT.md) e a linguagem visual em [DESIGN.md](DESIGN.md).
+As regras do produto estão em [PRODUCT.md](PRODUCT.md) e a linguagem visual em [DESIGN.md](DESIGN.md). O estudo de um hardware próprio para o teclado e o mouse está em [docs/hardware.pt-BR.md](docs/hardware.pt-BR.md).
 
 ## Compilar a partir do código
 

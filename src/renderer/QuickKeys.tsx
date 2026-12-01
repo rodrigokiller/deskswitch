@@ -13,8 +13,7 @@ export function knownEntry(item: KnownDisplay, pendingInput: number | null): Inv
     target: item.target,
     online: true,
     stale: !!item.stale,
-    reading:
-      item.input === null && !item.verifiedSamsungInputs ? null : { input: item.input, advertised: null, issue: null, at: 0, ...(item.verifiedSamsungInputs ? { verifiedSamsungInputs: true } : {}) },
+    reading: item.input === null ? null : { input: item.input, advertised: null, issue: null, at: 0 },
     lastPorts: item.ports,
     // The list is a saved or read one, never a guess: the keys are solid.
     portsAt: 0,

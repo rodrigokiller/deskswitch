@@ -80,16 +80,33 @@ export async function testUsbFollow(page, capture) {
   await until(page, `(${wide})().then((input) => input === 17)`);
   await until(page, () => window.api.getUsb().then((view) => view.last?.way === "arrived" && view.last.profile === "USB aqui" && view.last.ran));
   await until(page, `(${wide})().then((input) => input === 16)`);
+  // Nobody asked just now: the window stays on this page, and the bottom bar says how the profile ended.
   await page
-    .locator(".results")
-    .getByText(/^USB (aqui|fora)$/)
-    .first()
+    .locator(".tab[aria-current=page]")
+    .getByText(/^(Configurações|Settings)$/)
     .waitFor();
+  await usb.waitFor();
+  const said = page.locator(".status-left .status-key");
+  await said.getByText(/^(Perfil|Profile) USB (aqui|fora) (aplicado|applied)$/).waitFor();
+  assert.equal(await said.locator('.state[data-state="confirmed"]').count(), 1);
+  await capture("profile-own");
 
   // With no profile to apply the switch only moves keyboard and mouse: the page tells where they are and what the last
   // press did. The stand-in keeps pressing, so either side may be showing.
   await page.evaluate(() => window.api.setUsb({ arrive: null, leave: null }));
   await page.waitForTimeout(1500);
+  // A click on what the bar says leads to the result on the Monitors page.
+  await said.click();
+  await page
+    .locator(".tab[aria-current=page]")
+    .getByText(/^(Monitores|Monitors)$/)
+    .waitFor();
+  await page
+    .locator(".results")
+    .getByText(/^USB (aqui|fora)$/)
+    .first()
+    .waitFor();
+  assert.equal(await said.count(), 0);
   await openUsb();
   await usb.getByText(/^(Teclado e mouse (neste|em outro) computador|Keyboard and mouse on (this|another) computer), (desde|since) \d\d:\d\d/).waitFor();
   await usb.getByText(/^(Saiu às|Left at|Chegou às|Arrived at) \d\d:\d\d/).waitFor();

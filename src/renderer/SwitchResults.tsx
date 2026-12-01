@@ -1,4 +1,4 @@
-import { samsungInputLabel, type InventoryEntry } from "../shared/monitor";
+import type { InventoryEntry } from "../shared/monitor";
 import { ownLabel } from "../shared/monitorInputs";
 import type { Messages } from "../shared/locale";
 import { assignmentInputLabel, hasInput, type Assignment } from "../shared/profiles";
@@ -24,7 +24,7 @@ export interface LevelOutcome {
 }
 // Level states are written to follow "Brightness:"; standing alone in a column they start with a capital.
 const sentence = (value: string) => value.charAt(0).toLocaleUpperCase() + value.slice(1);
-export type SwitchResult = Assignment & { status?: SwitchStatus; levelResults?: LevelOutcome[]; verifiedSamsung?: boolean; ordinal?: number };
+export type SwitchResult = Assignment & { status?: SwitchStatus; levelResults?: LevelOutcome[]; ordinal?: number };
 
 // One row per target of a batch, and one per picture level under it: each change is confirmed, unconfirmed or not
 // sent on its own. A profile's Keep awake follows, one row per computer.
@@ -59,9 +59,7 @@ export function SwitchResults({
             {hasInput(result) && result.status && (
               <>
                 <span className="result-input">
-                  {(result.verifiedSamsung && samsungInputLabel(result.input)) ||
-                    ownLabel(entries.find((entry) => entry.target.id === result.path && entry.target.name === result.name)?.target.own, result.input) ||
-                    assignmentInputLabel(result, entries)}
+                  {ownLabel(entries.find((entry) => entry.target.id === result.path && entry.target.name === result.name)?.target.own, result.input) || assignmentInputLabel(result, entries)}
                 </span>
                 <State kind={switchState(result.status)}>{text[result.status]}</State>
               </>

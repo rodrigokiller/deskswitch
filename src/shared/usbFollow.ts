@@ -67,6 +67,20 @@ export function usbDevices(instances: { id: string; name: string }[]): UsbDevice
   return [...found].map(([key, name]) => ({ key, name })).sort((a, b) => (a.name || a.key).localeCompare(b.name || b.key));
 }
 
+/** The notice by the clock once a profile the switch asked for has ended: where keyboard and mouse are now, and how
+ * the profile went. `busy` is a window that never got to start it. */
+export function usbNotice(
+  text: Record<"usbHere" | "usbAway" | "usbNoticeDone" | "usbNoticePartial" | "usbNoticeBusy", string>,
+  way: "arrived" | "left",
+  outcome: { name: string; confirmed: number; total: number; busy?: boolean },
+): { title: string; body: string } {
+  const line = outcome.busy ? text.usbNoticeBusy : outcome.confirmed === outcome.total ? text.usbNoticeDone : text.usbNoticePartial;
+  return {
+    title: way === "arrived" ? text.usbHere : text.usbAway,
+    body: line.replaceAll("{name}", outcome.name).replaceAll("{confirmed}", String(outcome.confirmed)).replaceAll("{total}", String(outcome.total)),
+  };
+}
+
 /** What the follower holds of the device: where it is taken to be, a change still waiting to hold, and until when
  * changes are only noted (the app just started, the computer just woke: USB devices come and go by themselves then). */
 export interface Presence {

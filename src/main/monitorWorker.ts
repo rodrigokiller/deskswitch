@@ -1,8 +1,8 @@
 import type { DisplayTarget, InputReadMode, Reading } from "../shared/monitor";
 
-import type { SwitchStatus, InputDestination } from "../shared/inputSwitch";
+import type { SwitchStatus } from "../shared/inputSwitch";
 /** `allowed`: the inputs the owner declared for the monitor; given, the switch goes by them and not by its own list. */
-export type SwitchJob = { action: "switch"; id: string; name: string; input: InputDestination; allowed?: number[] };
+export type SwitchJob = { action: "switch"; id: string; name: string; input: number; allowed?: number[] };
 export type ProbeJob = { action: "probe"; id: string; name: string; mode: InputReadMode };
 export type Job = { action: "list" } | ProbeJob | SwitchJob;
 export type JobValue = DisplayTarget[] | Reading | SwitchStatus;

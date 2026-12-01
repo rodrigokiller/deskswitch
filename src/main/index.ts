@@ -24,6 +24,7 @@ import {
   type PreferenceView,
   type ProfileAwakeResult,
   type ProfileOutcome,
+  type ProfileRequest,
 } from "../shared/api";
 import { dictionaries, quietMessages, resolveLocale } from "../shared/locale";
 import { SyncService } from "./sync/service";
@@ -47,8 +48,9 @@ import { MonitorService } from "./monitorService";
 import { MonitorPortCache } from "./monitorPortCache";
 import { InputComputerStore } from "./inputComputerStore";
 import { MonitorInputStore } from "./monitorInputStore";
-import { inputsFor, markSeen, ownInputs, ownLabel } from "../shared/monitorInputs";
-import { isVerifiedDestination, samsungDestination, validInput, type SwitchStatus } from "../shared/inputSwitch";
+import { inputsFor, markSeen, ownInputs, ownLabel, withInputs } from "../shared/monitorInputs";
+import { provenSeeds } from "../shared/provenInputs";
+import { validInput, type SwitchStatus } from "../shared/inputSwitch";
 import type { DisplayTarget } from "../shared/monitor";
 import { Displays } from "./displays";
 import { Handlers, Pages, both, mainOnly, pageUrl } from "./pages";
@@ -65,10 +67,11 @@ import { ProcessCapture, RecordedInject, ScriptedCapture } from "./inputCapture"
 import { ClipboardService } from "./clipboard";
 import { ProcessClipboard, ScriptedClipboard } from "./clipboardSystem";
 import { UsbFollow } from "./usbFollow";
+import { usbNotice } from "../shared/usbFollow";
 import { ProcessUsb, ScriptedUsb } from "./usbSystem";
 import { followTarget, rivalsRunning, type Portal, type ScreenRect } from "../shared/input";
 import { defaultComeback, isComebackMode, type ComebackView } from "../shared/comeback";
-import { inputLabel, isBuiltIn, samsungInputLabel } from "../shared/monitor";
+import { inputLabel, isBuiltIn } from "../shared/monitor";
 
 // The bar itself is painted by the renderer; the overlay only draws the window buttons over it.
 const overlay = (dark: boolean) => ({ height: 40, color: "#00000000", symbolColor: dark ? "#edebe7" : "#2a2826" });
@@ -113,6 +116,8 @@ async function start() {
     openAtLogin: false,
     comeback: defaultComeback,
     trayHintShown: !!profile,
+    // Nor the first-use guide over what a test is looking at, unless the test is about it.
+    firstUseShown: !!profile && process.env.DESKSWITCH_TEST_FIRST_USE !== "1",
     shortcuts: { ...defaultAppShortcuts },
   });
   await preferences.load();
@@ -218,12 +223,10 @@ async function start() {
     process.env.DESKSWITCH_SYNC_NAME,
   );
 
-  // A switch asked from outside the main window (a paired computer, the quick panel): the same path as a key there,
-  // the verified Samsung pair included. The main window shows the result as if its own key had done it, and an
-  // unconfirmed result is read again once.
+  // A switch asked from outside the main window (a paired computer, the quick panel): the same path as a key there.
+  // The main window shows the result as if its own key had done it, and an unconfirmed result is read again once.
   async function switchHere(display: DisplayTarget, input: number): Promise<SwitchStatus> {
-    const history = displays.history(display);
-    const status = await displays.switchTarget(display.id, display.name, (history?.verifiedSamsungInputs && samsungDestination(input)) || input);
+    const status = await displays.switchTarget(display.id, display.name, input);
     pages.send("main", displayChannels.remote, { id: display.id, input, status });
     if (status === "reportedOtherInput" || status === "sentUnconfirmed" || status === "deliveryUnknown") {
       const reading = await displays.probe(display.id, "current").catch(() => null);
@@ -316,11 +319,7 @@ async function start() {
           };
         },
       };
-  const portLabel = (id: string, input: number) => {
-    const display = displays.target(id);
-    const verified = !!display && !!displays.history(display)?.verifiedSamsungInputs;
-    return (verified && samsungInputLabel(input)) || (!verified && ownLabel(display?.own, input)) || inputLabel(input, false);
-  };
+  const portLabel = (id: string, input: number) => ownLabel(displays.target(id)?.own, input) || inputLabel(input, false);
   const screenName = async (id: string, name: string) => (await aliases.list().catch(() => [])).find((item) => item.path === id && item.name === name)?.alias || name;
   const comeback: ComebackService = new ComebackService(
     comebackSystem,
@@ -367,10 +366,13 @@ async function start() {
     const lines = await Promise.all(
       view.changes.map(async (change) => `${await screenName(change.id, change.name)}: ${change.to === null ? "?" : portLabel(change.id, change.to)} → ${portLabel(change.id, change.from)}`),
     );
-    if (view.stage === "found") tray.balloon(text().comebackFoundTitle, `${lines.join("\n")}\n${text().comebackFoundClick}`);
+    if (view.stage === "found")
+      notice(text().comebackFoundTitle, `${lines.join("\n")}\n${text().comebackFoundClick}`, () => {
+        if (comeback.view().stage === "found") void comeback.restore();
+      });
     else {
       const failed = view.changes.filter((change) => change.status !== "switchConfirmed" && change.status !== "alreadyActive").length;
-      tray.balloon(failed ? text().comebackSomeFailed : text().comebackDoneTitle, lines.join("\n"));
+      notice(failed ? text().comebackSomeFailed : text().comebackDoneTitle, lines.join("\n"));
     }
   }
   const clock = (at: number) => new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
@@ -429,7 +431,7 @@ async function start() {
       // Windows answers where the cursor is only while this desktop is in front.
       present: () => !injectNative || injectNative.cursorPosition() !== null,
       // The cursor is back here and nothing on this screen says why: a notice by the clock does.
-      shutOut: (name) => tray?.balloon(text().inputShutTitle, text().inputShutBody.replaceAll("{name}", name)),
+      shutOut: (name) => notice(text().inputShutTitle, text().inputShutBody.replaceAll("{name}", name)),
       publish: (view) => {
         pages.send("all", inputChannels.changed, view);
         refreshTooltip();
@@ -488,11 +490,19 @@ async function start() {
   }
 
   // Profiles: a global shortcut, the quick panel and the tray all hand the profile to the main window, which applies
-  // it as a click would and reports how it ended.
-  const runProfile = (id: string) => {
+  // it as a click would and reports how it ended. One that applies itself (a set hour, the USB switch) says so: the
+  // window stays on the page it is on.
+  const runProfile = (id: string, own = false) => {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
-    pages.send("main", profileChannels.activate, id);
+    pages.send("main", profileChannels.activate, { id, ...(own ? { own: true as const } : {}) } satisfies ProfileRequest);
     return true;
+  };
+  // The notice by the clock, and what a click on it does: only the last one shown can be clicked.
+  let noticeClick: (() => void) | null = null;
+  const notice = (title: string, body: string, click: (() => void) | null = null) => {
+    if (!tray) return;
+    noticeClick = click;
+    tray.balloon(title, body);
   };
   // The way home, asked on this computer: keyboard and mouse come back from wherever they are (or go back to the
   // computer that was sending them here), then the screens.
@@ -555,16 +565,27 @@ async function start() {
     const now = Date.now();
     for (const item of dueProfiles(profileList, scheduleLook, now)) {
       scheduleRetries.set(item.id, { tries: 0, timer: null });
-      void runProfile(item.id);
+      void runProfile(item.id, true);
     }
     scheduleLook = now;
   }, 20_000);
+  // Profiles the USB switch asked for, by the way the device went: when one ends, a notice by the clock says so.
+  const usbAsked = new Map<string, "arrived" | "left">();
   const scheduledOutcome = (outcome: ProfileOutcome) => {
     const retry = scheduleRetries.get(outcome.id);
-    if (!retry) return;
-    if (!outcome.busy || retry.tries >= 3) return void scheduleRetries.delete(outcome.id);
-    retry.tries++;
-    retry.timer = setTimeout(() => void runProfile(outcome.id), 30_000);
+    if (retry) {
+      if (!outcome.busy || retry.tries >= 3) scheduleRetries.delete(outcome.id);
+      else {
+        retry.tries++;
+        retry.timer = setTimeout(() => void runProfile(outcome.id, true), 30_000);
+      }
+    }
+    // Still to be tried again: the notice waits for how it ends.
+    const way = usbAsked.get(outcome.id);
+    if (!way || scheduleRetries.has(outcome.id)) return;
+    usbAsked.delete(outcome.id);
+    const { title, body } = usbNotice(text(), way, outcome);
+    notice(title, body, showMain);
   };
   // While Keep awake is hidden, no text of the tray names it.
   const quiet = { "pt-BR": quietMessages(dictionaries["pt-BR"]), en: quietMessages(dictionaries.en) };
@@ -603,9 +624,7 @@ async function start() {
     ? new AppTray(join(__dirname, "../../build"), {
         quick: (anchor) => quick.toggle(anchor),
         menu: trayMenu,
-        balloonClick: () => {
-          if (comeback.view().stage === "found") void comeback.restore();
-        },
+        balloonClick: () => noticeClick?.(),
       })
     : null;
   void withProfiles(() => profiles.list()).catch(() => {});
@@ -617,9 +636,10 @@ async function start() {
     {
       profiles: () => profileList.map(({ id, name }) => ({ id, name })),
       // Like a profile at its set hour: a window busy with something else gets a few more tries.
-      run: (id) => {
+      run: (id, way) => {
         scheduleRetries.set(id, { tries: 0, timer: null });
-        return runProfile(id);
+        usbAsked.set(id, way);
+        return runProfile(id, true);
       },
       publish: (view) => pages.send("main", usbChannels.changed, view),
     },
@@ -651,7 +671,7 @@ async function start() {
   });
 
   function preferenceView(): PreferenceView {
-    const { closeToTray, minimizeToTray, openAtLogin, comeback: comebackMode, shortcuts: own } = preferences.get();
+    const { closeToTray, minimizeToTray, openAtLogin, comeback: comebackMode, shortcuts: own, firstUseShown } = preferences.get();
     const refused = shortcuts.refusedIds();
     return {
       closeToTray: closeToTray && !!tray,
@@ -662,6 +682,7 @@ async function start() {
       loginAvailable,
       shortcuts: own,
       refusedShortcuts: appShortcutActions.filter((action) => refused.includes(`app:${action}`)),
+      firstUse: !firstUseShown,
     };
   }
 
@@ -693,7 +714,7 @@ async function start() {
     event.preventDefault();
     window.hide();
     if (!preferences.get().trayHintShown) {
-      tray.balloon(text().trayHintTitle, text().trayHint);
+      notice(text().trayHintTitle, text().trayHint);
       void preferences.set("trayHintShown", true).catch(() => {});
     }
   });
@@ -841,7 +862,30 @@ async function start() {
     window.setTitleBarOverlay(overlay(dark));
     window.setBackgroundColor(surface(dark));
   });
-  handlers.handle(displayChannels.list, mainOnly, () => displays.list());
+  // A monitor whose inputs were proven on the bench gets them as declared inputs the first time it is listed here.
+  async function giveProven(targets: DisplayTarget[]) {
+    // No such monitor on this desk: nothing is read from disk.
+    if (!provenSeeds(targets, [], []).length) return targets;
+    const listed = () => targets.map((target) => displays.target(target.id) ?? target);
+    try {
+      const seeds = provenSeeds(targets, await monitorInputs.list(), await monitorInputs.provenGiven());
+      if (!seeds.length) return targets;
+      let saved = await monitorInputs.list();
+      for (const { target, own } of seeds) {
+        saved = await monitorInputs.save(target, own);
+        await monitorInputs.markProvenGiven(target.physical!);
+      }
+      displays.setOwn(saved);
+      return listed();
+    } catch (error) {
+      // The files could not be read or written: the monitor still has its proven inputs while the app is open.
+      console.error("Proven inputs:", error);
+      const kept = displays.declared();
+      displays.setOwn(provenSeeds(targets, kept, []).reduce((list, { target, own }) => withInputs(list, target, own), kept));
+      return listed();
+    }
+  }
+  handlers.handle(displayChannels.list, mainOnly, async () => giveProven(await displays.list()));
   handlers.handle(displayChannels.probe, mainOnly, (id, mode = "full") => {
     if (typeof id !== "string" || !displays.target(id)) throw new Error("Unlisted target");
     if (mode !== "full" && mode !== "current" && mode !== "ports") throw new Error("Invalid input read");
@@ -849,7 +893,7 @@ async function start() {
   });
   handlers.handle(displayChannels.switch, mainOnly, (id, name, input) => {
     if (profile && !fixture) throw new Error("Hardware writes disabled for test instances");
-    if (typeof id !== "string" || typeof name !== "string" || (!isVerifiedDestination(input) && !validInput(input))) throw new Error("Invalid input switch");
+    if (typeof id !== "string" || typeof name !== "string" || !validInput(input)) throw new Error("Invalid input switch");
     return displays.switchTarget(id, name, input);
   });
   handlers.handle(displayChannels.known, both, () => displays.known());
@@ -940,6 +984,11 @@ async function start() {
     const view = preferenceView();
     pages.send("main", preferenceChannels.changed, view);
     return view;
+  });
+  handlers.handle(preferenceChannels.firstUse, mainOnly, async () => {
+    if (preferences.get().firstUseShown) return;
+    await preferences.set("firstUseShown", true);
+    pages.send("main", preferenceChannels.changed, preferenceView());
   });
   handlers.handle(preferenceChannels.pause, mainOnly, (paused) => {
     if (typeof paused !== "boolean") throw new Error("Invalid pause");

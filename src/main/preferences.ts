@@ -5,8 +5,8 @@ import type { Preferences } from "../shared/api";
 import { appShortcutActions, normalizeShortcut, type AppShortcutAction, type AppShortcuts } from "../shared/shortcuts";
 import { isComebackMode, type ComebackMode } from "../shared/comeback";
 
-export type StoredPreferences = Preferences & { trayHintShown: boolean; shortcuts: AppShortcuts };
-const flags = ["closeToTray", "minimizeToTray", "openAtLogin", "trayHintShown"] as const;
+export type StoredPreferences = Preferences & { trayHintShown: boolean; firstUseShown: boolean; shortcuts: AppShortcuts };
+const flags = ["closeToTray", "minimizeToTray", "openAtLogin", "trayHintShown", "firstUseShown"] as const;
 type Flag = (typeof flags)[number];
 
 // App behavior in preferences.json. A missing file means defaults; an unreadable one keeps the defaults for this run

@@ -11,7 +11,7 @@ import { entryInputs } from "../shared/monitorInputs";
 import { useMonitorNames } from "./MonitorNames";
 import { State, switchState } from "./status";
 import { icons } from "./icons";
-import { portName, staleList, verifiedPorts } from "./format";
+import { portName, staleList } from "./format";
 import { ComputerNames } from "./ComputerNames";
 import { Crossings } from "./Crossings";
 import { Elsewhere } from "./SyncMonitors";
@@ -33,6 +33,8 @@ export function MonitorPanel({
   read,
   apply,
   result,
+  naming = false,
+  named,
 }: {
   entry: InventoryEntry;
   entries: InventoryEntry[];
@@ -47,14 +49,16 @@ export function MonitorPanel({
   read: () => void;
   apply: (targets: Assignment[]) => void;
   result?: SwitchResult;
+  /** The first-use guide asked for the Computers by input form of this monitor. */
+  naming?: boolean;
+  named?: () => void;
 }) {
   const { target, online } = entry;
   const names = useMonitorNames();
   const [renaming, setRenaming] = useState(false);
   const [declaring, setDeclaring] = useState(false);
   const fixed = entryInputs(entry);
-  // The bench Samsung has its inputs proven already; any other monitor may have them declared.
-  const canDeclare = online && target.pathKnown && !!target.name && !verifiedPorts(entry);
+  const canDeclare = online && target.pathKnown && !!target.name;
   const canRename = online && target.pathKnown && !!target.name && names.status === "ready";
   const builtIn = isBuiltIn(target);
   return (
@@ -129,7 +133,7 @@ export function MonitorPanel({
             )}
           </div>
           {pictureOpen && <Picture entry={entry} text={text} />}
-          <ComputerNames entry={entry} text={text} />
+          <ComputerNames entry={entry} text={text} open={naming} opened={named} />
           <Crossings entry={entry} entries={entries} text={text} />
           <Elsewhere entry={entry} view={syncView} text={text} />
           <ReadButton entry={entry} probing={probing} disabled={locked} read={read} text={text} />

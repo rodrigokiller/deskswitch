@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { noPresence, observe, usbDevices, usbKey, usbSettings, type Presence } from "./usbFollow";
+import { dictionaries } from "./locale";
+import { noPresence, observe, usbDevices, usbKey, usbNotice, usbSettings, type Presence } from "./usbFollow";
 
 test("a USB device is known by vendor and product, whatever port or interface lists it", () => {
   assert.equal(usbKey("USB\\VID_046D&PID_C52B\\5&2A3B4C5D&0&2"), "VID_046D&PID_C52B");
@@ -70,4 +71,17 @@ test("an arrival or a departure counts once it has held; the first look and a qu
   // After it, changes count again from where things stand.
   assert.equal(look(false, 31_000), null);
   assert.equal(look(false, 34_000), "left");
+});
+
+test("the notice by the clock says where keyboard and mouse are and how the profile went", () => {
+  const text = dictionaries["pt-BR"];
+  assert.deepEqual(usbNotice(text, "left", { name: "Notebook", confirmed: 3, total: 3 }), { title: "Teclado e mouse em outro computador", body: "Perfil Notebook aplicado." });
+  assert.deepEqual(usbNotice(text, "arrived", { name: "Mesa", confirmed: 2, total: 3 }), {
+    title: "Teclado e mouse neste computador",
+    body: "Perfil Mesa: 2 de 3 confirmados. Clique para ver o que faltou.",
+  });
+  // A profile with nothing to change still ended well; one the window never started says so.
+  assert.equal(usbNotice(text, "arrived", { name: "Mesa", confirmed: 0, total: 0 }).body, "Perfil Mesa aplicado.");
+  assert.equal(usbNotice(text, "arrived", { name: "Mesa", confirmed: 0, total: 0, busy: true }).body, "O perfil Mesa não foi aplicado: a janela estava ocupada.");
+  assert.equal(usbNotice(dictionaries.en, "left", { name: "Desk", confirmed: 1, total: 1 }).title, "Keyboard and mouse on another computer");
 });

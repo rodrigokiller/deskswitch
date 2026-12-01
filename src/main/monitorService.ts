@@ -1,7 +1,7 @@
 import { utilityProcess } from "electron";
 import { join } from "node:path";
 import type { Job, Outcome, JobValue, ProbeJob, SwitchJob } from "./monitorWorker";
-import { verificationWaitMs, verifiedSamsungReadDelays, type SwitchStatus } from "../shared/inputSwitch";
+import { declaredWaitMs, verificationWaitMs, type SwitchStatus } from "../shared/inputSwitch";
 import type { DisplayTarget, Reading } from "../shared/monitor";
 
 export class MonitorService {
@@ -37,9 +37,9 @@ export class MonitorService {
         if ("error" in outcome) reject(new Error(outcome.error));
         else resolve(outcome.value);
       };
-      const verifyMs = job.action !== "switch" ? 0 : typeof job.input !== "number" ? verifiedSamsungReadDelays.reduce((sum, delay) => sum + delay, 0) : verificationWaitMs;
-      // A switch among declared inputs may wait for a reading first.
-      const timer = setTimeout(() => finish({ error: "timeout" }), 15000 + verifyMs + (job.action === "switch" && job.allowed ? 3000 : 0));
+      // A switch among declared inputs may wait for a reading first, and is read for longer afterwards.
+      const verifyMs = job.action !== "switch" ? 0 : job.allowed ? declaredWaitMs + 3000 : verificationWaitMs;
+      const timer = setTimeout(() => finish({ error: "timeout" }), 15000 + verifyMs);
       cancel = () => finish({ error: "closed" });
       worker.once("message", finish);
       worker.once("exit", () => finish({ error: "worker-exit" }));

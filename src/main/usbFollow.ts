@@ -11,8 +11,8 @@ export interface UsbSystem {
 export interface UsbHooks {
   /** Saved profiles, to name the one applied. */
   profiles(): { id: string; name: string }[];
-  /** Applies a profile as a click would; false when it could not be started. */
-  run(id: string): boolean;
+  /** Applies a profile as a click would, for a device that arrived or left; false when it could not be started. */
+  run(id: string, way: "arrived" | "left"): boolean;
   publish(view: UsbView): void;
 }
 const defaultPace = { pollMs: 2_000, settleMs: 3_000, wakeMs: 15_000 };
@@ -136,7 +136,7 @@ export class UsbFollow {
         const id = change === "arrived" ? this.settings.arrive : this.settings.leave;
         const profile = id ? this.hooks.profiles().find((item) => item.id === id) : undefined;
         this.since = Date.now();
-        this.last = { at: this.since, way: change, profile: profile?.name ?? null, ran: profile ? this.hooks.run(profile.id) : false };
+        this.last = { at: this.since, way: change, profile: profile?.name ?? null, ran: profile ? this.hooks.run(profile.id, change) : false };
       }
       if (change || before !== state.known) this.publish();
     } finally {

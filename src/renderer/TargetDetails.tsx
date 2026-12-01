@@ -3,7 +3,7 @@ import { isBuiltIn, inputLabel, type InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
 import { entryInputs, ownLabel } from "../shared/monitorInputs";
 import { hexCode } from "./OwnInputsEditor";
-import { connection, isPrimary, mode, ordinal, portName, staleList, verifiedPorts, unnamed } from "./format";
+import { connection, isPrimary, mode, ordinal, portName, staleList, unnamed } from "./format";
 import { Glyph, State, communication, inputState } from "./status";
 import { useMonitorNames } from "./MonitorNames";
 import { BlockHead } from "./ui";
@@ -43,7 +43,7 @@ export function PanelHead({ entry, index, text, tools, children }: { entry: Inve
 export function Readout({ entry, probing, text, topologyUnconfirmed }: { entry: InventoryEntry; probing: boolean; text: Messages; topologyUnconfirmed: boolean }) {
   const { reading, lastInput, pendingInput, online, stale } = entry;
   const fixed = entryInputs(entry);
-  const unmapped = !!fixed.issue && !verifiedPorts(entry);
+  const unmapped = !!fixed.issue;
   const computer = visibleComputer(entry, useInputComputerAssignments().assignments);
   const state = communication(entry, probing, text);
   const retained = lastInput !== null && (stale || !online || reading?.input == null || !!reading.issue);
@@ -100,9 +100,9 @@ export function Readout({ entry, probing, text, topologyUnconfirmed }: { entry: 
 
 export function Issues({ entry, text }: { entry: InventoryEntry; text: Messages }) {
   const { reading, target } = entry;
-  // The verified Samsung switches without its list, so its contradicted list is not an issue to report.
+  // A monitor with declared inputs switches without its list, so its contradicted list is not an issue to report.
   const fixed = entryInputs(entry);
-  const mappingIssue = verifiedPorts(entry) ? null : fixed.issue;
+  const mappingIssue = fixed.issue;
   // A list read without a usable current input is reported with the reason switching stays off.
   const readIssue = reading?.issue ?? (mappingIssue && reading?.portsUnavailable ? "portsUnavailable" : null);
   return (

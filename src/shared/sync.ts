@@ -14,8 +14,6 @@ export interface SyncMonitor {
   input: number | null;
   /** Inputs this computer can switch to on that monitor. */
   inputs: number[];
-  /** The verified Samsung: 15, 27 and 5 mean DisplayPort, USB-C and HDMI. */
-  verified?: true;
   /** When that computer last sent a switch to it (absent before 0.24.0): a switch someone asked for. */
   switchedAt?: number;
   /** Names the owner gave inputs of this monitor on that computer (from 0.39.0). */
@@ -82,6 +80,12 @@ function labels(value: unknown): { input: number; label: string }[] | null {
   if (!list.every((item) => item && typeof item === "object" && validInput(item.input) && validInputLabel(item.label))) return null;
   return list.map((item) => ({ input: item.input as number, label: item.label as string }));
 }
+// A peer before 0.39.0 names no inputs: it marks the one monitor whose three codes it knows by another name.
+const earlierNames = [
+  { input: 15, label: "DisplayPort" },
+  { input: 27, label: "USB-C" },
+  { input: 5, label: "HDMI" },
+];
 /** The state a peer sends, kept only if every field is in shape and within limits. */
 export function peerState(value: unknown): PeerState | null {
   if (!value || typeof value !== "object") return null;
@@ -95,6 +99,7 @@ export function peerState(value: unknown): PeerState | null {
     if (raw.input !== null && !validInput(raw.input)) return null;
     if (!Array.isArray(raw.inputs) || raw.inputs.length > 32 || !raw.inputs.every(validInput)) return null;
     if (raw.switchedAt !== undefined && (typeof raw.switchedAt !== "number" || !Number.isFinite(raw.switchedAt))) return null;
+    const named = labels(raw.labels) ?? (raw.verified === true ? earlierNames : null);
     monitors.push({
       // A peer on an earlier version sends keys with the product code; they are read as the monitor's key.
       physical: panelKey(raw.physical as string),
@@ -102,9 +107,8 @@ export function peerState(value: unknown): PeerState | null {
       ...(raw.alias ? { alias: raw.alias as string } : {}),
       input: raw.input as number | null,
       inputs: raw.inputs as number[],
-      ...(raw.verified === true ? { verified: true as const } : {}),
       ...(typeof raw.switchedAt === "number" ? { switchedAt: raw.switchedAt } : {}),
-      ...(labels(raw.labels) ? { labels: labels(raw.labels)! } : {}),
+      ...(named ? { labels: named } : {}),
     });
   }
   const computers: SyncComputer[] = [];

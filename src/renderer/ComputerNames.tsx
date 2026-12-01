@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { availableComputerInputs, computerForInput } from "../shared/inputComputer";
 import type { InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
@@ -10,12 +10,18 @@ import { useSync } from "./useSync";
 
 // The computer behind each input of this monitor, so a screen can say whose picture it shows.
 // Rows stay read-only; the pencil opens one form for every input. A blank name clears that association.
-export function ComputerNames({ entry, text }: { entry: InventoryEntry; text: Messages }) {
+export function ComputerNames({ entry, text, open = false, opened }: { entry: InventoryEntry; text: Messages; open?: boolean; opened?: () => void }) {
   const { assignments, status, load, save } = useInputComputerAssignments();
   const [drafts, setDrafts] = useState<Record<number, string> | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const listId = useId();
+  // Asked from the first-use guide: the form opens by itself, once per asking.
+  useEffect(() => {
+    if (!open) return;
+    setDrafts((current) => current ?? {});
+    opened?.();
+  }, [open]);
   const { view } = useSync();
   // This computer, the paired ones and the names already in use: one keystroke picks the same spelling again.
   const known = [...new Set([view.me.name, ...view.peers.map((peer) => peer.name), ...assignments.map((item) => item.computer)].filter(Boolean))];

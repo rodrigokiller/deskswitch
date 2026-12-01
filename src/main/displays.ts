@@ -8,11 +8,11 @@ import type { KnownDisplay } from "../shared/api";
 import type { SyncComputer, SyncMonitor } from "../shared/sync";
 import { fixtureProbe, fixtureSwitch, fixtureTopology } from "./fixture";
 import { panelKey } from "../shared/edid";
-import { destinationInput, validInput, type InputDestination, type SwitchStatus } from "../shared/inputSwitch";
+import { validInput, type SwitchStatus } from "../shared/inputSwitch";
 import { effectivePorts, inputsFor, type MonitorInputs } from "../shared/monitorInputs";
-import { isBuiltIn, portEvidence, verifiedSamsungPorts, type DisplayTarget, type InputReadMode, type PortEvidence, type Reading } from "../shared/monitor";
+import { isBuiltIn, portEvidence, type DisplayTarget, type InputReadMode, type PortEvidence, type Reading } from "../shared/monitor";
 
-type History = PortEvidence & { verifiedSamsungInputs?: true; reading: Reading };
+type History = PortEvidence & { reading: Reading };
 export interface DisplayDeps {
   service: MonitorService;
   portCache: MonitorPortCache;
@@ -82,6 +82,10 @@ export class Displays {
     const saved = isBuiltIn(target) || !target.pathKnown || !target.name ? undefined : inputsFor(this.own, target);
     return saved ? { ...rest, own: { replace: saved.replace, inputs: saved.inputs } } : rest;
   }
+  /** The declarations the listed monitors carry now. */
+  declared() {
+    return this.own;
+  }
   /** The saved declarations changed (or were just read): the listed monitors carry them from now on. */
   setOwn(list: MonitorInputs[]) {
     this.own = list;
@@ -89,17 +93,16 @@ export class Displays {
     this.deps.stateChanged();
     return this.targets();
   }
-  /** What a monitor with declared inputs is switched among; undefined for one without, and for the bench Samsung. */
+  /** What a monitor with declared inputs is switched among; undefined for one without. */
   private ownPorts(display: DisplayTarget): number[] | undefined {
     const listed = this.listedTargets.get(display.id) ?? display;
-    const history = this.history(listed);
-    if (!listed.own || history?.verifiedSamsungInputs) return undefined;
-    return effectivePorts(listed.own, history?.lastPorts ?? listed.cachedPorts?.advertised ?? []);
+    if (!listed.own) return undefined;
+    return effectivePorts(listed.own, this.history(listed)?.lastPorts ?? listed.cachedPorts?.advertised ?? []);
   }
-  /** Inputs this computer can switch to on a target: the verified Samsung set, the owner's, or the confirmed list. */
+  /** Inputs this computer can switch to on a target: the owner's, or the confirmed list. */
   switchablePorts(display: DisplayTarget) {
     const history = this.history(display);
-    return history?.verifiedSamsungInputs ? [...verifiedSamsungPorts] : (this.ownPorts(display) ?? (history?.mappingIssue ? [] : (history?.lastPorts ?? [])));
+    return this.ownPorts(display) ?? (history?.mappingIssue ? [] : (history?.lastPorts ?? []));
   }
 
   async list() {
@@ -142,7 +145,6 @@ export class Displays {
     const current = mode === "ports" ? { ...(previous?.reading ?? { input: null, issue: null, at: reading.at }), advertised: reading.advertised, portsAt: reading.portsAt } : reading;
     this.inputHistory.set(key, {
       ...portEvidence(previous ?? (display.cachedPorts && { lastPorts: display.cachedPorts.advertised, portsAt: display.cachedPorts.at, mappingIssue: null }), current),
-      verifiedSamsungInputs: current.verifiedSamsungInputs,
       reading: current,
     });
     if (display.own && !reading.issue && validInput(reading.input)) this.deps.inputSeen?.(display, reading.input);
@@ -151,18 +153,16 @@ export class Displays {
   }
 
   /** One switch path for a key click here, a profile, and a request from a paired computer. */
-  async switchTarget(id: string, name: string, input: InputDestination): Promise<SwitchStatus> {
+  async switchTarget(id: string, name: string, input: number): Promise<SwitchStatus> {
     if (!this.allowed.has(id) || this.listedForSwitch.get(id) !== name) return "missingTarget";
     const key = JSON.stringify([id, name, this.listedTargets.get(id)?.connector]);
     const history = this.inputHistory.get(key);
     const listed = this.listedTargets.get(id);
     // With declared inputs the switch goes by them: the monitor's own list, right or wrong, is not what decides.
-    const allowed = typeof input === "number" && listed ? this.ownPorts(listed) : undefined;
-    if (typeof input !== "number") {
-      if (!history?.verifiedSamsungInputs) return "unsupportedInput";
-    } else if (allowed) {
+    const allowed = listed ? this.ownPorts(listed) : undefined;
+    if (allowed) {
       if (!allowed.includes(input)) return "unsupportedInput";
-    } else if (history?.mappingIssue || history?.verifiedSamsungInputs) return history.mappingIssue ?? "inputUnverified";
+    } else if (history?.mappingIssue) return history.mappingIssue;
     if (this.writing) return "writeFailed";
     this.writing = true;
     this.switched.set(key, Date.now());
@@ -172,9 +172,8 @@ export class Displays {
       if (status === "inputConflict" && history && this.inputHistory.get(key) === history) this.inputHistory.set(key, { ...history, mappingIssue: status });
       // A confirmed switch is a fresh reading of the new input: paired computers learn it without another read.
       const now = this.inputHistory.get(key);
-      if ((status === "switchConfirmed" || status === "alreadyActive") && now)
-        this.inputHistory.set(key, { ...now, reading: { ...now.reading, input: destinationInput(input), issue: null, at: Date.now() } });
-      if ((status === "switchConfirmed" || status === "alreadyActive") && listed?.own) this.deps.inputSeen?.(listed, destinationInput(input));
+      if ((status === "switchConfirmed" || status === "alreadyActive") && now) this.inputHistory.set(key, { ...now, reading: { ...now.reading, input, issue: null, at: Date.now() } });
+      if ((status === "switchConfirmed" || status === "alreadyActive") && listed?.own) this.deps.inputSeen?.(listed, input);
       if (fixture && !fixtureTopology().some((display) => display.id === id)) this.changed();
       return status;
     } catch {
@@ -202,7 +201,6 @@ export class Displays {
         input: reading && !reading.issue && validInput(reading.input) ? reading.input : null,
         // With declared inputs the only thing in the way is a monitor found on one nobody declared.
         mappingIssue: this.ownPorts(target) ? !!reading && !reading.issue && validInput(reading.input) && !this.ownPorts(target)!.includes(reading.input) : !!history?.mappingIssue,
-        ...(history?.verifiedSamsungInputs ? { verifiedSamsungInputs: true as const } : {}),
         ports: this.switchablePorts(target),
         ...(this.allowed.has(target.id) ? {} : { stale: true as const }),
       };
@@ -222,9 +220,8 @@ export class Displays {
         model: display.name || "Monitor",
         ...(alias ? { alias } : {}),
         input: reading && !reading.issue && validInput(reading.input) ? reading.input : null,
-        inputs: history?.verifiedSamsungInputs ? [...verifiedSamsungPorts] : (this.ownPorts(display) ?? (history?.mappingIssue ? [] : (history?.lastPorts ?? display.cachedPorts?.advertised ?? []))),
+        inputs: this.ownPorts(display) ?? (history?.mappingIssue ? [] : (history?.lastPorts ?? display.cachedPorts?.advertised ?? [])),
         ...(this.ownPorts(display) ? { labels: display.own!.inputs.map(({ code, label }) => ({ input: code, label })) } : {}),
-        ...(history?.verifiedSamsungInputs ? { verified: true as const } : {}),
         ...(this.switched.has(this.key(display)) ? { switchedAt: this.switched.get(this.key(display))! } : {}),
       };
     });

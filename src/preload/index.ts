@@ -84,6 +84,7 @@ const api: DeskSwitchApi = {
   setShortcut: (action, accelerator) => ipcRenderer.invoke(preferenceChannels.shortcut, action, accelerator),
   pauseShortcuts: (paused) => ipcRenderer.invoke(preferenceChannels.pause, paused),
   onPreferences: (callback) => subscribe(preferenceChannels.changed, callback),
+  firstUseSeen: () => ipcRenderer.invoke(preferenceChannels.firstUse),
   getAwake: () => ipcRenderer.invoke(awakeChannels.view),
   setAwake: (manual, everyone) => ipcRenderer.invoke(awakeChannels.set, manual, everyone),
   updateAwake: (patch) => ipcRenderer.invoke(awakeChannels.update, patch),

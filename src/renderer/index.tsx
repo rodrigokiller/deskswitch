@@ -30,6 +30,7 @@ import { Glyph, State, type StateKind } from "./status";
 import { BlockHead } from "./ui";
 import { Mark, icons } from "./icons";
 import { About, StatusVersion } from "./About";
+import { FirstUse, nameableMonitor } from "./FirstUse";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/shell.css";
@@ -49,7 +50,12 @@ function App() {
     [version, setVersion] = useState(""),
     [applied, setApplied] = useState<InputProfile | null>(null),
     [awakeResults, setAwakeResults] = useState<ProfileAwakeResult[]>([]),
-    [aboutOpen, setAboutOpen] = useState(false);
+    [aboutOpen, setAboutOpen] = useState(false),
+    [guideOpen, setGuideOpen] = useState(false),
+    // The monitor whose Computers by input form the guide asked to open, until the form has opened.
+    [naming, setNaming] = useState<string | null>(null),
+    // How the last profile that applied itself ended: said in the bottom bar, the window stays where it is.
+    [ownRun, setOwnRun] = useState<{ name: string; confirmed: number; total: number } | null>(null);
   const [theme, setTheme] = usePreference("theme", ["system", "light", "dark"]),
     [language, setLanguage] = usePreference("language", ["system", "pt-BR", "en"]);
   const locale = resolveLocale(language === "system" ? navigator.language : language);
@@ -100,7 +106,18 @@ function App() {
   }, [theme, locale]);
   useEffect(() => {
     window.api.getVersion().then(setVersion, () => setVersion(""));
+    // The first time the app opens on this computer, the guide comes with the window.
+    window.api.getPreferences().then(
+      (view) => view.firstUse && setGuideOpen(true),
+      () => {},
+    );
   }, []);
+  // A profile that applied itself and went well is old news after a couple of minutes; one that did not stays.
+  useEffect(() => {
+    if (!ownRun || ownRun.confirmed !== ownRun.total) return;
+    const timer = setTimeout(() => setOwnRun(null), 120_000);
+    return () => clearTimeout(timer);
+  }, [ownRun]);
   // A whole profile: picture and inputs first, then Keep awake on the computers it names. Null when another operation
   // kept it from starting.
   async function runProfile(profile: InputProfile) {
@@ -118,17 +135,19 @@ function App() {
     return { done, awake };
   }
   // A global shortcut, the quick panel or the tray applies a profile as a click on it would, never while another
-  // operation runs; the quick panel hears how it ended.
+  // operation runs; the quick panel hears how it ended. One that applies itself (a set hour, the USB switch) leaves
+  // the window on the page it is on and says how it ended in the bottom bar.
   useEffect(
     () =>
-      window.api.onProfileActivate((profileId) => {
+      window.api.onProfileActivate(({ id: profileId, own }) => {
         const profile = profiles.profiles.find((item) => item.id === profileId);
         if (!profile) return;
         const report = (confirmed: number, total: number, busy = false) =>
           void window.api.reportProfile({ id: profile.id, name: profile.name, confirmed, total, ...(busy ? { busy } : {}) }).catch(() => {});
         if (!startupComplete || locked || profiles.saving) return report(0, 0, true);
-        nav.open({ tab: "monitors" });
+        if (!own) nav.open({ tab: "monitors" });
         setApplied(profile);
+        setOwnRun(null);
         void runProfile(profile).then((outcome) => {
           if (!outcome) return report(0, 0, true);
           const outcomes = [
@@ -138,7 +157,9 @@ function App() {
             ]),
             ...outcome.awake.map((item) => item.status === "done"),
           ];
-          report(outcomes.filter(Boolean).length, outcomes.length);
+          const confirmed = outcomes.filter(Boolean).length;
+          report(confirmed, outcomes.length);
+          if (own) setOwnRun({ name: profile.name, confirmed, total: outcomes.length });
         });
       }),
     [startupComplete, locked, profiles.saving, profiles.profiles, apply],
@@ -149,9 +170,17 @@ function App() {
   const switchKeys = (targets: Assignment[]) => {
     setApplied(null);
     setAwakeResults([]);
+    setOwnRun(null);
     void apply(targets);
   };
-  const switchProfile = (profile: InputProfile) => void runProfile(profile);
+  const switchProfile = (profile: InputProfile) => {
+    setOwnRun(null);
+    void runProfile(profile);
+  };
+  const closeGuide = () => {
+    setGuideOpen(false);
+    void window.api.firstUseSeen().catch(() => {});
+  };
   const profileProps = { state: profiles, entries, text, locked, apply: switchProfile, applied, results, awake: awakeResults, switching };
   const online = entries.filter((entry) => entry.online).length;
   const status: { kind: StateKind; label: string } = switching
@@ -239,6 +268,8 @@ function App() {
                     switchKeys(targets);
                   }}
                   result={result}
+                  naming={naming === selected.target.id}
+                  named={() => setNaming(null)}
                 />
               ) : everyMonitor ? (
                 <section className="inspector" aria-label={text.allMonitorsTitle}>
@@ -306,9 +337,29 @@ function App() {
         )}
       </main>
       <footer className="status">
-        <span role="status">
-          <State kind={status.kind}>{status.label}</State>
-        </span>
+        <div className="status-left">
+          <span role="status">
+            <State kind={status.kind}>{status.label}</State>
+          </span>
+          {ownRun && !switching && (
+            <button
+              className="status-key"
+              type="button"
+              title={text.profileOwnShow}
+              onClick={() => {
+                setOwnRun(null);
+                nav.open({ tab: "monitors" });
+              }}
+            >
+              <State kind={ownRun.confirmed === ownRun.total ? "confirmed" : "error"}>
+                {(ownRun.confirmed === ownRun.total ? text.profileOwnDone : text.profileOwnPartial)
+                  .replace("{name}", ownRun.name)
+                  .replace("{confirmed}", String(ownRun.confirmed))
+                  .replace("{total}", String(ownRun.total))}
+              </State>
+            </button>
+          )}
+        </div>
         <span>{text.session}</span>
         {sync.view.pairing?.role === "responder" && sync.view.pairing.stage === "confirm" && (
           <button className="status-update" type="button" onClick={() => nav.open({ tab: "settings", page: "sync" })}>
@@ -317,7 +368,41 @@ function App() {
         )}
         <StatusVersion updates={updates} version={version} text={text} openAbout={() => setAboutOpen(true)} />
       </footer>
-      {aboutOpen && <About text={text} updates={updates} computer={sync.view.me.name} onClose={() => setAboutOpen(false)} />}
+      {aboutOpen && (
+        <About
+          text={text}
+          updates={updates}
+          computer={sync.view.me.name}
+          onClose={() => setAboutOpen(false)}
+          openFirstUse={() => {
+            setAboutOpen(false);
+            setGuideOpen(true);
+          }}
+        />
+      )}
+      {guideOpen && !aboutOpen && (
+        <FirstUse
+          entries={entries}
+          text={text}
+          busy={busy}
+          scanning={scanning}
+          locked={locked}
+          read={(target) => void probe(target)}
+          nameComputers={() => {
+            const entry = nameableMonitor(entries);
+            closeGuide();
+            if (!entry) return;
+            setId(entry.target.id);
+            setNaming(entry.target.id);
+            nav.open({ tab: "monitors" });
+          }}
+          openSync={() => {
+            closeGuide();
+            nav.open({ tab: "settings", page: "sync" });
+          }}
+          onClose={closeGuide}
+        />
+      )}
     </AwakeHidden.Provider>
   );
 }

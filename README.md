@@ -20,7 +20,7 @@ Between computers, all optional and off until you turn them on:
 
 - **Sync.** Pair DeskSwitch on two or more computers with a six-digit code. They show each other's monitors and can switch an input for one another. Local network only, over encrypted sessions.
 - **Keyboard and mouse.** Use one computer's keyboard and mouse on another: the cursor crosses at the edge of a screen that currently shows the other computer. An optional Windows service lets it reach the lock screen.
-- **USB switch.** With a plain button USB switch, DeskSwitch notices the keyboard arriving at this computer or leaving it and applies a profile, so the screens follow the switch. It also tells whether a [DeskHop](https://github.com/hrvach/deskhop) board is plugged in.
+- **USB switch.** With a plain button USB switch, DeskSwitch notices the keyboard arriving at this computer or leaving it and applies a profile, so the screens follow the switch, and says so by the clock. It also tells whether a [DeskHop](https://github.com/hrvach/deskhop) board is plugged in.
 - **Clipboard.** Copy on one computer and paste on the other: text, formatted text and images. Copies marked as private, such as passwords from a password manager, never leave the computer.
 - **Keep awake.** Hold this computer, or every paired one, awake for a while, until a time of day or at set hours.
 
@@ -40,7 +40,7 @@ The interface comes in English and Brazilian Portuguese, in light and dark theme
 - Windows 11, x64. It also runs on Windows 11 on ARM through emulation.
 - Monitors with DDC/CI turned on in their own menu, connected by DisplayPort, HDMI or USB-C. A notebook's built-in screen has no DDC/CI: it appears on the map without input keys.
 - It is used every day with an ASUS TUF Gaming VG279QM, a Samsung S27A600U (LS27A600U) and an Iiyama G2730HSU. Other monitors should work when they advertise their inputs correctly, but they have not been tested.
-- A monitor that advertises a wrong list, a short one or none can have its inputs declared by you: the pencil of **Switch input** takes each code from a reading of the monitor, or typed, and gives it a name. The Samsung above is such a monitor; DeskSwitch still handles that one unit by its serial number, with codes proven on the bench.
+- A monitor that advertises a wrong list, a short one or none can have its inputs declared by you: the pencil of **Switch input** takes each code from a reading of the monitor, or typed, and gives it a name. The Samsung above is such a monitor: the unit that was tested comes with its three bench-proven inputs already filled in.
 - Some monitors, several LG models among them, only change input through a vendor-specific command. Those are not supported yet.
 
 ## Install
@@ -53,13 +53,14 @@ Profiles, names and settings live in `%APPDATA%\DeskSwitch`.
 
 ## Using it
 
-1. **Monitors** opens with the map. Pick a screen on the map or by its number; the side panel shows what it reports. Click an input key, on the screen or in the panel, to switch.
-2. Use the pencil in **Computers by input** to name the computer behind each input. Use the pencil beside the monitor's name to give the screen a name of your own.
-3. The sliders icon in the panel opens **Picture**: brightness, contrast and SDR brightness.
-4. In **Profiles**, create a profile and choose, for each monitor, the input and the picture levels it sets. Give it a shortcut or set hours if you like. **Import** copies profiles from a paired computer.
-5. The icon by the clock opens the quick panel. A right click on it lists the profiles.
-6. In **Settings → Sync**, turn Sync on on both computers, click **Pair** and confirm the same six digits on both screens.
-7. With the computers paired, turn on **Keyboard and mouse** and **Clipboard** in Settings, choosing on each computer whether it sends, receives or both. `Ctrl+Alt+Shift+Home` ends a keyboard and mouse session from either computer and brings the screens to the one where you press it.
+1. The first time, a guide shows what was found: the monitors that answer, with their inputs, and the ones that did not, with what to do. It stays in **About → First use**.
+2. **Monitors** opens with the map. Pick a screen on the map or by its number; the side panel shows what it reports. Click an input key, on the screen or in the panel, to switch.
+3. Use the pencil in **Computers by input** to name the computer behind each input. Use the pencil beside the monitor's name to give the screen a name of your own.
+4. The sliders icon in the panel opens **Picture**: brightness, contrast and SDR brightness.
+5. In **Profiles**, create a profile and choose, for each monitor, the input and the picture levels it sets. Give it a shortcut or set hours if you like. **Import** copies profiles from a paired computer.
+6. The icon by the clock opens the quick panel. A right click on it lists the profiles.
+7. In **Settings → Sync**, turn Sync on on both computers, click **Pair** and confirm the same six digits on both screens.
+8. With the computers paired, turn on **Keyboard and mouse** and **Clipboard** in Settings, choosing on each computer whether it sends, receives or both. `Ctrl+Alt+Shift+Home` ends a keyboard and mouse session from either computer and brings the screens to the one where you press it.
 
 A step by step guide to every part of the app is in [docs/guia.pt-BR.md](docs/guia.pt-BR.md), in Portuguese.
 
@@ -72,7 +73,7 @@ A step by step guide to every part of the app is in [docs/guia.pt-BR.md](docs/gu
 - Keyboard and mouse use low-level hooks on the computer that sends and `SendInput` on the one that receives. The optional lock screen service is a small C# program in [service/](service/) that runs as LocalSystem and plays input only while the lock screen is showing.
 - Rules that need neither Electron nor the DOM live in `src/shared`, with their tests beside them.
 
-Product rules are in [PRODUCT.md](PRODUCT.md) and the visual language in [DESIGN.md](DESIGN.md), both in Portuguese.
+Product rules are in [PRODUCT.md](PRODUCT.md) and the visual language in [DESIGN.md](DESIGN.md), both in Portuguese. A feasibility study for a keyboard and mouse hardware of our own is in [docs/hardware.pt-BR.md](docs/hardware.pt-BR.md), also in Portuguese.
 
 ## Build from source
 

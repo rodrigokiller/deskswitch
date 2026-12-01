@@ -3,8 +3,10 @@ import { openSettings } from "./smoke-settings.mjs";
 
 const idle = (page) => page.waitForFunction(() => document.querySelector(".bar-tools .icon-btn")?.disabled === false);
 
-// The verified Samsung: DP, USB-C and HDMI keys although its list advertises other codes. A key switches it, and so does a profile.
-export async function testVerifiedSamsung(page, capture) {
+// The bench Samsung, as the stand-in desk lists it: the first listing gives it its three proven inputs as declared
+// inputs, so it has DP, USB-C and HDMI keys although its list advertises other codes. A key switches it, and so does a
+// profile, by the same path as any monitor with declared inputs.
+export async function testProvenSamsung(page, capture) {
   const inspector = page.locator(".side .inspector");
   const tile = page.locator(".tile").nth(0);
   await page.locator(".rail button").nth(0).click();
@@ -13,7 +15,28 @@ export async function testVerifiedSamsung(page, capture) {
   assert.equal(await page.getByText(/Entradas não identificadas|Inputs not identified|Troca desativada|esses códigos a portas/).count(), 0);
   assert.equal(await page.getByText(/firmware/).count(), 0);
   assert.equal(await inspector.getByRole("button", { name: /USB-C$/ }).isDisabled(), true);
-  assert.equal(await page.evaluate(() => window.api.switchInput("fixture:portrait", "Studio 27", 15)), "inputConflict");
+  const given = (await page.evaluate(() => window.api.listDisplays())).find((target) => target.id === "fixture:portrait").own;
+  assert.equal(given.replace, true);
+  assert.deepEqual(
+    given.inputs.map((input) => [input.code, input.label, typeof input.seenAt]),
+    [
+      [15, "DisplayPort", "number"],
+      [27, "USB-C", "number"],
+      [5, "HDMI", "number"],
+    ],
+  );
+  // Proven already: no key is dashed as typed and never read, and the panel says whose inputs these are.
+  assert.equal(await inspector.locator("button.key[data-manual]").count(), 0);
+  await inspector.getByText(/^(Entradas definidas por você\.|Inputs declared by you\.)$/).waitFor();
+  // What its own list advertises is not among them: nothing is sent there.
+  assert.equal(await page.evaluate(() => window.api.switchInput("fixture:portrait", "LS27A600U", 1)), "unsupportedInput");
+  // They are the owner's now: the pencil opens them like any other declared inputs.
+  await inspector.getByRole("button", { name: /^(Entradas deste monitor|This monitor's inputs)$/ }).click();
+  const editor = inspector.locator("form.own");
+  await editor.waitFor();
+  assert.equal(await editor.locator(".own-row").count(), 3);
+  await inspector.getByRole("button", { name: /^(Entradas deste monitor|This monitor's inputs)$/ }).click();
+  await editor.waitFor({ state: "detached" });
   // Computers by input: one form for both inputs, then the screen labels the confirmed one.
   // The profile is shared between runs, so the second theme finds the names already saved.
   const rows = inspector.locator(".computer-row dd");
@@ -186,7 +209,7 @@ export async function testCodeWithoutPorts(page) {
 }
 
 // Computers on screens: two-line keys with the computer first, and unnamed inputs collapsed behind +N.
-// Runs after testVerifiedSamsung, with the Samsung on DP (Desktop) and USB-C (Notebook) named. Restores the defaults.
+// Runs after testProvenSamsung, with the Samsung on DP (Desktop) and USB-C (Notebook) named. Restores the defaults.
 export async function testComputerDisplay(page, capture) {
   const settings = async (group, option) => {
     await openSettings(page, "Telas");
