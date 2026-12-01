@@ -167,6 +167,7 @@ export function InputSettings({ sync, entries, text }: { sync: SyncView; entries
           <span className="num">
             {view.last.events} {text.inputEvents}
           </span>
+          {view.last.secure && `. ${(view.last.role === "sent" ? text.inputLastShutSent : text.inputLastShutReceived).replaceAll("{name}", view.last.name)}`}
         </p>
       )}
       {failed && (

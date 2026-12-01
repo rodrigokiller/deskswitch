@@ -39,10 +39,12 @@ function mouse(dx: number, dy: number, mouseData: number, dwFlags: number) {
   return SendInput(1, [{ type: INPUT_MOUSE, u: { mi: { dx, dy, mouseData: mouseData >>> 0, dwFlags, time: 0, extra: 0 } } }], size) === 1;
 }
 
-export function cursorPosition(): Point {
+/** Where the cursor is, or null when Windows will not say. It refuses while the screen in front belongs to its
+ * protected desktop (the password prompt of a locked computer, Ctrl+Alt+Del, an administrator prompt): nothing a
+ * program of the user sends arrives there either. */
+export function cursorPosition(): Point | null {
   const point = { x: 0, y: 0 };
-  GetCursorPos(point);
-  return point;
+  return GetCursorPos(point) ? point : null;
 }
 /** Moves the cursor to a point of the virtual desktop, in physical pixels. */
 export function injectMove(point: Point) {

@@ -195,6 +195,12 @@ test("leaving the shared monitor by the edge it was entered gives the cursor bac
   assert.deepEqual(returnPoint(desk, portals, crossed, 0.5), { x: 3, y: 700 });
   assert.deepEqual(inputMessage({ t: "input-leave", sid: "s1", ratio: 0.5, screen: true }), { t: "input-leave", sid: "s1", ratio: 0.5, screen: true });
   assert.deepEqual(inputMessage({ t: "input-leave", sid: "s1", ratio: 0.5, screen: "yes" }), { t: "input-leave", sid: "s1", ratio: 0.5 });
+  // A computer on one of Windows' protected screens says so when it refuses the cursor or gives it back; the mark
+  // means nothing on an accepted entry.
+  assert.deepEqual(inputMessage({ t: "input-leave", sid: "s1", ratio: 0.5, secure: true }), { t: "input-leave", sid: "s1", ratio: 0.5, secure: true });
+  assert.deepEqual(inputMessage({ t: "input-leave", sid: "s1", ratio: 0.5, secure: 1 }), { t: "input-leave", sid: "s1", ratio: 0.5 });
+  assert.deepEqual(inputMessage({ t: "input-entered", sid: "s1", ok: false, secure: true }), { t: "input-entered", sid: "s1", ok: false, secure: true });
+  assert.deepEqual(inputMessage({ t: "input-entered", sid: "s1", ok: true, secure: true }), { t: "input-entered", sid: "s1", ok: true });
 });
 
 test("other programs that share keyboard and mouse are named once, whatever the case of the file", () => {

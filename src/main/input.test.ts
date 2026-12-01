@@ -35,11 +35,13 @@ class TestInject implements InjectSystem {
   at: Point = { x: 0, y: 0 };
   keys: string[] = [];
   buttons: string[] = [];
+  /** Windows shows a protected screen (the password prompt, an administrator prompt) and says nothing of the cursor. */
+  secure = false;
   screens() {
     return laptop;
   }
   cursor() {
-    return this.at;
+    return this.secure ? null : this.at;
   }
   move(point: Point) {
     this.at = point;
@@ -59,6 +61,7 @@ async function pair(notebookMode: "receive" | "off" = "receive") {
   const capture = new TestCapture();
   const inject = new TestInject();
   const homeCalls: number[] = [];
+  const shutOuts: string[] = [];
   let online = true;
   const peer =
     (id: string, name: string, accepts: () => boolean): (() => InputPeer[]) =>
@@ -76,9 +79,11 @@ async function pair(notebookMode: "receive" | "off" = "receive") {
     follow: () => null,
     homeAccelerator: () => "Ctrl+Alt+Shift+Home",
     bringHome: () => void homeCalls.push(Date.now()),
+    shutOut: (name: string) => void shutOuts.push(name),
     publish: () => {},
   });
-  desktop = new InputService(folders[0]!, capture, new TestInject(), hooks("desktop"));
+  // A computer on a protected screen is tried again after 150 ms here, not 2 s.
+  desktop = new InputService(folders[0]!, capture, new TestInject(), hooks("desktop"), { retryMs: 150 });
   notebook = new InputService(folders[1]!, new TestCapture(), inject, hooks("notebook"));
   await desktop.start();
   await notebook.start();
@@ -91,6 +96,7 @@ async function pair(notebookMode: "receive" | "off" = "receive") {
     capture,
     inject,
     homeCalls,
+    shutOuts,
     cross,
     drop: () => {
       online = false;
@@ -193,5 +199,56 @@ test("a computer that does not take keyboard and mouse is never entered", async 
   assert.equal(desktop.view().state.role, "idle");
   assert.equal(notebook.view().state.role, "idle");
   assert.deepEqual(capture.stops, [{ x: 2559, y: 720 }]);
+  await cleanup();
+});
+
+test("a notebook on one of Windows' protected screens gives keyboard and mouse back, says why, and is left alone for a moment", async () => {
+  const { desktop, notebook, capture, inject, shutOuts, cross, cleanup } = await pair();
+  cross();
+  await settle();
+  capture.emit({ k: "key", key: { vk: 0x10, scan: 0x2a, extended: false }, down: true });
+  capture.emit({ k: "button", button: "left", down: true });
+  await settle();
+  assert.equal(notebook.view().state.role, "receiving");
+  // The click brought the password prompt: Windows no longer says where the cursor is, and takes nothing played.
+  inject.secure = true;
+  capture.emit({ k: "delta", dx: 40, dy: 0 });
+  await settle();
+  assert.equal(notebook.view().state.role, "idle");
+  assert.equal(desktop.view().state.role, "idle");
+  // The cursor is back where it waited on the desktop, not at an edge worked out from a cursor nobody could read.
+  assert.deepEqual(capture.stops, [{ x: 2559, y: 720 }]);
+  assert.deepEqual(desktop.view().last && { role: desktop.view().last!.role, secure: desktop.view().last!.secure }, { role: "sent", secure: true });
+  assert.deepEqual(notebook.view().last && { role: notebook.view().last!.role, secure: notebook.view().last!.secure }, { role: "received", secure: true });
+  // What was held is let go all the same, and the owner is told once.
+  assert.deepEqual(inject.keys, ["16:down", "16:up"]);
+  assert.deepEqual(inject.buttons, ["left:down", "left:up"]);
+  assert.deepEqual(shutOuts, ["Notebook"]);
+  // Pushing against the edge at once asks nothing of the notebook: the cursor just stays.
+  cross();
+  await settle();
+  assert.equal(desktop.view().state.role, "idle");
+  assert.equal(capture.stops.length, 2);
+  // A little later it is asked again; still on that screen, it refuses, and the owner is not told a second time.
+  await new Promise((resolve) => setTimeout(resolve, 170));
+  cross();
+  await settle();
+  assert.equal(desktop.view().state.role, "idle");
+  assert.equal(notebook.view().state.role, "idle");
+  assert.equal(desktop.view().last?.secure, true);
+  assert.equal(capture.stops.length, 3);
+  assert.deepEqual(shutOuts, ["Notebook"]);
+  // Unlocked, it takes keyboard and mouse again, and an ordinary return carries no such mark.
+  inject.secure = false;
+  await new Promise((resolve) => setTimeout(resolve, 170));
+  cross();
+  await settle();
+  assert.equal(desktop.view().state.role, "sending");
+  assert.equal(notebook.view().state.role, "receiving");
+  capture.emit({ k: "delta", dx: -500, dy: 0 });
+  await settle();
+  assert.equal(desktop.view().state.role, "idle");
+  assert.equal(desktop.view().last?.secure, undefined);
+  assert.equal(notebook.view().last?.secure, undefined);
   await cleanup();
 });

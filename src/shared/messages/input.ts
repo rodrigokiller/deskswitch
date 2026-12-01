@@ -32,10 +32,14 @@ const ptBR = {
   inputLastSent: "Última vez enviado para",
   inputLastReceived: "Última vez recebido de",
   inputEvents: "eventos",
+  inputLastShutSent: "Voltou sozinho porque {name} entrou numa tela protegida do Windows (senha, Ctrl+Alt+Del ou pedido de administrador).",
+  inputLastShutReceived: "Devolvido porque este computador entrou numa tela protegida do Windows (senha, Ctrl+Alt+Del ou pedido de administrador).",
+  inputShutTitle: "O teclado e o mouse voltaram para este computador",
+  inputShutBody: "{name} está numa tela protegida do Windows (senha, Ctrl+Alt+Del ou pedido de administrador). Ali só o teclado e o mouse dele funcionam: destrave por lá e passe o cursor de novo.",
   inputCaptureProblem: "O Windows não deixou o DeskSwitch acompanhar o teclado e o mouse. Feche e abra o app; se continuar, desligue e ligue esta opção.",
   inputError: "Não foi possível mudar o teclado e mouse.",
   inputNote:
-    "Ctrl+Alt+Shift+Home traz o teclado, o mouse e as telas de volta a qualquer momento, apertado em qualquer um dos dois computadores. Pelo limite do Windows, as teclas enviadas não chegam à tela de bloqueio, ao Ctrl+Alt+Del nem a janelas de administrador do outro computador. Só computadores pareados, pela conexão cifrada da Sincronização.",
+    "Ctrl+Alt+Shift+Home traz o teclado, o mouse e as telas de volta a qualquer momento, apertado em qualquer um dos dois computadores. Pelo limite do Windows, o que é enviado não chega à tela de senha, ao Ctrl+Alt+Del nem a pedidos e janelas de administrador do outro computador. Quando ele entra numa tela dessas, o teclado e o mouse voltam sozinhos para cá. Só computadores pareados, pela conexão cifrada da Sincronização.",
   inputTooltipSending: "teclado e mouse em",
 };
 const en = {
@@ -72,10 +76,15 @@ const en = {
   inputLastSent: "Last sent to",
   inputLastReceived: "Last received from",
   inputEvents: "events",
+  inputLastShutSent: "It came back by itself because {name} went to a screen Windows protects (password, Ctrl+Alt+Del or an administrator prompt).",
+  inputLastShutReceived: "Given back because this computer went to a screen Windows protects (password, Ctrl+Alt+Del or an administrator prompt).",
+  inputShutTitle: "Keyboard and mouse came back to this computer",
+  inputShutBody:
+    "{name} is on a screen Windows protects (password, Ctrl+Alt+Del or an administrator prompt). Only its own keyboard and mouse work there: unlock it there and move the cursor across again.",
   inputCaptureProblem: "Windows did not let DeskSwitch follow the keyboard and mouse. Close and open the app; if it goes on, turn this option off and on.",
   inputError: "Could not change keyboard and mouse.",
   inputNote:
-    "Ctrl+Alt+Shift+Home brings keyboard, mouse and screens back at any time, pressed on either computer. Windows keeps sent keys away from the lock screen, Ctrl+Alt+Del and the other computer's administrator windows. Paired computers only, over Sync's encrypted connection.",
+    "Ctrl+Alt+Shift+Home brings keyboard, mouse and screens back at any time, pressed on either computer. Windows keeps what is sent away from the password screen, Ctrl+Alt+Del and the other computer's administrator prompts and windows. When it goes to one of those screens, keyboard and mouse come back here by themselves. Paired computers only, over Sync's encrypted connection.",
   inputTooltipSending: "keyboard and mouse on",
 } satisfies Record<keyof typeof ptBR, string>;
 

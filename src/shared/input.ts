@@ -35,7 +35,8 @@ export interface InputView {
   portals: { screen: string; model: string; peer: string; name: string }[];
   /** The hooks could not be installed. */
   problem: "capture" | null;
-  last: { name: string; role: "sent" | "received"; events: number; ended: number } | null;
+  /** `secure`: it ended because the receiving computer went to a screen Windows keeps every program away from. */
+  last: { name: string; role: "sent" | "received"; events: number; ended: number; secure?: true } | null;
   /** Other programs running here that share keyboard and mouse between computers, by name. */
   rivals: string[];
 }
@@ -293,6 +294,8 @@ export function peerWay(peer: { id: string; name: string }, portals: { peer: str
 }
 
 // Messages over the Sync session. Moves are deltas the sending computer measured (already accelerated by Windows).
+// `secure` on a refusal or on a leave: the receiving computer is on one of Windows' protected screens (the password
+// prompt, Ctrl+Alt+Del, an administrator prompt), where nothing sent arrives, so it takes nothing for now.
 export type MouseButton = "left" | "right" | "middle" | "x1" | "x2";
 export interface KeyStroke {
   vk: number;
@@ -301,12 +304,12 @@ export interface KeyStroke {
 }
 export type InputMessage =
   | { t: "input-enter"; sid: string; entry: Entry }
-  | { t: "input-entered"; sid: string; ok: boolean }
+  | { t: "input-entered"; sid: string; ok: boolean; secure?: true }
   | { t: "input-move"; sid: string; dx: number; dy: number }
   | { t: "input-button"; sid: string; button: MouseButton; down: boolean }
   | { t: "input-wheel"; sid: string; delta: number; horizontal: boolean }
   | { t: "input-key"; sid: string; key: KeyStroke; down: boolean }
-  | { t: "input-leave"; sid: string; ratio: number; screen?: true }
+  | { t: "input-leave"; sid: string; ratio: number; screen?: true; secure?: true }
   | { t: "input-release"; sid: string };
 
 const sid = (value: unknown) => typeof value === "string" && /^[\w-]{1,40}$/.test(value);
@@ -335,7 +338,7 @@ export function inputMessage(value: unknown): InputMessage | null {
       return parsed ? { t: "input-enter", sid: id, entry: parsed } : null;
     }
     case "input-entered":
-      return typeof item.ok === "boolean" ? { t: "input-entered", sid: id, ok: item.ok } : null;
+      return typeof item.ok === "boolean" ? { t: "input-entered", sid: id, ok: item.ok, ...(!item.ok && item.secure === true ? { secure: true as const } : {}) } : null;
     case "input-move":
       return finite(item.dx, 20_000) && finite(item.dy, 20_000) ? { t: "input-move", sid: id, dx: Math.round(item.dx), dy: Math.round(item.dy) } : null;
     case "input-button":
@@ -359,7 +362,9 @@ export function inputMessage(value: unknown): InputMessage | null {
       return ok ? { t: "input-key", sid: id, key: { vk: key!.vk as number, scan: key!.scan as number, extended: key!.extended as boolean }, down: item.down as boolean } : null;
     }
     case "input-leave":
-      return share(item.ratio) ? { t: "input-leave", sid: id, ratio: item.ratio, ...(item.screen === true ? { screen: true as const } : {}) } : null;
+      return share(item.ratio)
+        ? { t: "input-leave", sid: id, ratio: item.ratio, ...(item.screen === true ? { screen: true as const } : {}), ...(item.secure === true ? { secure: true as const } : {}) }
+        : null;
     case "input-release":
       return { t: "input-release", sid: id };
     default:

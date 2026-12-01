@@ -29,6 +29,8 @@ async function launch(name, topology, index, theme) {
     // The Desktop's keyboard and mouse stand-in plays one scripted trip to the computer on its right.
     // The Desktop also "runs" another keyboard and mouse sharing program, by name only: its page must say so.
     ...(index === 0 ? { DESKSWITCH_TEST_INPUT: "play", DESKSWITCH_TEST_CLIP: "play", DESKSWITCH_TEST_PROGRAMS: "PowerToys.MouseWithoutBorders.exe" } : {}),
+    // The Notebook's stand-in "locks" at the second click it gets: from then on it plays a password prompt.
+    ...(index === 1 ? { DESKSWITCH_TEST_INPUT_LOCK: "2" } : {}),
   };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.ELECTRON_RENDERER_URL;
@@ -194,6 +196,23 @@ try {
   await inputB.getByText("Última vez recebido de Desktop:").waitFor();
   await inputA.scrollIntoViewIfNeeded();
   await shot(a.page, "input-settings-light");
+  // A second trip, and this time the click "locks" the Notebook: it gives keyboard and mouse back with the reason,
+  // the Desktop ends its session by itself and both pages say why.
+  await where.selectOption("none");
+  await where.selectOption("right");
+  await until(a.page, () => window.api.getInput().then((view) => view.last?.role === "sent" && view.last.secure === true && view.state.role === "idle"), 20000);
+  const shut = await b.page.evaluate(() => window.api.getInput());
+  assert.equal(shut.state.role, "idle");
+  assert.equal(shut.last.secure, true);
+  // Two moves and the press that locked it arrived; the release found the password prompt.
+  assert.equal(shut.last.events, 4);
+  await inputA.getByText("Voltou sozinho porque Notebook entrou numa tela protegida do Windows", { exact: false }).waitFor();
+  await inputB.getByText("Devolvido porque este computador entrou numa tela protegida do Windows", { exact: false }).waitFor();
+  await inputA.locator("p.fine", { hasText: "Última vez enviado para" }).scrollIntoViewIfNeeded();
+  await shot(a.page, "input-secure-light");
+  await a.page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await shot(a.page, "input-secure-dark");
+  await a.page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await inputA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligado", exact: true }).click();
   await inputB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligado", exact: true }).click();
 

@@ -359,7 +359,8 @@ async function start() {
           wheel: (delta, horizontal) => void injectNative.injectWheel(delta, horizontal),
           key: (key, down) => void injectNative.injectKey(key, down),
         }
-      : new RecordedInject(screenRects),
+      : // A test may say which click "locks" this stand-in (DESKSWITCH_TEST_INPUT_LOCK), to play a password prompt.
+        new RecordedInject(screenRects, Number(process.env.DESKSWITCH_TEST_INPUT_LOCK) || 0),
     {
       peers: inputPeers,
       send: (peerId, message) => sync.sendTo(peerId, message),
@@ -367,6 +368,8 @@ async function start() {
       follow: () => followTarget(inputRoutes.shown, sync.view().me.name, inputPeers()),
       homeAccelerator: () => preferences.get().shortcuts.home ?? defaultAppShortcuts.home,
       bringHome: () => void comeback.bringHome(),
+      // The cursor is back here and nothing on this screen says why: a notice by the clock does.
+      shutOut: (name) => tray?.balloon(text().inputShutTitle, text().inputShutBody.replaceAll("{name}", name)),
       publish: (view) => {
         pages.send("all", inputChannels.changed, view);
         refreshTooltip();

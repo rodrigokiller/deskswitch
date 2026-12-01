@@ -61,6 +61,8 @@ export class ScriptedCapture implements CaptureSystem {
     this.later(0, { k: "ready" });
   }
   zones(zones: Zones) {
+    // Taking the computer off the right and placing it there again plays the trip once more.
+    if (!zones.neighbors.some((item) => item.side === "right")) this.played = false;
     if (!this.play || this.played || !zones.neighbors.some((item) => item.side === "right") || !zones.screens.length) return;
     const bounds = desktopBounds(zones.screens);
     const from = clampToDesktop(zones.screens, { x: bounds.x + bounds.width - 1, y: bounds.y + Math.round(bounds.height / 2) });
@@ -97,20 +99,28 @@ export class ScriptedCapture implements CaptureSystem {
   }
 }
 
-/** Test instances never press a key on the owner's desktop: this stand-in keeps a cursor of its own and counts. */
+/** Test instances never press a key on the owner's desktop: this stand-in keeps a cursor of its own and counts.
+ * `lockAtClick` plays a locked computer: that click (the first is 1) brings its password prompt, and from then on
+ * Windows no longer says where the cursor is. */
 export class RecordedInject implements InjectSystem {
   private at: Point = { x: 0, y: 0 };
-  constructor(readonly layout: () => ScreenRect[]) {}
+  private clicks = 0;
+  constructor(
+    readonly layout: () => ScreenRect[],
+    private readonly lockAtClick = 0,
+  ) {}
   screens() {
     return this.layout();
   }
   cursor() {
-    return this.at;
+    return this.lockAtClick > 0 && this.clicks >= this.lockAtClick ? null : this.at;
   }
   move(point: Point) {
     this.at = point;
   }
-  button() {}
+  button(_button: MouseButton, down: boolean) {
+    if (down) this.clicks++;
+  }
   wheel() {}
   key() {}
 }
