@@ -44,6 +44,7 @@
   },
   "description": "Troca as entradas dos monitores por DDC/CI no Windows.",
   "author": "Rodrigo",
+  "license": "MIT",
   "build": {
     "appId": "com.rodrigokiller.deskswitch",
     "electronLanguages": [

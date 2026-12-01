@@ -7,7 +7,7 @@
 //
 // A release reaches every installed app, so without --yes it asks first, and with no terminal to ask in it stops.
 // 1. gh must be logged in and the repository must exist and be public (the updater reads releases without a token).
-// 2. The version in package.json must be newer than the latest release, and README.md must have its notes.
+// 2. The version in package.json must be newer than the latest release, and CHANGELOG.md must have its notes.
 // 3. Builds with electron-builder (npm run dist) into release/.
 // 4. Zips the app folder with its manifest, for the update prepared beside the installed app (scripts/staged-package.mjs).
 // 5. Creates the release as a draft with the installer, its blockmap, latest.yml, the zip and its manifest, then
@@ -52,9 +52,9 @@ if (visibility === null) die(`o repositório ${slug} não existe ou não está a
 if (visibility !== "PUBLIC") die(`o repositório ${slug} é ${visibility.toLowerCase()}: o atualizador só lê releases de um repositório público.`);
 const latest = tryGh("release", "view", "--repo", slug, "--json", "tagName", "--jq", ".tagName");
 if (latest && !newer(tag, latest)) die(`a versão ${pkg.version} não é mais nova que a última publicada (${latest}). Suba a versão no package.json.`);
-const readme = readFileSync(join(root, "README.md"), "utf8");
-const notes = readme.split(/\r?\n\r?\n/).find((block) => block.startsWith(`**${pkg.version} `));
-if (!notes) die(`o README.md não tem as notas da ${pkg.version}.`);
+const changelog = readFileSync(join(root, "CHANGELOG.md"), "utf8");
+const notes = changelog.split(/\r?\n\r?\n/).find((block) => block.startsWith(`**${pkg.version} `));
+if (!notes) die(`o CHANGELOG.md não tem as notas da ${pkg.version}.`);
 
 const installer = join(root, "release", `DeskSwitch-Setup-${pkg.version}.exe`);
 const files = [installer, `${installer}.blockmap`, join(root, "release", "latest.yml")];
