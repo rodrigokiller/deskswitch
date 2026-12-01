@@ -107,6 +107,14 @@ export function About({ text, updates, computer, onClose }: { text: Messages; up
           <li>{text.localOnly}</li>
           <li>{text.writesScope}</li>
           <li>{text.notYet}</li>
+          <li>
+            {text.aboutLicense}{" "}
+            <button className="about-inline" type="button" onClick={() => void window.api.openAboutLink("license").catch(() => {})}>
+              {text.aboutLicenseLink}
+              {icons.external}
+            </button>
+          </li>
+          <li>{text.aboutThanks}</li>
         </ul>
         <footer className="about-foot">
           <span>{text.aboutBy}</span>

@@ -169,6 +169,23 @@
   color: var(--ink-2);
   user-select: text;
 }
+/* A link inside a note: the words underlined in the line's own size, with the mark of a page that opens outside. */
+.about-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+.about-inline:hover {
+  text-decoration-color: var(--ink);
+}
+.about-inline svg {
+  width: 11px;
+  height: 11px;
+}
 .about-foot {
   display: flex;
   flex-wrap: wrap;

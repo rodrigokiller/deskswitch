@@ -25,8 +25,13 @@ export async function testAbout(page, shot) {
     .getByText(/^Versão [\d.]+ · (instalada|desenvolvimento)$/)
     .waitFor();
   assert.ok(await page.evaluate(() => !!document.activeElement?.closest("dialog.about-window")));
+  // The license and where the ideas came from, with the license one click away.
+  await about.getByText("Código aberto sob a licença MIT", { exact: false }).waitFor();
+  await about.getByText("SimpleKVM", { exact: false }).waitFor();
+  await about.getByRole("button", { name: "Ver a licença" }).click();
   await shot("about");
   await page.evaluate(() => window.api.openAboutLink("site"));
+  await page.evaluate(() => window.api.openAboutLink("license"));
   await assert.rejects(page.evaluate(() => window.api.openAboutLink("https://example.com")));
 
   await page.keyboard.press("Escape");

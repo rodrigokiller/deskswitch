@@ -2,7 +2,11 @@ import { app, shell } from "electron";
 import { release } from "node:os";
 import { aboutLinks, type AboutInfo, type AboutLink } from "../shared/about";
 
-const addresses: Record<AboutLink, string> = { site: "https://sanguanini.dev", code: "https://github.com/rodrigokiller/deskswitch" };
+const addresses: Record<AboutLink, string> = {
+  site: "https://sanguanini.dev",
+  code: "https://github.com/rodrigokiller/deskswitch",
+  license: "https://github.com/rodrigokiller/deskswitch/blob/main/LICENSE",
+};
 
 export function aboutInfo(): AboutInfo {
   return {

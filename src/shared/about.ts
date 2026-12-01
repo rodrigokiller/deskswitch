@@ -15,8 +15,8 @@ export interface AboutInfo {
 }
 
 /** The pages Sobre opens in the browser; the addresses stay in the main process. */
-export type AboutLink = "site" | "code";
-export const aboutLinks = ["site", "code"] as const satisfies readonly AboutLink[];
+export type AboutLink = "site" | "code" | "license";
+export const aboutLinks = ["site", "code", "license"] as const satisfies readonly AboutLink[];
 
 /** Windows as people name it: Windows 11 reports itself as 10.0 with a build from 22000 on. */
 export function windowsName(release: string) {
