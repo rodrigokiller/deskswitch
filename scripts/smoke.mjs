@@ -13,6 +13,7 @@ import { testAwake } from "./smoke-awake.mjs";
 import { testCoffee } from "./smoke-coffee.mjs";
 import { testShortcuts } from "./smoke-shortcuts.mjs";
 import { testAbout } from "./smoke-about.mjs";
+import { testOwnInputs } from "./smoke-own.mjs";
 import { testBuiltIn } from "./smoke-builtin.mjs";
 import { openSettings } from "./smoke-settings.mjs";
 
@@ -55,6 +56,8 @@ const api = [
   "readInput",
   "switchInput",
   "onTopologyChanged",
+  "saveMonitorInputs",
+  "onDisplayTargets",
   "getUpdateStatus",
   "checkForUpdates",
   "installUpdate",
@@ -196,6 +199,7 @@ async function openAndClose(theme, scenario = "monitors") {
       }
     } else if (scenario === "input-conflict" || scenario === "input-unverified") {
       await testUnmappedInputs(page, scenario, (name) => shot(name));
+      if (scenario === "input-conflict") await testOwnInputs(page, (name) => shot(name));
     } else if (scenario === "verified-dp") {
       await testVerifiedSamsung(page, (name) => shot(name));
       await testComputerDisplay(page, (name) => shot(name));

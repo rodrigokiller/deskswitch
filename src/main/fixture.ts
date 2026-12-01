@@ -87,13 +87,27 @@ export function fixtureReading(id: string): Reading {
   if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "verified-dp" && id === "fixture:portrait")
     return { verifiedSamsungInputs: true, input: inputs.get(id) ?? 27, advertised: [1, 3], issue: null, at: Date.now() };
   if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "input-code-only" && id === "fixture:portrait") return { input: 6, advertised: null, portsUnavailable: true, issue: null, at: Date.now() };
-  if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "input-conflict" && id === "fixture:primary") return { input: 6, advertised: [1, 3], issue: null, at: Date.now() };
+  if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "input-conflict" && id === "fixture:primary") return { input: inputs.get(id) ?? 6, advertised: [1, 3], issue: null, at: Date.now() };
   if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "partial-after-switch" && inputs.has(id)) return { input: inputs.get(id)!, advertised: null, portsUnavailable: true, issue: null, at: Date.now() };
   if (process.env.DESKSWITCH_FIXTURE_TOPOLOGY === "ports-unavailable" && id === "fixture:primary") return { input: 15, advertised: null, portsUnavailable: true, issue: null, at: Date.now() };
   if (id === "fixture:top") return { input: inputs.get(id) ?? 15, advertised: [15, 16, 17], issue: null, at: Date.now() };
   return id === "fixture:right" ? { input: null, advertised: null, issue: "unreachable", at: Date.now() } : { input: inputs.get(id) ?? 17, advertised: [15, 17, 18], issue: null, at: Date.now() };
 }
-export async function fixtureSwitch(id: string, name: string, input: InputDestination) {
+export async function fixtureSwitch(id: string, name: string, input: InputDestination, allowed?: number[]) {
+  // Among inputs the owner declared: the monitor's own list is not asked, only where it is now.
+  if (typeof input === "number" && allowed) {
+    if (!fixtureTopology().some((target) => target.id === id && target.name === name)) return "missingTarget";
+    if (!allowed.includes(input)) return "unsupportedInput";
+    const current = fixtureReading(id).input;
+    if (current === input) return "alreadyActive";
+    if (current === null || !allowed.includes(current)) return "inputUnverified";
+    inputs.set(id, input);
+    return verifySwitch(
+      input,
+      () => fixtureReading(id).input,
+      () => Promise.resolve(),
+    );
+  }
   if (typeof input !== "number") {
     if (!fixtureReading(id).verifiedSamsungInputs || !fixtureTopology().some((t) => t.id === id && t.name === name)) return "unsupportedInput";
     const destination = destinationInput(input);

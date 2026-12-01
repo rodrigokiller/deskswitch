@@ -1,4 +1,5 @@
 import { inputCode, inputMappingIssue, validInput, type InputMappingIssue, type SwitchStatus } from "./inputSwitch";
+import type { OwnInputs } from "./monitorInputs";
 
 const inputNames: Partial<Record<number, string>> = { 1: "VGA 1", 2: "VGA 2", 3: "DVI 1", 4: "DVI 2", 15: "DisplayPort 1", 16: "DisplayPort 2", 17: "HDMI 1", 18: "HDMI 2" };
 
@@ -22,6 +23,8 @@ export interface DisplayTarget {
   physical?: string;
   /** Windows HDR (advanced color) is on for this display. */
   hdr?: true;
+  /** Inputs the owner declared for this monitor (see monitorInputs.ts); the main process attaches them. */
+  own?: OwnInputs;
 }
 export const portCacheMaxAge = 7 * 24 * 60 * 60 * 1000;
 export type InputReadMode = "full" | "current" | "ports";

@@ -6,10 +6,12 @@ import type { SwitchResult } from "./SwitchResults";
 import { BuiltInNote, Facts, Issues, PanelHead, ReadButton, Readout } from "./TargetDetails";
 import { InputKeys } from "./InputKeys";
 import { NameEditor } from "./NameEditor";
+import { OwnInputsEditor } from "./OwnInputsEditor";
+import { entryInputs } from "../shared/monitorInputs";
 import { useMonitorNames } from "./MonitorNames";
 import { State, switchState } from "./status";
 import { icons } from "./icons";
-import { portName, staleList } from "./format";
+import { portName, staleList, verifiedPorts } from "./format";
 import { ComputerNames } from "./ComputerNames";
 import { Crossings } from "./Crossings";
 import { Elsewhere } from "./SyncMonitors";
@@ -49,6 +51,10 @@ export function MonitorPanel({
   const { target, online } = entry;
   const names = useMonitorNames();
   const [renaming, setRenaming] = useState(false);
+  const [declaring, setDeclaring] = useState(false);
+  const fixed = entryInputs(entry);
+  // The bench Samsung has its inputs proven already; any other monitor may have them declared.
+  const canDeclare = online && target.pathKnown && !!target.name && !verifiedPorts(entry);
   const canRename = online && target.pathKnown && !!target.name && names.status === "ready";
   const builtIn = isBuiltIn(target);
   return (
@@ -93,15 +99,32 @@ export function MonitorPanel({
           <Readout entry={entry} probing={probing} text={text} topologyUnconfirmed={topologyUnconfirmed} />
           <Issues entry={entry} text={text} />
           <div className="block">
-            <h3 className="label">{text.switchInput}</h3>
+            <div className="block-head">
+              <h3 className="label">{text.switchInput}</h3>
+              {canDeclare && (
+                <div className="block-tools">
+                  <button className="icon-btn" type="button" aria-label={text.ownEdit} title={text.ownEdit} aria-expanded={declaring} onClick={() => setDeclaring(!declaring)}>
+                    {icons.pencil}
+                  </button>
+                </div>
+              )}
+            </div>
             <InputKeys entry={entry} index={index} text={text} disabled={locked} apply={apply} />
-            {result?.input !== undefined && result.status && (
+            {/* A refusal from before the owner declared the inputs no longer says how things stand. */}
+            {result?.input !== undefined && result.status && !(fixed.own && !fixed.issue && (result.status === "inputConflict" || result.status === "inputUnverified")) && (
               <p className="switch-line">
                 <strong>{portName(entry, result.input)}</strong>
                 <State kind={switchState(result.status)}>{text[result.status]}</State>
               </p>
             )}
-            {entry.lastPorts.length > 0 && entry.pendingInput === null && !entry.mappingIssue && (
+            {fixed.own && !fixed.issue && entry.pendingInput === null && (
+              <p className="fine">
+                {text.ownKeysNote}
+                {fixed.own.inputs.some((input) => input.seenAt === undefined) && ` ${text.ownKeysUnseen}`}
+              </p>
+            )}
+            {declaring && canDeclare && <OwnInputsEditor entry={entry} text={text} close={() => setDeclaring(false)} />}
+            {!fixed.own && entry.lastPorts.length > 0 && entry.pendingInput === null && !entry.mappingIssue && (
               <p className="fine">{staleList(entry) ? `${entry.reading?.portsUnavailable ? `${text.portsUnavailable} ` : ""}${text.cachedPorts}` : text.portsHint}</p>
             )}
           </div>

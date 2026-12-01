@@ -10,6 +10,7 @@ import { clipboardMessages } from "./messages/clipboard";
 import { aboutMessages } from "./messages/about";
 import { builtInMessages } from "./messages/builtIn";
 import { settingsMessages } from "./messages/settings";
+import { monitorInputMessages } from "./messages/monitorInputs";
 
 const corePt = {
   profileShortcut: "Atalho global",
@@ -489,6 +490,7 @@ export const messageGroups = [
   builtInMessages,
   settingsMessages,
   coffeeMessages,
+  monitorInputMessages,
 ];
 const ptBR = {
   ...corePt,
@@ -504,6 +506,7 @@ const ptBR = {
   ...builtInMessages.ptBR,
   ...settingsMessages.ptBR,
   ...coffeeMessages.ptBR,
+  ...monitorInputMessages.ptBR,
 };
 const en = {
   ...coreEn,
@@ -519,6 +522,7 @@ const en = {
   ...builtInMessages.en,
   ...settingsMessages.en,
   ...coffeeMessages.en,
+  ...monitorInputMessages.en,
 } satisfies Record<keyof typeof ptBR, string>;
 
 export type Messages = typeof ptBR;

@@ -1,5 +1,6 @@
 import { panelKey } from "./edid";
 import { validInput } from "./inputSwitch";
+import { validInputLabel } from "./monitorInputs";
 import { isAwakeSummary, type AwakeSummary } from "./awake";
 
 // DeskSwitch Sync as the renderer sees it, and the checks on what a paired computer sends about its monitors.
@@ -17,6 +18,8 @@ export interface SyncMonitor {
   verified?: true;
   /** When that computer last sent a switch to it (absent before 0.24.0): a switch someone asked for. */
   switchedAt?: number;
+  /** Names the owner gave inputs of this monitor on that computer (from 0.39.0). */
+  labels?: { input: number; label: string }[];
 }
 export interface SyncComputer {
   physical: string;
@@ -72,6 +75,13 @@ export const emptySyncView: SyncView = { enabled: false, me: { id: "", name: "" 
 
 const text = (value: unknown, max: number): value is string => typeof value === "string" && value.length > 0 && value.length <= max;
 
+/** Input names a peer sends for one monitor: kept when all are in shape, dropped whole otherwise. */
+function labels(value: unknown): { input: number; label: string }[] | null {
+  if (!Array.isArray(value) || !value.length || value.length > 16) return null;
+  const list = value as Record<string, unknown>[];
+  if (!list.every((item) => item && typeof item === "object" && validInput(item.input) && validInputLabel(item.label))) return null;
+  return list.map((item) => ({ input: item.input as number, label: item.label as string }));
+}
 /** The state a peer sends, kept only if every field is in shape and within limits. */
 export function peerState(value: unknown): PeerState | null {
   if (!value || typeof value !== "object") return null;
@@ -94,6 +104,7 @@ export function peerState(value: unknown): PeerState | null {
       inputs: raw.inputs as number[],
       ...(raw.verified === true ? { verified: true as const } : {}),
       ...(typeof raw.switchedAt === "number" ? { switchedAt: raw.switchedAt } : {}),
+      ...(labels(raw.labels) ? { labels: labels(raw.labels)! } : {}),
     });
   }
   const computers: SyncComputer[] = [];

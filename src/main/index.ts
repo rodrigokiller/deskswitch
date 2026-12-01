@@ -11,6 +11,7 @@ import {
   profileChannels,
   displayChannels,
   inputComputerChannels,
+  inputsChannels,
   pictureChannels,
   preferenceChannels,
   quickChannels,
@@ -44,6 +45,8 @@ import { MonitorAliasStore } from "./monitorAliasStore";
 import { MonitorService } from "./monitorService";
 import { MonitorPortCache } from "./monitorPortCache";
 import { InputComputerStore } from "./inputComputerStore";
+import { MonitorInputStore } from "./monitorInputStore";
+import { inputsFor, markSeen, ownInputs, ownLabel } from "../shared/monitorInputs";
 import { isVerifiedDestination, samsungDestination, validInput, type SwitchStatus } from "../shared/inputSwitch";
 import type { DisplayTarget } from "../shared/monitor";
 import { Displays } from "./displays";
@@ -125,6 +128,22 @@ async function start() {
   const portCache = new MonitorPortCache(folder);
   const aliases = new MonitorAliasStore(folder);
   const inputComputers = new InputComputerStore(folder);
+  const monitorInputs = new MonitorInputStore(folder);
+  // A declared input found on its monitor for the first time is marked as read, and the main window learns it.
+  let seenJobs = Promise.resolve();
+  function inputSeen(display: DisplayTarget, code: number) {
+    if (!display.own || !markSeen(display.own, code, Date.now())) return;
+    seenJobs = seenJobs
+      .then(async () => {
+        // Judged again on what is saved: two readings in a row mark it once.
+        const saved = inputsFor(await monitorInputs.list(), display);
+        const next = saved && markSeen(saved, code, Date.now());
+        if (!next) return;
+        const targets = displays.setOwn(await monitorInputs.save(display, { replace: next.replace, inputs: next.inputs }));
+        pages.send("main", displayChannels.targets, targets);
+      })
+      .catch(() => {});
+  }
   const profiles = new ProfileStore(folder);
   let knownTimer: ReturnType<typeof setTimeout> | null = null;
   const displays = new Displays({
@@ -145,6 +164,7 @@ async function start() {
       }, 300);
     },
     topologyChanged: () => pages.send("main", displayChannels.changed),
+    inputSeen,
   });
   // Only the installed app updates itself; a development build or a test instance has no feed to follow. A test can
   // play a scripted trip instead (DESKSWITCH_TEST_UPDATE=play), which fetches and installs nothing.
@@ -295,7 +315,8 @@ async function start() {
       };
   const portLabel = (id: string, input: number) => {
     const display = displays.target(id);
-    return (display && displays.history(display)?.verifiedSamsungInputs && samsungInputLabel(input)) || inputLabel(input, false);
+    const verified = !!display && !!displays.history(display)?.verifiedSamsungInputs;
+    return (verified && samsungInputLabel(input)) || (!verified && ownLabel(display?.own, input)) || inputLabel(input, false);
   };
   const screenName = async (id: string, name: string) => (await aliases.list().catch(() => [])).find((item) => item.path === id && item.name === name)?.alias || name;
   const comeback: ComebackService = new ComebackService(
@@ -451,6 +472,8 @@ async function start() {
     publish: (view) => pages.send("all", clipboardChannels.changed, view),
   });
   await clipboard.start();
+  // The inputs the owner declared, before any window lists the monitors.
+  displays.setOwn(await monitorInputs.list().catch(() => []));
   // Sync starts only now: the first state it sends to a paired computer carries Keep awake, Input and Clipboard.
   void sync.start().catch((error) => console.error("Sync:", error));
   // "All" sends the same manual mode to every connected paired computer; each answers for itself.
@@ -715,6 +738,29 @@ async function start() {
       sync.localChanged();
       return saved;
     });
+  });
+  // Inputs the owner declares for a monitor. When each was read there is this computer's own account, never the
+  // page's: kept from before, or now for the input the monitor is on.
+  handlers.handle(inputsChannels.save, mainOnly, async (path, name, value) => {
+    if (typeof path !== "string" || !displays.listedName(path, name)) throw new Error("Unlisted monitor identity");
+    const display = displays.target(path)!;
+    if (isBuiltIn(display) || !display.name) throw new Error("No inputs to declare");
+    const wanted = value === null ? null : ownInputs(value);
+    if (value !== null && !wanted) throw new Error("Invalid inputs");
+    const current = displays.known().find((item) => item.target.id === path)?.input ?? null;
+    const own = wanted && {
+      replace: wanted.replace,
+      inputs: wanted.inputs.map(({ code, label }) => {
+        const seenAt = display.own?.inputs.find((item) => item.code === code)?.seenAt ?? (current === code ? Date.now() : undefined);
+        return { code, label, ...(seenAt ? { seenAt } : {}) };
+      }),
+    };
+    const targets = displays.setOwn(await monitorInputs.save(display, own));
+    // The main window follows at once, with its readings as they are.
+    pages.send("main", displayChannels.targets, targets);
+    sync.localChanged();
+    refreshInput();
+    return targets;
   });
   handlers.handle(inputComputerChannels.list, both, () => inputComputers.list());
   handlers.handle(inputComputerChannels.save, mainOnly, (path, name, connector, input, computer) => {

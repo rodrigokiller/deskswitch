@@ -6,7 +6,8 @@ import type { SyncMonitor, SyncPeer, SyncView } from "../shared/sync";
 import { State, switchState } from "./status";
 import { Glyph } from "./status";
 
-const portOf = (monitor: SyncMonitor, code: number) => (monitor.verified && samsungInputLabel(code)) || inputLabel(code);
+// A name the other computer's owner gave the input comes first.
+const portOf = (monitor: SyncMonitor, code: number) => monitor.labels?.find((item) => item.input === code)?.label ?? ((monitor.verified && samsungInputLabel(code)) || inputLabel(code));
 const computerOf = (peer: SyncPeer, monitor: SyncMonitor, code: number) => peer.state?.computers.find((item) => item.physical === monitor.physical && item.input === code)?.computer;
 
 // What the paired computers report about the selected monitor: same screen, matched by its EDID serial.

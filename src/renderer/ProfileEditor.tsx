@@ -6,6 +6,7 @@ import { shortcutOwner } from "./ShortcutSettings";
 import { usePreferenceView } from "./usePreferences";
 import { noLevels, type ImageFeature, type ImageLevels } from "../shared/imageLevels";
 import type { Messages } from "../shared/locale";
+import { entryInputs } from "../shared/monitorInputs";
 import { assignmentPort, inputShort, ordinal, portName, unnamed, verifiedPorts } from "./format";
 import { State } from "./status";
 import { BlockHead } from "./ui";
@@ -148,15 +149,17 @@ export function ProfileEditor({
           const assignment = targets.find((item) => item.path === path && item.name === name);
           // The verified Samsung offers its proven inputs, as its keys do, whatever its own list says.
           const verified = verifiedPorts(entry);
-          const conflict = !!entry.mappingIssue && !verified;
-          const advertised = verified ? verifiedSamsungPorts : entry.stale ? [] : (entry.reading?.advertised ?? []);
+          // So does a monitor with inputs its owner declared.
+          const fixed = entryInputs(entry);
+          const conflict = !!fixed.issue && !verified;
+          const advertised = verified ? verifiedSamsungPorts : fixed.own ? fixed.ports : entry.stale ? [] : (entry.reading?.advertised ?? []);
           // The monitor's own ports: the list it declared and the input it was last seen on.
-          const own = verified ? [...verifiedSamsungPorts] : [...new Set([...entry.lastPorts, ...(entry.lastInput !== null ? [entry.lastInput] : [])])];
-          const extra = verified || conflict ? [] : manualInputs.filter((code) => !own.includes(code));
+          const own = verified ? [...verifiedSamsungPorts] : fixed.own ? fixed.ports : [...new Set([...entry.lastPorts, ...(entry.lastInput !== null ? [entry.lastInput] : [])])];
+          const extra = verified || conflict || fixed.own ? [] : manualInputs.filter((code) => !own.includes(code));
           // A monitor that declared nothing has only the manual ones to offer.
           const open = !own.length || others.includes(path);
           const options = [...new Set([...own, ...(open ? extra : []), ...(assignment?.input !== undefined ? [assignment.input] : [])])];
-          const label = (code: number, short: boolean) => (verified ? portName(entry, code, short) : short ? inputShort(code, conflict) : inputLabel(code, conflict));
+          const label = (code: number, short: boolean) => (verified || fixed.own ? portName(entry, code, short) : short ? inputShort(code, conflict) : inputLabel(code, conflict));
           const shown = names.forTarget(entry.target) || unnamed(entry.target, text);
           const levels = current.get(path);
           const features = shownFeatures(entry.target.hdr, levels ?? null).filter((feature) => levels?.[feature] || assignment?.levels?.[feature] !== undefined);

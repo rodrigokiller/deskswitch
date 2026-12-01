@@ -195,7 +195,51 @@ async function switchVerifiedSamsung(id: string, name: string, destination: numb
     },
   );
 }
-export async function changeInput(id: string, name: string, input: InputDestination): Promise<SwitchStatus> {
+// A monitor with inputs its owner declared: its own list is not asked. The write goes only from an input among the
+// allowed ones, read now, and is confirmed by reading again like any other.
+async function changeOwnInput(id: string, name: string, input: number, allowed: number[]): Promise<SwitchStatus> {
+  if (!allowed.includes(input)) return "unsupportedInput";
+  let current: number | null = null;
+  for (let i = 0; i < 4 && current === null; i++) {
+    if (i) await wait(750);
+    current = withMonitor(
+      id,
+      name,
+      () => null,
+      (handle, same) => (same() ? inputCode(readInputSteady(handle)) : null),
+    );
+  }
+  if (current === input) return "alreadyActive";
+  if (current === null || !allowed.includes(current)) return "inputUnverified";
+  const sent = withMonitor<SwitchStatus>(
+    id,
+    name,
+    () => "missingTarget",
+    (handle, same) => {
+      if (!same()) return "missingTarget";
+      pause(writeGapMs);
+      return sendInputOnce(handle, input) ? "sentUnconfirmed" : "writeFailed";
+    },
+  );
+  if (sent !== "sentUnconfirmed") return sent;
+  return verifySwitch(
+    input,
+    () =>
+      withMonitor<number | null | "missingTarget">(
+        id,
+        name,
+        () => "missingTarget",
+        (handle, sameTarget) => {
+          if (!sameTarget()) return "missingTarget";
+          const value = readInputSteady(handle);
+          return sameTarget() ? value : "missingTarget";
+        },
+      ),
+    wait,
+  );
+}
+export async function changeInput(id: string, name: string, input: InputDestination, allowed?: number[]): Promise<SwitchStatus> {
+  if (typeof input === "number" && allowed) return changeOwnInput(id, name, input, allowed);
   const verified = typeof input !== "number";
   const expected = destinationInput(input);
   const sent = verified ? await switchVerifiedSamsung(id, name, expected) : await switchAdvertisedInput(id, name, input);

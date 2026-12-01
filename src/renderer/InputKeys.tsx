@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { verifiedSamsungPorts, type InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
+import { entryInputs, unseenInput } from "../shared/monitorInputs";
 import type { Assignment } from "../shared/profiles";
 import { useMonitorNames } from "./MonitorNames";
 import { computerForInput } from "../shared/inputComputer";
@@ -36,12 +37,14 @@ export function InputKeys({
   const { display } = useComputerDisplay();
   const [expanded, setExpanded] = useState(false);
   const verified = verifiedPorts(entry);
-  const ports = verified ? [...verifiedSamsungPorts] : entry.lastPorts;
-  const cached = verified ? entry.stale || !entry.online : staleList(entry);
+  // The owner's inputs, when the monitor has any, stand for its list: here and in what may be switched.
+  const fixed = entryInputs(entry);
+  const ports = verified ? [...verifiedSamsungPorts] : fixed.ports;
+  const cached = verified || fixed.own ? entry.stale || !entry.online : staleList(entry);
   const unavailable = !entry.online || !target.pathKnown || reading?.issue === "ambiguous" || reading?.issue === "changed" || reading?.issue === "noPhysical";
   const name = `${ordinal(index)} · ${names.forTarget(target) || unnamedScreen(target, text)}`;
   // Without a reading that matches the advertised list, codes cannot be tied to ports: no keys at all.
-  if (entry.mappingIssue && !verified) return <p className={compact ? "tile-note" : "tile-note wide"}>{text.unmappedPorts}</p>;
+  if (fixed.issue && !verified) return <p className={compact ? "tile-note" : "tile-note wide"}>{text.unmappedPorts}</p>;
   if (!ports.length) {
     if (compact) return null;
     return (
@@ -94,6 +97,7 @@ export function InputKeys({
             data-pending={pending || undefined}
             data-last-known={historical || undefined}
             data-unnamed={unnamedKey || undefined}
+            data-manual={unseenInput(fixed.own, input) || undefined}
             disabled={disabled || unavailable || pending || current}
             onClick={() => apply([{ path: target.id, name: target.name, input }])}
           >

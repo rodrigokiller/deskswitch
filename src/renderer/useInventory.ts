@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { isBuiltIn, finishInputRequest, portCacheMaxAge, reconcile, withPortReading, withReading, type InputReadMode, type InventoryEntry, type Reading } from "../shared/monitor";
 import { samsungDestination, type SwitchStatus } from "../shared/inputSwitch";
+import { entryInputs } from "../shared/monitorInputs";
 import { assignmentLevels, hasInput, matchedEntry, type Assignment } from "../shared/profiles";
 import type { ImageStatus } from "../shared/imageLevels";
 import type { LevelOutcome, SwitchResult } from "./SwitchResults";
@@ -90,6 +91,15 @@ export function useInventory() {
     const offReading = window.api.onInputReading(({ id, reading }) =>
       setEntries((previous) => previous.map((item) => (item.online && item.target.id === id && item.pendingInput === null ? withReading(item, reading) : item))),
     );
+    // The same monitors with something new attached (inputs the owner declared): readings stay as they are.
+    const offTargets = window.api.onDisplayTargets((targets) =>
+      setEntries((previous) =>
+        previous.map((item) => {
+          const target = targets.find((next) => next.id === item.target.id && next.name === item.target.name && next.connector === item.target.connector);
+          return target && item.online ? { ...item, target } : item;
+        }),
+      ),
+    );
     let timer: ReturnType<typeof setTimeout>;
     const off = window.api.onTopologyChanged(() => {
       generation.current++;
@@ -106,6 +116,7 @@ export function useInventory() {
       off();
       offRemote();
       offReading();
+      offTargets();
       clearTimeout(timer);
       generation.current++;
     };
@@ -163,7 +174,9 @@ export function useInventory() {
         let status: SwitchStatus = "missingTarget";
         // The verified Samsung takes its two proven inputs by their own path, from a key or from a profile alike.
         const destination = entry?.reading?.verifiedSamsungInputs ? samsungDestination(target.input) : undefined;
-        if (!destination && (entry?.mappingIssue || entry?.reading?.verifiedSamsungInputs)) status = entry.mappingIssue ?? "inputUnverified";
+        // A monitor with inputs its owner declared goes by them, not by its own list.
+        const gate = entry ? entryInputs(entry).issue : null;
+        if (!destination && (gate || entry?.reading?.verifiedSamsungInputs)) status = gate ?? "inputUnverified";
         else if (entry) {
           const matches = (item: InventoryEntry) => item.online && item.target.pathKnown && item.target.id === target.path && item.target.name === target.name;
           setEntries((previous) => previous.map((item) => (matches(item) ? { ...item, stale: true, pendingInput: target.input } : item)));

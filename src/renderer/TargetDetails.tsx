@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { isBuiltIn, inputLabel, type InventoryEntry } from "../shared/monitor";
 import type { Messages } from "../shared/locale";
+import { entryInputs, ownLabel } from "../shared/monitorInputs";
+import { hexCode } from "./OwnInputsEditor";
 import { connection, isPrimary, mode, ordinal, portName, staleList, verifiedPorts, unnamed } from "./format";
 import { Glyph, State, communication, inputState } from "./status";
 import { useMonitorNames } from "./MonitorNames";
@@ -39,8 +41,9 @@ export function PanelHead({ entry, index, text, tools, children }: { entry: Inve
 
 // What the monitor reported, kept apart from what was requested and from what is only remembered.
 export function Readout({ entry, probing, text, topologyUnconfirmed }: { entry: InventoryEntry; probing: boolean; text: Messages; topologyUnconfirmed: boolean }) {
-  const { reading, lastInput, pendingInput, mappingIssue, online, stale } = entry;
-  const unmapped = !!mappingIssue && !verifiedPorts(entry);
+  const { reading, lastInput, pendingInput, online, stale } = entry;
+  const fixed = entryInputs(entry);
+  const unmapped = !!fixed.issue && !verifiedPorts(entry);
   const computer = visibleComputer(entry, useInputComputerAssignments().assignments);
   const state = communication(entry, probing, text);
   const retained = lastInput !== null && (stale || !online || reading?.input == null || !!reading.issue);
@@ -55,6 +58,11 @@ export function Readout({ entry, probing, text, topologyUnconfirmed }: { entry: 
           <span className="fine selectable">
             {text.reportedCode}: <span className="num">{inputLabel(lastInput, true)}</span>
             {reading?.raw !== undefined && <span className="num"> (0x{reading.raw.toString(16).toUpperCase().padStart(4, "0")})</span>}
+          </span>
+        )}
+        {!unmapped && pendingInput === null && lastInput !== null && ownLabel(fixed.own, lastInput) && (
+          <span className="fine selectable">
+            {text.ownReadout} <span className="num">{hexCode(lastInput)}</span>
           </span>
         )}
       </div>
@@ -93,7 +101,8 @@ export function Readout({ entry, probing, text, topologyUnconfirmed }: { entry: 
 export function Issues({ entry, text }: { entry: InventoryEntry; text: Messages }) {
   const { reading, target } = entry;
   // The verified Samsung switches without its list, so its contradicted list is not an issue to report.
-  const mappingIssue = verifiedPorts(entry) ? null : entry.mappingIssue;
+  const fixed = entryInputs(entry);
+  const mappingIssue = verifiedPorts(entry) ? null : fixed.issue;
   // A list read without a usable current input is reported with the reason switching stays off.
   const readIssue = reading?.issue ?? (mappingIssue && reading?.portsUnavailable ? "portsUnavailable" : null);
   return (
@@ -107,7 +116,7 @@ export function Issues({ entry, text }: { entry: InventoryEntry; text: Messages 
       {mappingIssue && (
         <p className="notice warn">
           <Glyph kind="error" />
-          <span>{text[mappingIssue]}</span>
+          <span>{fixed.own && reading?.input != null ? text.ownUnlisted.replace("{code}", hexCode(reading.input)) : text[mappingIssue]}</span>
         </p>
       )}
       {!target.pathKnown && (

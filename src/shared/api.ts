@@ -4,6 +4,7 @@ import type { ImportPick, ImportResult, ProfileOffer } from "./profileImport";
 import type { MonitorAlias } from "./monitorAlias";
 import type { InputComputer } from "./inputComputer";
 import type { SwitchStatus, InputDestination } from "./inputSwitch";
+import type { OwnInputs } from "./monitorInputs";
 import type { UpdateStatus } from "./update";
 import type { SyncView } from "./sync";
 import type { ImageFeature, ImageLevels, ImageResult } from "./imageLevels";
@@ -42,7 +43,9 @@ export const displayChannels = {
   known: "display:known",
   knownChanged: "display:knownChanged",
   reading: "display:reading",
+  targets: "display:targets",
 } as const;
+export const inputsChannels = { save: "monitorInputs:save" } as const;
 export const quickChannels = { size: "quick:size", hide: "quick:hide", openMain: "quick:openMain", shown: "quick:shown", switch: "quick:switch" } as const;
 export const awakeChannels = { view: "awake:view", set: "awake:set", update: "awake:update", changed: "awake:changed", programs: "awake:programs" } as const;
 export const preferenceChannels = { get: "preferences:get", set: "preferences:set", changed: "preferences:changed", shortcut: "preferences:shortcut", pause: "shortcuts:pause" } as const;
@@ -148,6 +151,10 @@ export interface DeskSwitchApi {
   readInput(id: string, mode?: InputReadMode): Promise<Reading>;
   switchInput(id: string, name: string, input: InputDestination): Promise<SwitchStatus>;
   onTopologyChanged(callback: () => void): () => void;
+  /** Declares the inputs of a monitor whose own list is wrong or missing (null removes them); the listed monitors come back with them. */
+  saveMonitorInputs(path: string, name: string, inputs: OwnInputs | null): Promise<DisplayTarget[]>;
+  /** The listed monitors again, after something attached to them changed (a declared input was read for the first time). */
+  onDisplayTargets(callback: (targets: DisplayTarget[]) => void): () => void;
   getUpdateStatus(): Promise<UpdateStatus>;
   checkForUpdates(): Promise<UpdateStatus>;
   installUpdate(): Promise<boolean>;

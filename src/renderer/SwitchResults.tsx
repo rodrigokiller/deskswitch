@@ -1,4 +1,5 @@
 import { samsungInputLabel, type InventoryEntry } from "../shared/monitor";
+import { ownLabel } from "../shared/monitorInputs";
 import type { Messages } from "../shared/locale";
 import { assignmentInputLabel, hasInput, type Assignment } from "../shared/profiles";
 import type { SwitchStatus } from "../shared/inputSwitch";
@@ -57,7 +58,11 @@ export function SwitchResults({
             <strong className="result-name">{names.forAssignment(result) || text.name}</strong>
             {hasInput(result) && result.status && (
               <>
-                <span className="result-input">{(result.verifiedSamsung && samsungInputLabel(result.input)) || assignmentInputLabel(result, entries)}</span>
+                <span className="result-input">
+                  {(result.verifiedSamsung && samsungInputLabel(result.input)) ||
+                    ownLabel(entries.find((entry) => entry.target.id === result.path && entry.target.name === result.name)?.target.own, result.input) ||
+                    assignmentInputLabel(result, entries)}
+                </span>
                 <State kind={switchState(result.status)}>{text[result.status]}</State>
               </>
             )}

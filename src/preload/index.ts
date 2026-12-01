@@ -17,6 +17,7 @@ import {
   updateChannels,
   versionChannel,
   aboutChannels,
+  inputsChannels,
   type DeskSwitchApi,
 } from "../shared/api";
 
@@ -53,6 +54,8 @@ const api: DeskSwitchApi = {
   readInput: (id, mode) => ipcRenderer.invoke(displayChannels.probe, id, mode),
   switchInput: (id, name, input) => ipcRenderer.invoke(displayChannels.switch, id, name, input),
   onTopologyChanged: (callback) => subscribe(displayChannels.changed, () => callback()),
+  saveMonitorInputs: (path, name, inputs) => ipcRenderer.invoke(inputsChannels.save, path, name, inputs),
+  onDisplayTargets: (callback) => subscribe(displayChannels.targets, callback),
   getUpdateStatus: () => ipcRenderer.invoke(updateChannels.status),
   checkForUpdates: () => ipcRenderer.invoke(updateChannels.check),
   installUpdate: () => ipcRenderer.invoke(updateChannels.install),

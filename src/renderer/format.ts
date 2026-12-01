@@ -1,6 +1,7 @@
 import { inputLabel, isBuiltIn, samsungInputLabel, type DisplayTarget, type InventoryEntry } from "../shared/monitor";
 import type { Assignment } from "../shared/profiles";
 import type { Messages } from "../shared/locale";
+import { ownLabel } from "../shared/monitorInputs";
 
 export function connection(code: number, text: Messages) {
   return (
@@ -25,7 +26,12 @@ export function verifiedPorts(entry: InventoryEntry | undefined) {
 export function portName(entry: InventoryEntry | undefined, code: number, short = false) {
   const samsung = verifiedPorts(entry) ? samsungInputLabel(code) : undefined;
   if (samsung) return short ? samsung.replace("DisplayPort", "DP") : samsung;
-  const raw = !entry || !!entry.mappingIssue;
+  // An input the owner declared goes by the name they gave it. Where their inputs stand in place of the monitor's
+  // list, any other code is only a code.
+  const own = verifiedPorts(entry) ? undefined : entry?.target.own;
+  const declared = ownLabel(own, code);
+  if (declared) return declared;
+  const raw = !entry || (own ? own.replace : !!entry.mappingIssue);
   return short ? inputShort(code, raw) : inputLabel(code, raw);
 }
 // A list with a known read time, saved or fresh, is the expected source of keys. Only a stale target or a list of unknown age is shown as not fresh.

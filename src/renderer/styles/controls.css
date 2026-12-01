@@ -663,3 +663,100 @@ button.key[data-unnamed]::after {
   margin: 0;
   color: var(--ink-2);
 }
+
+/* Inputs the owner declares for a monitor: a small form under the keys, one ruled row per input with its code, its
+   name and how this computer knows it. */
+.own {
+  display: grid;
+  gap: 10px;
+  margin-top: 2px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--paper);
+}
+.own-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.own-said .key {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+/* The monitor's own list, set aside for the owner's. */
+.own-said .key[data-struck] {
+  border-style: dotted;
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.own-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+.own .seg button {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.own-rows {
+  border-bottom: 1px solid var(--line);
+}
+.own-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: 3px 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.own-row .field {
+  width: 100%;
+  height: 26px;
+  font-size: 13px;
+}
+.own-row .state {
+  grid-column: 2 / -1;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.own-code {
+  font: 500 11.5px/1 var(--mono);
+  color: var(--ink-2);
+}
+.own .icon-btn.small {
+  width: 22px;
+  height: 22px;
+}
+.own .icon-btn.small svg {
+  width: 12px;
+  height: 12px;
+}
+.own-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.own-add .field {
+  width: 64px;
+  height: 26px;
+  font: 500 12px/1 var(--mono);
+}
+.own .rename-actions .quiet {
+  margin-left: auto;
+  color: var(--ink-2);
+}
+/* The pencil of a block that is open: lit like the help key. */
+.block-tools .icon-btn[aria-expanded="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}

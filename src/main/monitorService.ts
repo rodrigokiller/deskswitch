@@ -38,7 +38,8 @@ export class MonitorService {
         else resolve(outcome.value);
       };
       const verifyMs = job.action !== "switch" ? 0 : typeof job.input !== "number" ? verifiedSamsungReadDelays.reduce((sum, delay) => sum + delay, 0) : verificationWaitMs;
-      const timer = setTimeout(() => finish({ error: "timeout" }), 15000 + verifyMs);
+      // A switch among declared inputs may wait for a reading first.
+      const timer = setTimeout(() => finish({ error: "timeout" }), 15000 + verifyMs + (job.action === "switch" && job.allowed ? 3000 : 0));
       cancel = () => finish({ error: "closed" });
       worker.once("message", finish);
       worker.once("exit", () => finish({ error: "worker-exit" }));
