@@ -73,7 +73,7 @@ O passo a passo de cada parte está no [guia de uso](docs/guia.pt-BR.md).
 - O Teclado e mouse usa ganchos de baixo nível no computador que envia e `SendInput` no que recebe. O serviço opcional da tela de bloqueio é um programa pequeno em C#, em [service/](service/), que roda como LocalSystem e só reproduz teclado e mouse enquanto a tela de bloqueio está aparecendo.
 - As regras que não dependem do Electron nem do DOM ficam em `src/shared`, com os testes ao lado.
 
-As regras do produto estão em [PRODUCT.md](PRODUCT.md) e a linguagem visual em [DESIGN.md](DESIGN.md). O estudo de um hardware próprio para o teclado e o mouse está em [docs/hardware.pt-BR.md](docs/hardware.pt-BR.md).
+As regras do produto estão em [PRODUCT.md](PRODUCT.md) e a linguagem visual em [DESIGN.md](DESIGN.md). O estudo de um hardware para o teclado e o mouse está em [docs/hardware.pt-BR.md](docs/hardware.pt-BR.md), e a arquitetura e o protocolo decididos a partir dele, em [docs/hardware-arquitetura.pt-BR.md](docs/hardware-arquitetura.pt-BR.md). Nada disso está programado ainda.
 
 ## Compilar a partir do código
 

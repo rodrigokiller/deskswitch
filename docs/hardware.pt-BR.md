@@ -1,6 +1,6 @@
 # DeskSwitch Hardware: estudo de viabilidade
 
-Estudo de 01/12/2026. Nada aqui foi comprado, gravado numa placa ou programado. É pesquisa em páginas e código públicos, para decidir o caminho antes de gastar. O que não pôde ser conferido está marcado no fim.
+Estudo de 01/12/2026. A direção foi aprovada pelo proprietário no mesmo dia, e o que foi decidido a partir dele está em [arquitetura e protocolo](hardware-arquitetura.pt-BR.md). Nada aqui foi comprado, gravado numa placa ou programado. É pesquisa em páginas e código públicos, para decidir o caminho antes de gastar. O que não pôde ser conferido está marcado no fim.
 
 ## Resumo
 
@@ -55,63 +55,9 @@ O texto de partida (o que você gerou no ChatGPT) está de acordo com o que já 
 
 Nada no texto contradiz uma decisão já tomada. O item 1 é o único que muda o rumo.
 
-## Arquitetura proposta
+## Arquitetura
 
-### As regras da placa
-
-1. Encaminha o que o teclado e o mouse mandam, para um lado só de cada vez.
-2. Não guarda nem transmite teclas a ninguém além do computador ativo. Não há registro, e a versão de depuração, que escreve numa porta serial, nunca é distribuída.
-3. Não aceita do computador nada que vire tecla, clique ou movimento. A única entrada que ela mesma cria é soltar o que estava apertado ao trocar de lado.
-4. De um computador ao outro, pela placa, atravessa uma única informação: de que lado o teclado e o mouse estão.
-5. O canal de controle tem uma lista fechada de mensagens. O que não está na lista é descartado, e nada é repassado cru à outra metade da placa.
-
-### O canal de controle
-
-Uma interface HID específica, sempre presente, ao lado do teclado e do mouse. Mensagens de tamanho fixo.
-
-| Sentido               | Mensagem                             | Para quê                                                       |
-| --------------------- | ------------------------------------ | -------------------------------------------------------------- |
-| Aplicativo para placa | Olá, com a versão do protocolo       | Saber se a placa fala a nossa língua                           |
-| Aplicativo para placa | Qual é o estado?                     | Lado ativo, teclado e mouse ligados, trava, versão do programa |
-| Aplicativo para placa | Troque para o outro lado             | A troca decidida pelo aplicativo                               |
-| Aplicativo para placa | Este lado tem aplicativo, ou não tem | Diz à placa quem decide a troca a partir deste lado            |
-| Placa para aplicativo | Estado                               | Resposta, e também sozinha quando algo muda                    |
-| Placa para aplicativo | Troquei, e por quê                   | Pelo aplicativo, pelo acorde ou pela borda                     |
-
-O ponto exato em que o cursor entra no outro computador não passa pela placa. Vai pela Sincronização, que já existe e é cifrada. Sem Sincronização, o aplicativo do lado que recebe põe o cursor na borda correspondente.
-
-O pior que um programa mal-intencionado consegue por esse canal é trocar o lado do teclado, o que incomoda e se percebe na hora. Ele não lê teclas e não digita.
-
-### Como uma passagem acontece
-
-1. O cursor empurra a borda de uma tela que mostra o outro computador. O aplicativo percebe, como já faz hoje pela rede.
-2. O aplicativo manda "troque de lado" à metade da placa ligada nele.
-3. A placa solta o que estava apertado, passa a encaminhar para o outro lado e avisa a outra metade.
-4. A outra metade conta ao aplicativo de lá: "o teclado chegou".
-5. O aplicativo de lá põe o cursor no lugar e, se você quiser, as telas acompanham, como no **Seguir o switch USB**.
-
-Num lado sem aplicativo, a placa decide sozinha com o modelo simples do DeskHop (uma borda da tela principal) e o acorde do teclado.
-
-### Provedores por capacidade, no aplicativo
-
-Hoje o aplicativo tem três caminhos lado a lado em **Teclado e mouse**: Rede, Switch USB e DeskHop. A proposta é descrever cada um pelo que sabe fazer, e o resto do aplicativo perguntar pela capacidade, não pelo nome.
-
-| Capacidade                     | Rede (atual)         | Switch USB de botão | DeskHop original | Placa com o nosso programa |
-| ------------------------------ | -------------------- | ------------------- | ---------------- | -------------------------- |
-| Encaminhar teclado e mouse     | Sim, pelo aplicativo | Não se aplica       | Sim, pela placa  | Sim, pela placa            |
-| Comutação física dos aparelhos | Não                  | Sim                 | Não              | Não                        |
-| Perceber a chegada ou a saída  | Sim                  | Sim, pelo USB       | Não              | Sim                        |
-| Responder de que lado está     | Sim                  | Só deduzido         | Não              | Sim                        |
-| Aceitar "troque de lado"       | Sim                  | Não                 | Não              | Sim                        |
-| Funcionar na tela de bloqueio  | Só com o serviço     | Sim                 | Sim              | Sim                        |
-| Seguir a disposição das telas  | Sim                  | Não se aplica       | Uma linha só     | Sim, pelo aplicativo       |
-
-Duas regras de convivência:
-
-- **Um só caminho encaminha por vez** entre dois computadores. Rede e placa juntas dariam cada tecla em dobro. Com a placa ativa, a Rede cede.
-- **As telas seguem qualquer caminho que saiba avisar.** O que hoje é "seguir o switch USB" passa a valer para a placa também.
-
-Isso não exige mexer no Teclado e mouse atual. A Rede continua como está e passa a ser um dos provedores; os outros entram ao lado. A mudança de código só começa depois de você aprovar este desenho.
+A proposta deste estudo foi aprovada em 01/12/2026 e, com os ajustes pedidos pelo proprietário (escolha explícita do lado A ou B, confirmação do estado, versão, modo de jogo, plano de testes e o que fica limitado sem rede), passou para um documento próprio: [arquitetura e protocolo](hardware-arquitetura.pt-BR.md). É lá que ela é mantida. Este estudo fica como o registro do que foi pesquisado e do porquê.
 
 ## Dependências e licenças
 
@@ -164,17 +110,9 @@ Peças de uma placa com chips soltos no lugar das Pico: perto de 7 a 9 dólares,
 3. Se nenhum monitor aparece, esperar 3 segundos e tentar de novo uma vez.
 4. Ler a entrada antes e não escrever se já está no destino. O DeskSwitch já faz.
 
-## Etapas sugeridas
+## Etapas
 
-Nenhuma começa sem o seu sim.
-
-1. **Comprar uma placa do DeskHop.** A opção montada com caixa. Antes de pagar, confirme na página se as duas Pico vêm soldadas; a página não deixa claro. Ela chega sem programa.
-2. **Com a placa na mesa, gravar o programa original** e conferir com o seu teclado e o seu mouse: tudo chega, nada atrasa, o acorde troca de lado. Se não passar aqui, a conversa muda para placa própria.
-3. **Aprovar esta arquitetura**, com as mudanças que você quiser.
-4. **Criar o repositório do programa da placa**, em GPL-3.0, a partir do DeskHop original, e escrever o protocolo.
-5. **Primeira entrega:** a placa conta de que lado está, e as telas seguem. É pouco código na placa e reaproveita o que o aplicativo já tem.
-6. **Segunda entrega:** o aplicativo manda trocar, e a passagem pela borda vale para qualquer disposição.
-7. **Só então** decidir sobre placa própria.
+O roteiro, etapa por etapa, está em [arquitetura e protocolo](hardware-arquitetura.pt-BR.md#roteiro). Nenhuma começa sem o sim do proprietário.
 
 ## O que não foi verificado
 

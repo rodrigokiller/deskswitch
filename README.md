@@ -73,7 +73,7 @@ A step by step guide to every part of the app is in [docs/guia.pt-BR.md](docs/gu
 - Keyboard and mouse use low-level hooks on the computer that sends and `SendInput` on the one that receives. The optional lock screen service is a small C# program in [service/](service/) that runs as LocalSystem and plays input only while the lock screen is showing.
 - Rules that need neither Electron nor the DOM live in `src/shared`, with their tests beside them.
 
-Product rules are in [PRODUCT.md](PRODUCT.md) and the visual language in [DESIGN.md](DESIGN.md), both in Portuguese. A feasibility study for a keyboard and mouse hardware of our own is in [docs/hardware.pt-BR.md](docs/hardware.pt-BR.md), also in Portuguese.
+Product rules are in [PRODUCT.md](PRODUCT.md) and the visual language in [DESIGN.md](DESIGN.md), both in Portuguese. A feasibility study for a keyboard and mouse hardware is in [docs/hardware.pt-BR.md](docs/hardware.pt-BR.md), and the architecture and protocol decided from it in [docs/hardware-arquitetura.pt-BR.md](docs/hardware-arquitetura.pt-BR.md), also in Portuguese. None of it is built yet.
 
 ## Build from source
 
