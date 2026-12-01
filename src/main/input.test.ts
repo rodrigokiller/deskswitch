@@ -56,13 +56,16 @@ class TestInject implements InjectSystem {
 }
 
 // A desktop and a notebook, wired by memory as a Sync session would. The notebook sits to the right of the desktop.
-async function pair(notebookMode: "receive" | "off" = "receive") {
+async function pair(notebookMode: "receive" | "off" = "receive", pace: { beatMs?: number; deadMs?: number } = {}) {
   const folders = await Promise.all([mkdtemp(join(tmpdir(), "ds-input-a-")), mkdtemp(join(tmpdir(), "ds-input-b-"))]);
   const capture = new TestCapture();
   const inject = new TestInject();
   const homeCalls: number[] = [];
   const shutOuts: string[] = [];
   let online = true;
+  // The line between the two: `lost` swallows every message without anyone knowing; `beats` off plays a notebook from
+  // before signs of life, which neither answers nor sends them. `present` is the desktop's own screen in front.
+  const line = { lost: false, beats: true, present: true };
   const peer =
     (id: string, name: string, accepts: () => boolean): (() => InputPeer[]) =>
     () => [{ id, name, online, accepts: accepts() }];
@@ -72,6 +75,7 @@ async function pair(notebookMode: "receive" | "off" = "receive") {
     peers: self === "desktop" ? peer("nb", "Notebook", () => notebook.accepts()) : peer("pc", "Desktop", () => desktop.accepts()),
     send: (_peer: string, message: unknown) => {
       if (!online) return false;
+      if (line.lost || (!line.beats && (message as { t: string }).t === "input-beat")) return true;
       queueMicrotask(() => (self === "desktop" ? notebook : desktop).message(self === "desktop" ? "pc" : "nb", message));
       return true;
     },
@@ -80,11 +84,12 @@ async function pair(notebookMode: "receive" | "off" = "receive") {
     homeAccelerator: () => "Ctrl+Alt+Shift+Home",
     bringHome: () => void homeCalls.push(Date.now()),
     shutOut: (name: string) => void shutOuts.push(name),
+    present: () => self !== "desktop" || line.present,
     publish: () => {},
   });
   // A computer on a protected screen is tried again after 150 ms here, not 2 s.
-  desktop = new InputService(folders[0]!, capture, new TestInject(), hooks("desktop"), { retryMs: 150 });
-  notebook = new InputService(folders[1]!, new TestCapture(), inject, hooks("notebook"));
+  desktop = new InputService(folders[0]!, capture, new TestInject(), hooks("desktop"), { retryMs: 150, ...pace });
+  notebook = new InputService(folders[1]!, new TestCapture(), inject, hooks("notebook"), pace);
   await desktop.start();
   await notebook.start();
   await desktop.update({ mode: "both", neighbors: { nb: "right" } });
@@ -97,6 +102,7 @@ async function pair(notebookMode: "receive" | "off" = "receive") {
     inject,
     homeCalls,
     shutOuts,
+    line,
     cross,
     drop: () => {
       online = false;
@@ -250,5 +256,99 @@ test("a notebook on one of Windows' protected screens gives keyboard and mouse b
   assert.equal(desktop.view().state.role, "idle");
   assert.equal(desktop.view().last?.secure, undefined);
   assert.equal(notebook.view().last?.secure, undefined);
+  await cleanup();
+});
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const quick = { beatMs: 30, deadMs: 120 };
+const ctrl = { vk: 0xa2, scan: 0x1d, extended: false };
+
+test("the computer in use ends its session when its own screen goes behind a protected one, or when it locks", async () => {
+  const { desktop, notebook, capture, inject, line, cross, cleanup } = await pair("receive", quick);
+  cross();
+  await settle();
+  capture.emit({ k: "key", key: ctrl, down: true });
+  await settle();
+  assert.equal(notebook.view().state.role, "receiving");
+  // Ctrl+Alt+Del or an administrator prompt on the desktop: its hooks see nothing there, the release of Ctrl included.
+  line.present = false;
+  await wait(80);
+  assert.equal(desktop.view().state.role, "idle");
+  assert.equal(notebook.view().state.role, "idle");
+  assert.deepEqual(inject.keys, ["162:down", "162:up"]);
+  assert.deepEqual(capture.stops, [{ x: 2559, y: 720 }]);
+  // Locked while sending: Windows says so at once.
+  line.present = true;
+  cross();
+  await settle();
+  capture.emit({ k: "key", key: ctrl, down: true });
+  await settle();
+  desktop.away();
+  await settle();
+  assert.equal(desktop.view().state.role, "idle");
+  assert.equal(notebook.view().state.role, "idle");
+  assert.deepEqual(inject.keys, ["162:down", "162:up", "162:down", "162:up"]);
+  // Idle, locking ends nothing.
+  desktop.away();
+  notebook.away();
+  assert.equal(capture.stops.length, 2);
+  await cleanup();
+});
+
+test("a computer that falls silent in the middle of a session is given up on both sides within a few signs of life", async () => {
+  const { desktop, notebook, capture, inject, line, cross, cleanup } = await pair("receive", quick);
+  cross();
+  await settle();
+  capture.emit({ k: "key", key: ctrl, down: true });
+  // Signs of life go and come back for a while, and are not counted as what was typed.
+  await wait(100);
+  assert.equal(desktop.view().state.role, "sending");
+  assert.equal(notebook.view().state.role, "receiving");
+  // The line dies without closing: nothing arrives on either side any more.
+  line.lost = true;
+  await wait(260);
+  assert.equal(desktop.view().state.role, "idle");
+  assert.equal(notebook.view().state.role, "idle");
+  assert.deepEqual(inject.keys, ["162:down", "162:up"]);
+  assert.equal(notebook.view().last?.events, 1);
+  assert.deepEqual(capture.stops, [{ x: 2559, y: 720 }]);
+  await cleanup();
+});
+
+test("a paired computer from before signs of life is never judged by them", async () => {
+  const { desktop, notebook, capture, inject, line, cross, cleanup } = await pair("receive", quick);
+  line.beats = false;
+  cross();
+  await settle();
+  await wait(260);
+  // Quiet for longer than the limit, and the session goes on.
+  assert.equal(desktop.view().state.role, "sending");
+  assert.equal(notebook.view().state.role, "receiving");
+  capture.emit({ k: "delta", dx: 30, dy: 0 });
+  await settle();
+  assert.deepEqual(inject.at, { x: 30, y: 540 });
+  await cleanup();
+});
+
+test("the cursor is not handed back while a button is held on the computer that receives", async () => {
+  const { desktop, notebook, capture, inject, cross, cleanup } = await pair();
+  cross();
+  await settle();
+  capture.emit({ k: "delta", dx: 200, dy: 0 });
+  capture.emit({ k: "button", button: "left", down: true });
+  // A drag pushed past the edge it came in by: the cursor stops at the edge and the button stays down.
+  capture.emit({ k: "delta", dx: -600, dy: 15 });
+  await settle();
+  assert.equal(desktop.view().state.role, "sending");
+  assert.equal(notebook.view().state.role, "receiving");
+  assert.deepEqual(inject.at, { x: 0, y: 555 });
+  assert.deepEqual(inject.buttons, ["left:down"]);
+  // Released, the next push goes back.
+  capture.emit({ k: "button", button: "left", down: false });
+  capture.emit({ k: "delta", dx: -5, dy: 0 });
+  await settle();
+  assert.equal(desktop.view().state.role, "idle");
+  assert.equal(notebook.view().state.role, "idle");
+  assert.deepEqual(inject.buttons, ["left:down", "left:up"]);
   await cleanup();
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Messages } from "../shared/locale";
 import { pairingCode } from "../shared/sync";
 import type { Sync } from "./useSync";
@@ -11,6 +11,11 @@ export function SyncSettings({ sync, text }: { sync: Sync; text: Messages }) {
   const { view } = sync;
   const pairing = view.pairing;
   const unpaired = view.devices.filter((device) => !device.paired);
+  // This computer's version, to tell when a paired one runs another: some things between them need the same one.
+  const [version, setVersion] = useState("");
+  useEffect(() => {
+    window.api.getVersion().then(setVersion, () => {});
+  }, []);
   // A pairing request may arrive while this section is scrolled away: bring the code into view.
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -83,6 +88,16 @@ export function SyncSettings({ sync, text }: { sync: Sync; text: Messages }) {
               <li key={peer.id} className="sync-row">
                 <strong>{peer.name}</strong>
                 <State kind={peer.online ? "confirmed" : "unavailable"}>{peer.online ? text.syncOnline : text.syncOffline}</State>
+                {peer.state && (
+                  <span
+                    className="sync-version"
+                    data-differs={(!!version && peer.state.version !== version) || undefined}
+                    title={version && peer.state.version !== version ? `${text.syncVersionDiffers} (${version})` : undefined}
+                  >
+                    <span className="num">{peer.state.version ?? text.syncVersionOld}</span>
+                    {!!version && peer.state.version !== version && <span className="sr-only"> · {text.syncVersionDiffers}</span>}
+                  </span>
+                )}
                 <button className="btn quiet" type="button" onClick={() => sync.unpair(peer.id)}>
                   {text.syncUnpair}
                 </button>

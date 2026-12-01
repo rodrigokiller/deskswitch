@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   fitShared,
   importCandidate,
+  importableName,
   importedProfile,
   shareProfile,
   sharedProfiles,
@@ -71,7 +72,10 @@ export class ProfileImports {
       const peer = pick && typeof pick.peer === "string" ? this.deps.peers().find((item) => item.id === pick.peer) : undefined;
       const profile = peer && typeof pick.id === "string" ? this.offered.get(peer.id)?.find((item) => item.id === pick.id) : undefined;
       if (!peer || !profile) throw new Error("Unknown offer");
-      return { peer: { id: peer.id, name: peer.name }, profile };
+      // A name of the owner's choosing stands for the profile's own; one already taken here still gets the copy's name.
+      const name = pick.name === undefined ? profile.name : importableName(pick.name);
+      if (!name) throw new Error("Invalid import");
+      return { peer: { id: peer.id, name: peer.name }, profile: { ...profile, name } };
     });
     const results: ImportResult[] = [];
     for (const { peer, profile } of picks) {

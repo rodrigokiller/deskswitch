@@ -98,6 +98,11 @@ try {
   await syncB.getByRole("button", { name: "Os códigos são iguais" }).click();
   await syncA.locator(".sync-row").filter({ hasText: "Notebook" }).getByText("Conectado").waitFor({ timeout: 20000 });
   await syncB.locator(".sync-row").filter({ hasText: "Desktop" }).getByText("Conectado").waitFor({ timeout: 20000 });
+  // Each side shows the version the other runs; the same one here, so nothing marks it.
+  const version = await a.page.evaluate(() => window.api.getVersion());
+  const versionA = syncA.locator(".sync-row").filter({ hasText: "Notebook" }).locator(".sync-version");
+  await versionA.getByText(version, { exact: true }).waitFor({ timeout: 15000 });
+  assert.equal(await versionA.getAttribute("data-differs"), null);
   await shot(a.page, "sync-settings-light");
 
   // Keyboard and mouse before any input carries the Notebook's name and before a side is chosen: the Desktop's page
@@ -221,10 +226,20 @@ try {
   assert.equal(await evening.locator(".shortcut[data-left]").textContent(), "Ctrl+Alt+F");
   await evening.locator(".chip[data-left]").getByText("Dias úteis 18:30").waitFor();
   await evening.getByText("Vem sem o atalho e sem o horário, para não disparar nos dois computadores.", { exact: true }).waitFor();
-  // Marked by the box and by a click anywhere on the row.
+  // Marked by the box, and by giving the copy a name: the pencil turns the name into a field.
   await work.locator("label.tick").click();
   assert.equal(await work.getByRole("checkbox", { name: "Trabalho" }).isChecked(), true);
-  await evening.locator(".import-note").click();
+  await evening.getByRole("button", { name: "Mudar o nome da cópia: Fim do dia" }).click();
+  // While the name is a field the row is found by the field, not by the name.
+  const nameField = importA.getByRole("textbox", { name: "Mudar o nome da cópia" });
+  await nameField.fill("Tarde");
+  await nameField.press("Enter");
+  const renamed = importRow("Tarde");
+  assert.equal(await renamed.getByRole("checkbox", { name: "Tarde" }).isChecked(), true);
+  // A click anywhere on a row marks and unmarks it.
+  await renamed.locator(".import-note").click();
+  assert.equal(await renamed.getByRole("checkbox", { name: "Tarde" }).isChecked(), false);
+  await renamed.locator(".import-note").click();
   await importA.getByRole("button", { name: "Importar 2 perfis", exact: true }).waitFor();
   await shot(a.page, "profile-import-light");
   await a.page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
@@ -237,13 +252,17 @@ try {
   await imported.filter({ hasText: "Trabalho (de Notebook)" }).getByText("Importado com outro nome: já havia um Trabalho aqui.", { exact: true }).waitFor();
   await imported.filter({ hasText: "Trabalho (de Notebook)" }).getByText("1 de 2 telas", { exact: true }).waitFor();
   await imported.filter({ hasText: "Trabalho (de Notebook)" }).getByText("Field 15 ficou de fora: este computador não alcança essa tela.", { exact: true }).waitFor();
-  await imported.filter({ hasText: "Fim do dia" }).getByText("Importado.", { exact: true }).waitFor();
+  await imported.filter({ hasText: "Tarde" }).getByText("Importado.", { exact: true }).waitFor();
   const saved = (await a.page.evaluate(() => window.api.listProfiles())).profiles;
   const copy = saved.find((item) => item.name === "Trabalho (de Notebook)");
   assert.deepEqual(copy.targets, [{ path: "fixture:portrait", name: "Studio 27", input: 15, levels: { brightness: 45 } }]);
   assert.deepEqual(copy.awake, [{ computer: notebookId, name: "Notebook", mode: "on" }]);
   assert.notEqual(copy.id, "nb-work");
-  const eveningCopy = saved.find((item) => item.name === "Fim do dia");
+  const eveningCopy = saved.find((item) => item.name === "Tarde");
+  assert.equal(
+    saved.some((item) => item.name === "Fim do dia"),
+    false,
+  );
   assert.equal(eveningCopy.shortcut, undefined);
   assert.equal(eveningCopy.schedule, undefined);
   assert.equal(saved.length, 4);
@@ -255,7 +274,7 @@ try {
   // Read again, the two copies are found by what they do: nothing is left to bring.
   await openImport.click();
   await importRow("Trabalho").getByText("Já existe aqui como Trabalho (de Notebook)", { exact: true }).waitFor({ timeout: 15000 });
-  await importRow("Fim do dia").getByText("Já existe aqui, igual", { exact: true }).waitFor();
+  await importRow("Fim do dia").getByText("Já existe aqui como Tarde", { exact: true }).waitFor();
   assert.equal(await importA.getByRole("checkbox").count(), 0);
   await importA.getByRole("button", { name: "Cancelar", exact: true }).click();
   await imported.first().waitFor();

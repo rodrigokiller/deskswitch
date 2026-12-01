@@ -5,6 +5,7 @@ import {
   HeldInput,
   acceleratorKeys,
   backSide,
+  clampToDesktop,
   defaultInput,
   entryPoint,
   inputMessage,
@@ -63,12 +64,17 @@ export interface InputHooks {
   bringHome(): void;
   /** A paired computer gave keyboard and mouse back from one of Windows' protected screens: the owner is told why. */
   shutOut(name: string): void;
+  /** This computer's own desktop is in front: false while Windows shows its lock screen, Ctrl+Alt+Del or an
+   * administrator prompt, where the hooks of this app see nothing. Taken as true when not given. */
+  present?(): boolean;
   publish(view: InputView): void;
 }
 const answerMs = 2_000;
 /** A computer on a protected screen is left alone this long before the cursor tries it again, and the owner hears
- * about it once in a while, not at every push against the edge. */
-const defaultPace = { retryMs: 2_000, noticeMs: 60_000 };
+ * about it once in a while, not at every push against the edge. During a session the computer in use gives a sign of
+ * life every beatMs and the other answers it; once one was heard, deadMs without any ends the session on the side that
+ * misses it, long before the connection itself is given up. */
+const defaultPace = { retryMs: 2_000, noticeMs: 60_000, beatMs: 1_000, deadMs: 3_500 };
 
 // DeskSwitch Input on this computer: settings in input.json, at most one session at a time, sending or receiving.
 // Sending, every event goes to the other computer and nothing reaches this one; the session ends when the other gives
@@ -76,13 +82,36 @@ const defaultPace = { retryMs: 2_000, noticeMs: 60_000 };
 // (following), on the way home combination or when the connection drops. Receiving, everything held down is released
 // whenever the session ends. Windows keeps every program of the user away from its protected screens (the password
 // prompt of a locked computer, Ctrl+Alt+Del, an administrator prompt): a computer on one of them refuses the cursor
-// or gives it back at once, saying so, instead of holding the other's keyboard and mouse for nothing.
+// or gives it back at once, saying so, instead of holding the other's keyboard and mouse for nothing. The computer
+// in use ends its own session when it goes to one of those screens itself, or the keys it could no longer see
+// released would stay down on the other. A computer that falls silent in the middle of a session is given up in a
+// few seconds on both sides (signs of life), when it is one that sends them: an earlier version never does, and is
+// never judged by them.
 // close() ends both and stops the hooks; it tolerates repeated calls.
 export class InputService {
   private settings: InputSettings = defaultInput;
   private state: InputState = { role: "idle" };
-  private session: { sid: string; crossing: Crossing | null; events: number; answer: ReturnType<typeof setTimeout> | null } | null = null;
-  private receiving: { sid: string; back: Side | null; screens: ScreenRect[]; entered: ScreenRect | null; at: Point; held: HeldInput; events: number } | null = null;
+  private session: {
+    sid: string;
+    crossing: Crossing | null;
+    events: number;
+    answer: ReturnType<typeof setTimeout> | null;
+    pulse: ReturnType<typeof setInterval>;
+    /** When the other computer last answered a sign of life; null until it answers one. */
+    heard: number | null;
+  } | null = null;
+  private receiving: {
+    sid: string;
+    back: Side | null;
+    screens: ScreenRect[];
+    entered: ScreenRect | null;
+    at: Point;
+    held: HeldInput;
+    events: number;
+    watch: ReturnType<typeof setInterval>;
+    /** When the computer in use was last heard, once it showed that it sends signs of life; null until then. */
+    heard: number | null;
+  } | null = null;
   private capturing = false;
   private problem: InputView["problem"] = null;
   private last: InputView["last"] = null;
@@ -175,6 +204,7 @@ export class InputService {
     const message = inputMessage(raw);
     if (!message || this.closed) return;
     if (message.t === "input-enter") return this.enter(peerId, message.sid, message.entry);
+    if (message.t === "input-beat") return this.beat(peerId, message.sid);
     if (message.t === "input-entered" || message.t === "input-leave") {
       if (this.state.role !== "sending" || this.state.peer !== peerId || this.session?.sid !== message.sid) return;
       if (message.t === "input-entered") {
@@ -191,6 +221,7 @@ export class InputService {
     const receiving = this.receiving;
     if (!receiving || this.state.role !== "receiving" || this.state.peer !== peerId || receiving.sid !== message.sid) return;
     receiving.events++;
+    if (receiving.heard !== null) receiving.heard = Date.now();
     if (message.t === "input-release") return this.endReceiving(false);
     // Windows went to a protected screen (a click on the lock screen brings the password prompt, a program asks for
     // administrator rights): it no longer says where the cursor is and drops whatever is played. The other computer
@@ -209,6 +240,12 @@ export class InputService {
       if ("to" in moved) {
         receiving.at = moved.to;
         return this.inject.move(moved.to);
+      }
+      // Never while dragging: handing the cursor back would let go of the button in the middle of the drag. The
+      // cursor stays at the edge until the button is released.
+      if (receiving.held.buttonCount) {
+        receiving.at = clampToDesktop(receiving.screens, { x: from.x + message.dx, y: from.y + message.dy });
+        return this.inject.move(receiving.at);
       }
       this.hooks.send(peerId, { t: "input-leave", sid: message.sid, ratio: moved.leave.ratio, ...(moved.leave.screen ? { screen: true as const } : {}) });
       return this.endReceiving(false);
@@ -234,6 +271,12 @@ export class InputService {
     if (this.state.role !== "receiving" || !receiving) return;
     this.hooks.send(this.state.peer, { t: "input-leave", sid: receiving.sid, ratio: 0.5 });
     this.endReceiving(false);
+  }
+
+  /** This computer locked: its hooks see nothing behind the lock screen, so a session it was sending ends now and the
+   * other computer lets go of whatever was held. */
+  away() {
+    if (!this.closed && this.state.role === "sending") this.endSending(null);
   }
 
   /** A paired computer's session closed. */
@@ -309,10 +352,38 @@ export class InputService {
       events: 0,
       // A computer that never answers gets nothing more: the cursor comes back.
       answer: setTimeout(() => this.endSending(null), answerMs),
+      pulse: setInterval(() => this.pulse(), this.pace.beatMs),
+      heard: null,
     };
     this.state = { role: "sending", peer: peer.id, name: peer.name, how, since: Date.now() };
     if (!this.hooks.send(peer.id, { t: "input-enter", sid, entry: crossing?.entry ?? { kind: "follow" } })) return this.endSending(null);
     this.publish();
+  }
+
+  /** Once a beat while sending: this computer must still be in front and the other still there. */
+  private pulse() {
+    if (this.state.role !== "sending" || !this.session) return;
+    if (!(this.hooks.present?.() ?? true)) return this.endSending(null);
+    if (this.session.heard !== null && Date.now() - this.session.heard > this.pace.deadMs) return this.endSending(null);
+    this.hooks.send(this.state.peer, { t: "input-beat", sid: this.session.sid });
+  }
+
+  /** A sign of life in a session. Receiving, it is answered; sending, the answer is noted. */
+  private beat(peerId: string, sid: string) {
+    if (this.state.role === "sending" && this.state.peer === peerId && this.session?.sid === sid) return void (this.session.heard = Date.now());
+    const receiving = this.receiving;
+    if (!receiving || this.state.role !== "receiving" || this.state.peer !== peerId || receiving.sid !== sid) return;
+    receiving.heard = Date.now();
+    this.hooks.send(peerId, { t: "input-beat", sid });
+  }
+
+  /** Receiving from a computer that sends signs of life and stopped: everything held is let go, and it is told to
+   * take its keyboard and mouse back in case it is still there. */
+  private watch() {
+    const receiving = this.receiving;
+    if (!receiving || this.state.role !== "receiving" || receiving.heard === null || Date.now() - receiving.heard <= this.pace.deadMs) return;
+    this.hooks.send(this.state.peer, { t: "input-leave", sid: receiving.sid, ratio: 0.5 });
+    this.endReceiving(false);
   }
 
   /** The other computer is on one of Windows' protected screens and takes nothing: the cursor comes back where it
@@ -332,6 +403,7 @@ export class InputService {
     if (this.state.role !== "sending" || !this.session) return;
     const { peer, name } = this.state;
     if (this.session.answer) clearTimeout(this.session.answer);
+    clearInterval(this.session.pulse);
     if (tell) this.hooks.send(peer, { t: "input-release", sid: this.session.sid });
     this.capture.stop(place ?? this.session.crossing?.park ?? null);
     this.last = { name, role: "sent", events: this.session.events, ended: Date.now(), ...(secure ? { secure: true as const } : {}) };
@@ -351,7 +423,7 @@ export class InputService {
     const at = entryPoint(screens, entry);
     // The monitor both computers see, when the cursor came in on it: leaving it by the same edge goes straight back.
     const entered = entry.kind === "screen" ? (screens.find((screen) => screen.physical === entry.physical) ?? null) : null;
-    this.receiving = { sid, back: backSide(entry), screens, entered, at, held: new HeldInput(), events: 0 };
+    this.receiving = { sid, back: backSide(entry), screens, entered, at, held: new HeldInput(), events: 0, watch: setInterval(() => this.watch(), this.pace.beatMs), heard: null };
     this.state = { role: "receiving", peer: peer.id, name: peer.name, since: Date.now() };
     this.inject.move(at);
     this.hooks.send(peerId, { t: "input-entered", sid, ok: true });
@@ -362,6 +434,7 @@ export class InputService {
   private endReceiving(quiet: boolean, secure = false) {
     const receiving = this.receiving;
     if (!receiving) return;
+    clearInterval(receiving.watch);
     const { keys, buttons } = receiving.held.drain();
     for (const key of keys) this.inject.key(key, false);
     for (const button of buttons) this.inject.button(button, false);

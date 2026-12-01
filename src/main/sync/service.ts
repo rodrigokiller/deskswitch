@@ -15,7 +15,15 @@ import { isAwakeManual, type AwakeManual, type AwakeSummary } from "../../shared
 // Sync is turned off, and both tolerate repeated calls.
 
 export interface SyncHooks {
-  localState(): Promise<{ monitors: SyncMonitor[]; computers: SyncComputer[]; awake?: AwakeSummary; input?: { accepts: boolean }; clipboard?: { accepts: boolean }; profiles?: true }>;
+  localState(): Promise<{
+    monitors: SyncMonitor[];
+    computers: SyncComputer[];
+    awake?: AwakeSummary;
+    input?: { accepts: boolean };
+    clipboard?: { accepts: boolean };
+    profiles?: true;
+    version?: string;
+  }>;
   runSwitch(physical: string, input: number): Promise<SwitchStatus>;
   /** A paired computer set Keep awake on this one; true when it took. */
   runAwake?(manual: AwakeManual): Promise<boolean>;

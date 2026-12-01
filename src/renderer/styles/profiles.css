@@ -486,6 +486,26 @@ fieldset.keys {
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
+/* The copy's name: a small pencil after it, which turns the name into a field. */
+.import-name .icon-btn {
+  width: 22px;
+  height: 22px;
+  margin-left: -4px;
+  color: var(--ink-3);
+}
+.import-name .icon-btn svg {
+  width: 13px;
+  height: 13px;
+}
+.import-rename {
+  flex: 1;
+  min-width: 180px;
+  max-width: 380px;
+  height: 26px;
+  margin: -3px 0;
+  font-size: 14px;
+  font-weight: 500;
+}
 .import-row[data-blocked] .import-name {
   justify-content: space-between;
   font-weight: 500;

@@ -162,7 +162,14 @@ async function start() {
     {
       localState: async () => {
         const [savedAliases, computers] = await Promise.all([aliases.list().catch(() => []), inputComputers.list().catch(() => [])]);
-        return { ...displays.syncState(savedAliases, computers), awake: awake.summary(), input: { accepts: !!input?.accepts() }, clipboard: { accepts: !!clipboard?.accepts() }, profiles: true };
+        return {
+          ...displays.syncState(savedAliases, computers),
+          awake: awake.summary(),
+          input: { accepts: !!input?.accepts() },
+          clipboard: { accepts: !!clipboard?.accepts() },
+          profiles: true,
+          version: app.getVersion(),
+        };
       },
       runAwake: (manual) => awake.setManual(manual).then(() => true),
       runSwitch: async (physical, input) => {
@@ -363,7 +370,10 @@ async function start() {
     (view) => pages.send("all", lockChannels.changed, view),
   );
   // Windows tells when this computer locks and unlocks: locked, the app reaches for the service's helper.
-  const screenLocked = () => lock.locked();
+  const screenLocked = () => {
+    lock.locked();
+    input?.away();
+  };
   const screenUnlocked = () => lock.unlocked();
   if (!profile) powerMonitor.on("lock-screen", screenLocked).on("unlock-screen", screenUnlocked);
   input = new InputService(
@@ -392,6 +402,8 @@ async function start() {
       follow: () => followTarget(inputRoutes.shown, sync.view().me.name, inputPeers()),
       homeAccelerator: () => preferences.get().shortcuts.home ?? defaultAppShortcuts.home,
       bringHome: () => void comeback.bringHome(),
+      // Windows answers where the cursor is only while this desktop is in front.
+      present: () => !injectNative || injectNative.cursorPosition() !== null,
       // The cursor is back here and nothing on this screen says why: a notice by the clock does.
       shutOut: (name) => tray?.balloon(text().inputShutTitle, text().inputShutBody.replaceAll("{name}", name)),
       publish: (view) => {

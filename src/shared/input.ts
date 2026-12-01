@@ -310,7 +310,9 @@ export type InputMessage =
   | { t: "input-wheel"; sid: string; delta: number; horizontal: boolean }
   | { t: "input-key"; sid: string; key: KeyStroke; down: boolean }
   | { t: "input-leave"; sid: string; ratio: number; screen?: true; secure?: true }
-  | { t: "input-release"; sid: string };
+  | { t: "input-release"; sid: string }
+  /** A sign of life within a session (from 0.38.0): sent every second by the computer in use and answered by the other. */
+  | { t: "input-beat"; sid: string };
 
 const sid = (value: unknown) => typeof value === "string" && /^[\w-]{1,40}$/.test(value);
 const finite = (value: unknown, limit: number): value is number => typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= limit;
@@ -367,6 +369,8 @@ export function inputMessage(value: unknown): InputMessage | null {
         : null;
     case "input-release":
       return { t: "input-release", sid: id };
+    case "input-beat":
+      return { t: "input-beat", sid: id };
     default:
       return null;
   }

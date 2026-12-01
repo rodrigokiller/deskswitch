@@ -259,6 +259,7 @@ export function ProfileManager({ state, entries, text, locked, apply, applied, r
           <ProfileImport
             entries={entries}
             text={text}
+            taken={state.profiles.map((profile) => profile.name)}
             openSync={openSync}
             close={() => setImporting(false)}
             done={(next) => {

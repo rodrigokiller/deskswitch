@@ -51,6 +51,8 @@ export interface ProfileOffer {
 export interface ImportPick {
   peer: string;
   id: string;
+  /** The name the owner gave the copy, in place of the profile's own. */
+  name?: string;
 }
 export interface ImportResult {
   peer: string;
@@ -76,6 +78,12 @@ export interface ImportContext {
 }
 
 const maxName = 64;
+/** A name typed for a copy: trimmed, or null when it is empty, too long or carries control characters. */
+export function importableName(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const name = value.trim();
+  return name && name.length <= maxName && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(name) ? name : null;
+}
 /** The most a list may weigh on the wire, well under the session's frame limit. */
 export const sharedLimit = 300_000;
 

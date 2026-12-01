@@ -34,6 +34,8 @@ export interface PeerState {
   clipboard?: { accepts: boolean };
   /** That computer hands its profiles over to be copied (absent before 0.37.0). */
   profiles?: true;
+  /** The DeskSwitch version running there (absent before 0.38.0). */
+  version?: string;
   at: number;
 }
 export interface SyncDevice {
@@ -112,6 +114,7 @@ export function peerState(value: unknown): PeerState | null {
     ...(input ? { input: { accepts: input.accepts as boolean } } : {}),
     ...(clipboard ? { clipboard: { accepts: clipboard.accepts as boolean } } : {}),
     ...(item.profiles === true ? { profiles: true as const } : {}),
+    ...(typeof item.version === "string" && /^\d{1,4}\.\d{1,5}\.\d{1,6}$/.test(item.version) ? { version: item.version } : {}),
     at: item.at,
   };
 }

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { InventoryEntry } from "../shared/monitor";
 import { hasInput } from "../shared/profiles";
-import type { ImportCandidate, ImportResult, ProfileOffer } from "../shared/profileImport";
+import { importableName, importName, type ImportCandidate, type ImportResult, type ProfileOffer } from "../shared/profileImport";
 import { shortcutKeys } from "../shared/shortcuts";
 import type { Messages } from "../shared/locale";
 import { assignmentPort } from "./format";
@@ -18,11 +18,35 @@ const fill = (message: string, values: Record<string, string | number>) => messa
 const pickKey = (peer: string, id: string) => JSON.stringify([peer, id]);
 
 // One profile of a paired computer, as it would be saved here. One that cannot come is a single hatched line with the
-// reason; one that can shows its monitors, what stays out and what stays behind, and a box to mark it.
-function Row({ candidate, peer, checked, toggle, entries, text }: { candidate: ImportCandidate; peer: string; checked: boolean; toggle: () => void; entries: InventoryEntry[]; text: Messages }) {
+// reason; one that can shows its monitors, what stays out and what stays behind, and a box to mark it. The pencil
+// gives the copy a name of the owner's choosing; giving one marks the row.
+function Row({
+  candidate,
+  peer,
+  checked,
+  toggle,
+  chosen,
+  rename,
+  taken,
+  entries,
+  text,
+}: {
+  candidate: ImportCandidate;
+  peer: string;
+  checked: boolean;
+  toggle: () => void;
+  /** The name the owner typed for the copy, if any. */
+  chosen: string | undefined;
+  rename: (name: string | null) => void;
+  /** Names of the profiles saved here. */
+  taken: string[];
+  entries: InventoryEntry[];
+  text: Messages;
+}) {
   const names = useMonitorNames();
   const hidden = useAwakeHidden();
   const id = useId();
+  const [editing, setEditing] = useState(false);
   if (candidate.status !== "ready") {
     const same = candidate.status === "same";
     const label = !same
@@ -44,16 +68,48 @@ function Row({ candidate, peer, checked, toggle, entries, text }: { candidate: I
   }
   const behind = candidate.shortcut && candidate.schedule ? text.importNoShortcutSchedule : candidate.shortcut ? text.importNoShortcut : candidate.schedule ? text.importNoSchedule : null;
   const stays = fill(text.importStays, { peer });
+  const shown = chosen ?? candidate.name;
+  // A name taken here, typed or not, gets the copy's name.
+  const saveAs = importName(shown, taken, peer, text.importCopyName);
+  const commit = (value: string) => {
+    const next = importableName(value);
+    setEditing(false);
+    // Cleared, or left as the name it would get anyway, it goes back to the profile's own.
+    const custom = next && next !== candidate.name && next !== importName(candidate.name, taken, peer, text.importCopyName) ? next : null;
+    rename(custom);
+    if (custom && !checked) toggle();
+  };
   return (
     // The whole row marks it; the box and the name are the labelled control.
-    <li className="import-row" data-checked={checked || undefined} onClick={(event) => !(event.target as Element).closest("label, input") && toggle()}>
+    <li className="import-row" data-checked={checked || undefined} onClick={(event) => !(event.target as Element).closest("label, input, button") && toggle()}>
       <input id={id} className="sr-only" type="checkbox" checked={checked} onChange={toggle} />
       <label className="tick" htmlFor={id} aria-hidden="true">
         {icons.check}
       </label>
       <div className="import-main">
         <div className="import-name">
-          <label htmlFor={id}>{candidate.name}</label>
+          {editing ? (
+            <input
+              className="field import-rename"
+              aria-label={text.importRename}
+              maxLength={64}
+              defaultValue={saveAs}
+              autoFocus
+              onFocus={(event) => event.currentTarget.select()}
+              onBlur={(event) => commit(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") commit(event.currentTarget.value);
+                else if (event.key === "Escape") setEditing(false);
+              }}
+            />
+          ) : (
+            <>
+              <label htmlFor={id}>{shown}</label>
+              <button className="icon-btn" type="button" aria-label={`${text.importRename}: ${shown}`} title={text.importRename} onClick={() => setEditing(true)}>
+                {icons.pencil}
+              </button>
+            </>
+          )}
           {candidate.shortcut && (
             <kbd className="shortcut num" data-left title={stays}>
               {shortcutKeys(candidate.shortcut).join("+")}
@@ -89,9 +145,9 @@ function Row({ candidate, peer, checked, toggle, entries, text }: { candidate: I
             </li>
           )}
         </ul>
-        {candidate.saveAs !== candidate.name && (
+        {saveAs !== shown && (
           <p className="import-note">
-            {text.importSaveAsLead} <strong>{candidate.saveAs}</strong>: {text.importSaveAsTail}
+            {text.importSaveAsLead} <strong>{saveAs}</strong>: {text.importSaveAsTail}
           </p>
         )}
         {candidate.left.map((item, index) => (
@@ -110,12 +166,15 @@ function Row({ candidate, peer, checked, toggle, entries, text }: { candidate: I
 export function ProfileImport({
   entries,
   text,
+  taken,
   close,
   done,
   openSync,
 }: {
   entries: InventoryEntry[];
   text: Messages;
+  /** Names of the profiles saved here: a copy with one of them is told apart. */
+  taken: string[];
   close: () => void;
   done: (results: ImportResult[]) => void;
   openSync: () => void;
@@ -123,6 +182,7 @@ export function ProfileImport({
   const [offers, setOffers] = useState<ProfileOffer[] | null>(null);
   const [problem, setProblem] = useState<"read" | "import" | null>(null);
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const [chosen, setChosen] = useState<ReadonlyMap<string, string>>(new Map());
   const [busy, setBusy] = useState(false);
   const hidden = useAwakeHidden();
   const live = useRef(true);
@@ -150,7 +210,12 @@ export function ProfileImport({
   }, []);
   // Hidden by Coffee break, a profile that only sets Keep awake is not listed here either.
   const listed = (offer: ProfileOffer) => offer.profiles.filter((item) => !hidden || item.targets.length > 0 || item.left.length > 0);
-  const picks = (offers ?? []).flatMap((offer) => listed(offer).flatMap((item) => (marked.has(pickKey(offer.peer.id, item.id)) ? [{ peer: offer.peer.id, id: item.id }] : [])));
+  const picks = (offers ?? []).flatMap((offer) =>
+    listed(offer).flatMap((item) => {
+      const key = pickKey(offer.peer.id, item.id);
+      return marked.has(key) ? [{ peer: offer.peer.id, id: item.id, ...(chosen.has(key) ? { name: chosen.get(key)! } : {}) }] : [];
+    }),
+  );
   async function run() {
     if (!picks.length || busy) return;
     setBusy(true);
@@ -230,6 +295,9 @@ export function ProfileImport({
                       peer={offer.peer.name}
                       checked={marked.has(key)}
                       toggle={() => !busy && setMarked((old) => new Set(old.has(key) ? [...old].filter((other) => other !== key) : [...old, key]))}
+                      chosen={chosen.get(key)}
+                      rename={(name) => setChosen((old) => new Map([...old].filter(([other]) => other !== key).concat(name ? [[key, name]] : [])))}
+                      taken={taken}
                       entries={entries}
                       text={text}
                     />

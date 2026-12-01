@@ -112,6 +112,24 @@ test("a computer that is away, on an earlier version or silent offers nothing, a
   assert.equal(saved.length, 0);
 });
 
+test("a copy takes the name the owner typed, and a name that is not one copies nothing", async () => {
+  const there = notebook(theirs);
+  const { imports, saved } = desktop([peer()], async () => there.shared(), [{ id: "own", name: "Jogo", targets: [{ path: "pc:studio", name: "Studio 27", input: 17 }] }]);
+  await imports.offers();
+  for (const name of ["", "   ", "x".repeat(65), "a\u0000b", 7]) await assert.rejects(imports.run([{ peer: "nb", id: "work", name: name as string }]), /Invalid import/);
+  assert.equal(saved.length, 1);
+  const results = await imports.run([{ peer: "nb", id: "work", name: "  Escritório " }]);
+  assert.deepEqual(
+    results.map((item) => [item.name, item.saveAs, item.status]),
+    [["Escritório", "Escritório", "imported"]],
+  );
+  assert.equal(saved[1]!.name, "Escritório");
+  // A typed name that is taken here is told apart like any other.
+  const [clash] = await imports.run([{ peer: "nb", id: "bad", name: "jogo" }]);
+  assert.deepEqual([clash!.name, clash!.saveAs, clash!.status], ["jogo", "jogo (de Notebook)", "imported"]);
+  assert.equal(saved[2]!.name, "jogo (de Notebook)");
+});
+
 test("a list is forgotten with its computer", async () => {
   const there = notebook(theirs);
   const { imports, saved } = desktop([peer()], async () => there.shared());

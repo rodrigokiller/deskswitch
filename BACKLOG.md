@@ -36,9 +36,6 @@ Do SimpleKVM (MIT), do Deskflow (GPL-2), do DeskHop (GPL-3), do 2c1u (sem licen�
 - **Leitura tolerante.** Usar só o byte baixo do código da entrada (alguns monitores mandam lixo no alto), aceitar listas de portas malformadas e oferecer a lista padrão quando o monitor responde à entrada mas não anuncia lista.
 - **Intervalo antes de escrever e uma segunda tentativa** quando a escrita falha logo depois de uma leitura.
 - **Monitores LG.** Muitos LG só trocam por um comando próprio (0xF4), que precisa falar direto com a placa de vídeo (NVIDIA e AMD). Grande, e precisa de um LG para testar.
-- **Encerrar o envio quando este computador bloqueia** ou mostra um pedido de administrador, para nenhuma tecla ficar presa no outro.
-- **Perceber em segundos que o outro sumiu** durante uma sessão de Teclado e mouse (hoje até 45 s).
-- **Não devolver o cursor com um botão apertado** no computador que recebe, para não soltar um arrasto no meio.
 - **Opções de passagem.** Esperar um instante na borda, exigir dois toques, cantos que não passam e uma tecla que prende o cursor no computador atual.
 - **Modo de jogo.** Movimento relativo enquanto o cursor está preso num computador.
 - **Esconder o cursor parado** no computador que envia.
