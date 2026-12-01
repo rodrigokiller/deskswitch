@@ -74,14 +74,18 @@ test("zero and non-input raw values do not erase the last valid source or imply 
   const known = withReading(reconcile([], [target("path")])[0]!, inputReading(17, ports, 1));
   for (const raw of [0, 0x1100]) {
     const now = withReading(known, inputReading(raw, ports, 2));
-    assert.deepEqual(now.reading, { input: null, advertised: ports, at: 2, issue: "unknownInput" });
+    // An answer with nothing in the input's byte names no input; what came is kept for the diagnosis.
+    assert.deepEqual(now.reading, { input: null, ...(raw ? { raw } : {}), advertised: ports, at: 2, issue: "unknownInput" });
     assert.equal(now.lastInput, 17);
   }
   assert.equal(inputReading(null, ports, 3).issue, "unreachable");
 });
 test("only the top-level VCP input capability supplies enumerated source codes", () => {
   assert.deepEqual(vcpInputs("(prot(monitor)vcp(10 14(60 02) 60(0F 11 12 11) D6(01 04)))"), [15, 17, 18]);
-  for (const malformed of ["", "(vcp(14(60(11))))", "vcp(60)", "vcp(60(11 XY))", "vcp(60(11"]) assert.equal(vcpInputs(malformed), null);
+  for (const malformed of ["", "(vcp(14(60(11))))", "vcp(60)", "vcp(60(11 XY))", "vcp(60(11", "vcp(60(0F1))"]) assert.equal(vcpInputs(malformed), null);
+  // Codes written with no space between them are still two hex digits each.
+  assert.deepEqual(vcpInputs("(vcp(10 60(0F1112) D6(01 04)))"), [15, 17, 18]);
+  assert.deepEqual(vcpInputs("(vcp(60(0F 1112 03)))"), [15, 17, 18, 3]);
   assert.equal(inputLabel(0xee), "VCP 0xEE");
 });
 
@@ -183,4 +187,13 @@ test("the bench Samsung names its three proven inputs, HDMI among them, and no o
   assert.deepEqual(verifiedSamsungPorts.map(samsungInputLabel), ["DisplayPort", "USB-C", "HDMI"]);
   // 1 and 3 are what its own list advertises, and 6 was HDMI only on the old firmware.
   assert.deepEqual([1, 3, 6, 17].map(samsungInputLabel), [undefined, undefined, undefined, undefined]);
+});
+
+test("the input is the low byte of the monitor's answer; the whole answer is kept when it carries more", () => {
+  assert.deepEqual(inputReading(0x11, [15, 17], 1), { input: 17, advertised: [15, 17], at: 1, issue: null });
+  // A monitor that fills the high byte: the input is still HDMI 1, and the diagnosis can show what came.
+  assert.deepEqual(inputReading(0x0f11, [15, 17], 1), { input: 17, raw: 0x0f11, advertised: [15, 17], at: 1, issue: null });
+  // Nothing in the low byte names no input.
+  assert.deepEqual(inputReading(0x0100, [15, 17], 1), { input: null, raw: 0x0100, advertised: [15, 17], at: 1, issue: "unknownInput" });
+  assert.deepEqual(inputReading(null, null, 1), { input: null, advertised: null, at: 1, issue: "unreachable" });
 });

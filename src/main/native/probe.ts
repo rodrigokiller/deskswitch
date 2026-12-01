@@ -1,7 +1,7 @@
 import koffi from "koffi";
 import { setTimeout as wait } from "node:timers/promises";
 import { topology, wide } from "./topology";
-import { destinationInput, requestSwitch, verifySwitch, verifiedSamsungReadDelays, type InputDestination, type SwitchStatus } from "../../shared/inputSwitch";
+import { destinationInput, inputCode, requestSwitch, verifySwitch, verifiedSamsungReadDelays, type InputDestination, type SwitchStatus } from "../../shared/inputSwitch";
 import { isVerifiedSamsung } from "./verifiedSamsung";
 import { inputReading, inspectInputs, vcpInputs, verifiedSamsungPorts, type InputReadMode, type PortReport, type Reading, type ProbeIssue } from "../../shared/monitor";
 import { measuredLevel, type DdcFeature } from "../../shared/imageLevels";
@@ -118,6 +118,8 @@ export function readInput(handle: unknown, observer?: NativeObservation) {
 // later on the same handle. This runs in the monitor process, so the short wait holds up nothing else.
 const readTries = 4;
 const readGapMs = 150;
+/** Between the last read and a write to the same monitor. */
+const writeGapMs = 60;
 const pause = (ms: number) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 export function readInputSteady(handle: unknown, observer?: NativeObservation) {
   for (let attempt = 0; attempt < readTries; attempt++) {
@@ -175,7 +177,7 @@ async function switchVerifiedSamsung(id: string, name: string, destination: numb
       id,
       name,
       () => null,
-      (handle, same) => (same() ? readInputSteady(handle) : null),
+      (handle, same) => (same() ? inputCode(readInputSteady(handle)) : null),
     );
   }
   if (current === destination) return "alreadyActive";
@@ -223,7 +225,12 @@ async function switchAdvertisedInput(id: string, name: string, input: number): P
       id,
       name,
       () => "missingTarget",
-      (handle, sameTarget) => requestSwitch(input, inspect(handle), sameTarget, () => sendInputOnce(handle, input)),
+      (handle, sameTarget) =>
+        requestSwitch(input, inspect(handle), sameTarget, () => {
+          // The write follows a read on the same bus: a monitor still busy with the answer may drop it.
+          pause(writeGapMs);
+          return sendInputOnce(handle, input);
+        }),
     );
   const first = attempt();
   if (first !== "portsUnavailable" && first !== "inputUnverified") return first;
