@@ -14,6 +14,8 @@ import type { ProfileAwakeResult } from "../shared/api";
 import { awakeComputerName, awakeModeLabel } from "./ProfileAwakeFields";
 import { useAwakeHidden } from "./Awake";
 import { scheduleSummary } from "./ProfileScheduleFields";
+import { ImportResults, ProfileImport } from "./ProfileImport";
+import type { ImportResult } from "../shared/profileImport";
 
 export function useProfiles() {
   const [listing, setListing] = useState<ProfileListing>({ profiles: [], unavailableShortcuts: [] }),
@@ -137,19 +139,32 @@ export function QuickProfiles({ state, entries, text, locked, apply, applied, re
   );
 }
 
-export function ProfileManager({ state, entries, text, locked, apply, applied, results, awake: awakeResults, switching }: PanelProps) {
+export function ProfileManager({ state, entries, text, locked, apply, applied, results, awake: awakeResults, switching, openSync }: PanelProps & { openSync: () => void }) {
   const [draft, setDraft] = useState<InputProfile | null>(null),
-    [deleting, setDeleting] = useState<string | null>(null);
+    [deleting, setDeleting] = useState<string | null>(null),
+    [importing, setImporting] = useState(false),
+    [imported, setImported] = useState<ImportResult[] | null>(null);
+  // The bench is taken: the list rests while a profile is edited or profiles are picked from another computer.
+  const occupied = !!draft || importing;
+  // A profile applied after an import (here, by its shortcut or from the tray) takes the bench back.
+  useEffect(() => {
+    if (switching) setImported(null);
+  }, [switching]);
   const names = useMonitorNames();
   const hidden = useAwakeHidden();
   const awake = hidden ? [] : awakeResults;
   const shown = listedProfiles(state.profiles, hidden);
-  const showResults = !draft && applied && (switching || results.length > 0 || awake.length > 0);
+  const showImported = !occupied && !!imported;
+  const showResults = !occupied && !showImported && applied && (switching || results.length > 0 || awake.length > 0);
   return (
     <div className="view profiles">
       <section className="manager">
         <BlockHead text={text} title={<h2 className="label">{text.savedProfiles}</h2>}>
-          <button className="btn primary" type="button" disabled={!state.available || state.saving || !!draft} onClick={() => setDraft({ id: crypto.randomUUID(), name: "", targets: [] })}>
+          <button className="btn quiet" type="button" disabled={!state.available || state.saving || occupied} onClick={() => setImporting(true)}>
+            {icons.bringIn}
+            {text.importProfiles}
+          </button>
+          <button className="btn primary" type="button" disabled={!state.available || state.saving || occupied} onClick={() => setDraft({ id: crypto.randomUUID(), name: "", targets: [] })}>
             {icons.plus}
             {text.newProfile}
           </button>
@@ -208,14 +223,14 @@ export function ProfileManager({ state, entries, text, locked, apply, applied, r
                   </>
                 ) : (
                   <>
-                    <button className="btn" type="button" aria-label={`${text.apply}: ${profile.name}`} disabled={locked || state.saving || !!draft} onClick={() => apply(profile)}>
+                    <button className="btn" type="button" aria-label={`${text.apply}: ${profile.name}`} disabled={locked || state.saving || occupied} onClick={() => apply(profile)}>
                       {icons.bolt}
                       {text.apply}
                     </button>
-                    <button className="btn quiet" type="button" disabled={!!draft || switching} onClick={() => setDraft(profile)}>
+                    <button className="btn quiet" type="button" disabled={occupied || switching} onClick={() => setDraft(profile)}>
                       {text.edit}
                     </button>
-                    <button className="btn quiet" type="button" disabled={!!draft || switching} onClick={() => setDeleting(profile.id)}>
+                    <button className="btn quiet" type="button" disabled={occupied || switching} onClick={() => setDeleting(profile.id)}>
                       {text.remove}
                     </button>
                   </>
@@ -240,8 +255,21 @@ export function ProfileManager({ state, entries, text, locked, apply, applied, r
             }}
           />
         )}
+        {importing && (
+          <ProfileImport
+            entries={entries}
+            text={text}
+            openSync={openSync}
+            close={() => setImporting(false)}
+            done={(next) => {
+              setImported(next);
+              setImporting(false);
+            }}
+          />
+        )}
+        {showImported && <ImportResults results={imported} text={text} />}
         {showResults && <SwitchResults title={applied.name} results={results} awake={awake} switching={switching} entries={entries} text={text} />}
-        {!draft && !showResults && (
+        {!occupied && !showImported && !showResults && (
           <div className="bench-empty">
             {icons.bolt}
             <p>{text.benchEmpty}</p>

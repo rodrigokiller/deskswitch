@@ -1,5 +1,6 @@
 import type { DisplayTarget, InputReadMode, Reading } from "./monitor";
 import type { InputProfile, ProfileAwakeMode, ProfileListing } from "./profiles";
+import type { ImportPick, ImportResult, ProfileOffer } from "./profileImport";
 import type { MonitorAlias } from "./monitorAlias";
 import type { InputComputer } from "./inputComputer";
 import type { SwitchStatus, InputDestination } from "./inputSwitch";
@@ -23,6 +24,8 @@ export const profileChannels = {
   outcome: "profiles:outcome",
   changed: "profiles:changed",
   awake: "profiles:awake",
+  offers: "profiles:offers",
+  import: "profiles:import",
 } as const;
 export const aliasChannels = { list: "aliases:list", save: "aliases:save" } as const;
 export const inputComputerChannels = { list: "inputComputers:list", save: "inputComputers:save" } as const;
@@ -132,6 +135,10 @@ export interface DeskSwitchApi {
   onProfiles(callback: (listing: ProfileListing) => void): () => void;
   /** Sets the Keep awake of a saved profile, here and on each paired computer it names. */
   profileAwake(id: string): Promise<ProfileAwakeResult[]>;
+  /** Each paired computer with the profiles it offers, as they would be saved here. Asked now, over the open sessions. */
+  profileOffers(): Promise<ProfileOffer[]>;
+  /** Copies the picked profiles of the last offers; one result per pick. The new list arrives through onProfiles. */
+  importProfiles(picks: ImportPick[]): Promise<ImportResult[]>;
   setAppearance(dark: boolean, locale: string): Promise<void>;
   getVersion(): Promise<string>;
   getAbout(): Promise<AboutInfo>;

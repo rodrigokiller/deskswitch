@@ -27,13 +27,14 @@ test("two computers on loopback pair with the same code, share monitors, switch 
       {
         localState: async () =>
           index === 1
-            ? { monitors: [{ physical: "TST0001:B1", model: "Panel", input: 15, inputs: [15, 17] }], computers: [{ physical: "TST0001:B1", input: 17, computer: "Notebook" }] }
+            ? { monitors: [{ physical: "TST0001:B1", model: "Panel", input: 15, inputs: [15, 17] }], computers: [{ physical: "TST0001:B1", input: 17, computer: "Notebook" }], profiles: true }
             : { monitors: [], computers: [] },
         runSwitch: async (physical, input) => {
           switched.push([physical, input]);
           return "switchConfirmed";
         },
         publish: (next) => (view = next),
+        ...(index === 1 ? { profiles: async () => [{ id: "p1" }] } : {}),
       },
       name,
     );
@@ -62,6 +63,13 @@ test("two computers on loopback pair with the same code, share monitors, switch 
 
     assert.equal(await a.service.remoteSwitch(idB, "TST0001:B1", 17), "switchConfirmed");
     assert.deepEqual(switched, [["TST0001:B1", 17]]);
+
+    // Profiles on request: the Notebook hands its list over; the Desktop has none to hand and counts as no answer.
+    assert.equal(a.view().peers[0]!.state!.profiles, true);
+    assert.equal(b.view().peers[0]!.state!.profiles, undefined);
+    assert.deepEqual(await a.service.remoteProfiles(idB), [{ id: "p1" }]);
+    assert.equal(await b.service.remoteProfiles(a.view().me.id), null);
+    assert.equal(await a.service.remoteProfiles("nobody"), null);
 
     // The saved file keeps the peer's public key, never sends this computer's private key anywhere.
     const saved = JSON.parse(await readFile(join(folders[0]!, "sync.json"), "utf8"));

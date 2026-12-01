@@ -45,6 +45,8 @@ const api = [
   "onProfileOutcome",
   "onProfiles",
   "profileAwake",
+  "profileOffers",
+  "importProfiles",
   "setAppearance",
   "getVersion",
   "getAbout",

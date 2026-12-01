@@ -15,7 +15,7 @@ import { isAwakeManual, type AwakeManual, type AwakeSummary } from "../../shared
 // Sync is turned off, and both tolerate repeated calls.
 
 export interface SyncHooks {
-  localState(): Promise<{ monitors: SyncMonitor[]; computers: SyncComputer[]; awake?: AwakeSummary; input?: { accepts: boolean }; clipboard?: { accepts: boolean } }>;
+  localState(): Promise<{ monitors: SyncMonitor[]; computers: SyncComputer[]; awake?: AwakeSummary; input?: { accepts: boolean }; clipboard?: { accepts: boolean }; profiles?: true }>;
   runSwitch(physical: string, input: number): Promise<SwitchStatus>;
   /** A paired computer set Keep awake on this one; true when it took. */
   runAwake?(manual: AwakeManual): Promise<boolean>;
@@ -24,6 +24,8 @@ export interface SyncHooks {
   input?(peerId: string, message: Message): void;
   /** DeskSwitch Clipboard: a copy, or part of one, from a paired computer. */
   clipboard?(peerId: string, message: Message): void;
+  /** This computer's profiles as a paired computer may copy them: monitors by physical key, never by path. */
+  profiles?(): Promise<unknown[]>;
   /** A paired computer's session closed. */
   peerGone?(peerId: string): void;
 }
@@ -40,6 +42,7 @@ const announceMs = 4_000;
 const forgetMs = 15_000;
 const pairingMs = 120_000;
 const switchMs = 60_000;
+const profilesMs = 6_000;
 const statuses = new Set<SwitchStatus>([
   "alreadyActive",
   "switchConfirmed",
@@ -68,6 +71,7 @@ export class SyncService {
   private readonly states = new Map<string, PeerState>();
   private readonly requests = new Map<string, { resolve: (status: SwitchStatus) => void; timer: ReturnType<typeof setTimeout> }>();
   private readonly awakeRequests = new Map<string, { resolve: (done: boolean) => void; timer: ReturnType<typeof setTimeout> }>();
+  private readonly profileRequests = new Map<string, { resolve: (list: unknown) => void; timer: ReturnType<typeof setTimeout> }>();
   private pairing: Pairing | null = null;
   private problem = false;
   private closed = false;
@@ -214,6 +218,25 @@ export class SyncService {
     });
   }
 
+  /** Asks a paired computer for its profiles; null when it did not answer. What comes back is not checked here. */
+  remoteProfiles(peerId: string): Promise<unknown> {
+    const channel = this.sessions.get(peerId);
+    if (!channel) return Promise.resolve(null);
+    const req = randomUUID();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.profileRequests.delete(req);
+        resolve(null);
+      }, profilesMs);
+      this.profileRequests.set(req, { resolve, timer });
+      if (!channel.send({ t: "profiles-ask", req })) {
+        clearTimeout(timer);
+        this.profileRequests.delete(req);
+        resolve(null);
+      }
+    });
+  }
+
   /** Something this computer knows about its monitors changed: tell the paired computers, at most a few times a second. */
   localChanged() {
     if (this.closed || !this.sessions.size || this.stateTimer) return;
@@ -292,6 +315,11 @@ export class SyncService {
       clearTimeout(request.timer);
       request.resolve(false);
       this.awakeRequests.delete(req);
+    }
+    for (const [req, request] of this.profileRequests) {
+      clearTimeout(request.timer);
+      request.resolve(null);
+      this.profileRequests.delete(req);
     }
   }
 
@@ -438,6 +466,22 @@ export class SyncService {
       clearTimeout(request.timer);
       this.awakeRequests.delete(message.req as string);
       request.resolve(message.done === true);
+    } else if (message.t === "profiles-ask") {
+      const { req } = message;
+      if (typeof req !== "string" || req.length > 64) return;
+      // Without a list the other side counts it as no answer.
+      Promise.resolve()
+        .then(() => this.hooks.profiles?.() ?? Promise.reject(new Error("No profiles")))
+        .then(
+          (profiles) => channel.send({ t: "profiles-list", req, profiles }),
+          () => channel.send({ t: "profiles-list", req }),
+        );
+    } else if (message.t === "profiles-list") {
+      const request = typeof message.req === "string" ? this.profileRequests.get(message.req) : undefined;
+      if (!request) return;
+      clearTimeout(request.timer);
+      this.profileRequests.delete(message.req as string);
+      request.resolve(Array.isArray(message.profiles) ? message.profiles : null);
     } else if (message.t === "unpair") void this.forget(peerId);
     else if (message.t.startsWith("input-")) this.hooks.input?.(peerId, message);
     else if (message.t.startsWith("clip-")) this.hooks.clipboard?.(peerId, message);

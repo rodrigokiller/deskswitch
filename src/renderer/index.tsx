@@ -260,7 +260,7 @@ function App() {
             </aside>
           </div>
         )}
-        {tab === "profiles" && <ProfileManager {...profileProps} />}
+        {tab === "profiles" && <ProfileManager {...profileProps} openSync={() => nav.open({ tab: "settings", page: "sync" })} />}
         {tab === "diagnostics" && (
           <div className="view split">
             <div className="diag-col scroll">

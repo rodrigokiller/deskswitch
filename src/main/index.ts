@@ -35,6 +35,8 @@ import { StagedUpdate } from "./stagedUpdate";
 import { aboutInfo, openAboutLink } from "./about";
 import type { UpdateStatus } from "../shared/update";
 import { ProfileStore } from "./profileStore";
+import { ProfileImports } from "./profileImport";
+import { monitorNames } from "../shared/monitorAlias";
 import { GlobalShortcuts, type ShortcutSystem } from "./globalShortcuts";
 import { dueProfiles, listedProfiles, profileAwakeManual, thisComputer, type InputProfile, type ProfileListing } from "../shared/profiles";
 import { appShortcutActions, defaultAppShortcuts, normalizeShortcut, yieldedDefaults, type AppShortcutAction } from "../shared/shortcuts";
@@ -60,7 +62,7 @@ import { ClipboardService } from "./clipboard";
 import { ProcessClipboard, ScriptedClipboard } from "./clipboardSystem";
 import { followTarget, rivalsRunning, type Portal, type ScreenRect } from "../shared/input";
 import { defaultComeback, isComebackMode, type ComebackView } from "../shared/comeback";
-import { inputLabel, samsungInputLabel } from "../shared/monitor";
+import { inputLabel, isBuiltIn, samsungInputLabel } from "../shared/monitor";
 
 // The bar itself is painted by the renderer; the overlay only draws the window buttons over it.
 const overlay = (dark: boolean) => ({ height: 40, color: "#00000000", symbolColor: dark ? "#edebe7" : "#2a2826" });
@@ -149,7 +151,7 @@ async function start() {
   const publishUpdate = (status: UpdateStatus) => pages.send("main", updateChannels.changed, status);
   const updates: UpdateService = profile && process.env.DESKSWITCH_TEST_UPDATE === "play" ? new ScriptedUpdates(app.getVersion(), publishUpdate) : new Updates(updateOptions(), publishUpdate);
   // DeskSwitch Sync stays off until the owner turns it on. A test instance keeps to loopback unless a test sets the host.
-  const sync = new SyncService(
+  const sync: SyncService = new SyncService(
     new SyncStore(folder),
     {
       host: process.env.DESKSWITCH_SYNC_HOST ?? (profile ? "127.0.0.1" : "0.0.0.0"),
@@ -160,7 +162,7 @@ async function start() {
     {
       localState: async () => {
         const [savedAliases, computers] = await Promise.all([aliases.list().catch(() => []), inputComputers.list().catch(() => [])]);
-        return { ...displays.syncState(savedAliases, computers), awake: awake.summary(), input: { accepts: !!input?.accepts() }, clipboard: { accepts: !!clipboard?.accepts() } };
+        return { ...displays.syncState(savedAliases, computers), awake: awake.summary(), input: { accepts: !!input?.accepts() }, clipboard: { accepts: !!clipboard?.accepts() }, profiles: true };
       },
       runAwake: (manual) => awake.setManual(manual).then(() => true),
       runSwitch: async (physical, input) => {
@@ -175,9 +177,12 @@ async function start() {
       },
       input: (peerId, message) => input?.message(peerId, message),
       clipboard: (peerId, message) => clipboard?.message(peerId, message),
+      // Asked before the profiles are read at start, this fails quietly and the other side counts no answer.
+      profiles: async () => imports.shared(),
       peerGone: (peerId) => {
         input?.peerGone(peerId);
         clipboard?.peerGone(peerId);
+        imports.forget(peerId);
       },
     },
     process.env.DESKSWITCH_SYNC_NAME,
@@ -566,6 +571,27 @@ async function start() {
       })
     : null;
   void withProfiles(() => profiles.list()).catch(() => {});
+  // Profiles copied from paired computers. A monitor is told to them by its physical key and the name it has here;
+  // one this computer does not list right now goes without a key, and stays out of the copy.
+  const imports: ProfileImports = new ProfileImports({
+    peers: () => sync.view().peers,
+    ask: (peerId) => sync.remoteProfiles(peerId),
+    local: () => profileList,
+    around: () => ({
+      screens: displays.targets().map((target) => ({ path: target.id, name: target.name, ...(target.physical ? { physical: target.physical } : {}) })),
+      me: sync.view().me.id,
+      copyName: text().importCopyName,
+    }),
+    describer: async () => {
+      const names = monitorNames(await aliases.list().catch(() => []));
+      return (target) => {
+        const display = displays.target(target.path);
+        const listed = display?.name === target.name ? display : undefined;
+        return { physical: listed?.physical ?? null, name: names.forAssignment(target) || (listed && isBuiltIn(listed) ? text().builtInName : text().name) };
+      };
+    },
+    save: (item) => withProfiles(() => profiles.change("save", item)),
+  });
 
   function preferenceView(): PreferenceView {
     const { closeToTray, minimizeToTray, openAtLogin, comeback: comebackMode, shortcuts: own } = preferences.get();
@@ -720,6 +746,8 @@ async function start() {
       }),
     );
   });
+  handlers.handle(profileChannels.offers, mainOnly, () => imports.offers());
+  handlers.handle(profileChannels.import, mainOnly, (picks) => imports.run(picks));
   handlers.handle(profileChannels.report, mainOnly, (outcome) => {
     const item = outcome as ProfileOutcome;
     const count = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1024;

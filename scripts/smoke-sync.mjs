@@ -174,6 +174,95 @@ try {
   await b.page.evaluate(() => window.api.setAwake({ mode: "off" }, false));
   await a.page.evaluate(() => window.api.removeProfile("notebook"));
 
+  // Profiles copied from the Notebook. It has four: one on the shared portrait screen and on the screen only it
+  // reaches, one on that screen alone, one with a shortcut and hours, and one the Desktop already has. The Desktop has
+  // a profile of its own under the first one's name. Saving a profile changes no monitor.
+  await b.page.evaluate(async () => {
+    const studio = { path: "fixture:peer-portrait", name: "Studio 27" };
+    const field = { path: "fixture:peer-field", name: "Field 15" };
+    const work = [
+      { ...studio, input: 15, levels: { brightness: 45 } },
+      { ...field, input: 17 },
+    ];
+    await window.api.saveProfile({ id: "nb-work", name: "Trabalho", targets: work, awake: [{ computer: "this", mode: "on" }] });
+    await window.api.saveProfile({ id: "nb-field", name: "Só o notebook", targets: [{ ...field, input: 15 }] });
+    await window.api.saveProfile({ id: "nb-evening", name: "Fim do dia", targets: [{ ...studio, levels: { brightness: 20 } }], shortcut: "Ctrl+Alt+F", schedule: { days: [1, 2, 3, 4, 5], at: 1110 } });
+    await window.api.saveProfile({ id: "nb-night", name: "Noite", targets: [{ ...studio, input: 17 }] });
+  });
+  await a.page.evaluate(async () => {
+    await window.api.saveProfile({ id: "pc-work", name: "Trabalho", targets: [{ path: "fixture:portrait", name: "Studio 27", input: 16 }] });
+    await window.api.saveProfile({ id: "pc-night", name: "Noite", targets: [{ path: "fixture:portrait", name: "Studio 27", input: 17 }] });
+  });
+  const manager = a.page.locator(".manager");
+  const openImport = manager.getByRole("button", { name: "Importar", exact: true });
+  await openImport.click();
+  const importA = a.page.locator(".import");
+  const importRow = (name) => importA.locator(".import-row").filter({ has: a.page.locator(".import-name", { hasText: name }) });
+  await importRow("Trabalho").waitFor({ timeout: 15000 });
+  assert.equal(await importA.locator(".import-row").count(), 4);
+  await importA.locator(".import-peer-head").getByText("Notebook", { exact: true }).waitFor();
+  // The list rests while the import is open, and nothing is marked or saved yet.
+  assert.equal(await openImport.isDisabled(), true);
+  assert.equal(await manager.getByRole("button", { name: "Aplicar perfil: Noite" }).isDisabled(), true);
+  assert.equal(await importA.getByRole("button", { name: "Importar perfis", exact: true }).isDisabled(), true);
+  // The shared screen comes under the Desktop's own path; the Notebook's own screen stays out. (The name given through
+  // the API above reached the main process only: this page still calls the screen by its model.)
+  const work = importRow("Trabalho");
+  assert.deepEqual(await work.locator(".chip:not([data-out]):not(.awake-chip) > span").allTextContents(), ["Studio 27"]);
+  assert.equal(await work.locator(".chip").first().locator("b").first().textContent(), "DP 1");
+  assert.deepEqual(await work.locator(".chip[data-out]").allTextContents(), ["Field 15"]);
+  await work.locator(".awake-chip").getByText("Notebook", { exact: true }).waitFor();
+  await work.getByText("Trabalho (de Notebook)", { exact: true }).waitFor();
+  await work.getByText("fica de fora: este computador não alcança essa tela.", { exact: false }).waitFor();
+  await importRow("Só o notebook").getByText("Nenhuma tela ao alcance deste computador", { exact: true }).waitFor();
+  await importRow("Noite").getByText("Já existe aqui, igual", { exact: true }).waitFor();
+  assert.equal(await importRow("Noite").locator("input").count(), 0);
+  const evening = importRow("Fim do dia");
+  assert.equal(await evening.locator(".shortcut[data-left]").textContent(), "Ctrl+Alt+F");
+  await evening.locator(".chip[data-left]").getByText("Dias úteis 18:30").waitFor();
+  await evening.getByText("Vem sem o atalho e sem o horário, para não disparar nos dois computadores.", { exact: true }).waitFor();
+  // Marked by the box and by a click anywhere on the row.
+  await work.locator("label.tick").click();
+  assert.equal(await work.getByRole("checkbox", { name: "Trabalho" }).isChecked(), true);
+  await evening.locator(".import-note").click();
+  await importA.getByRole("button", { name: "Importar 2 perfis", exact: true }).waitFor();
+  await shot(a.page, "profile-import-light");
+  await a.page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await shot(a.page, "profile-import-dark");
+  await a.page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await importA.getByRole("button", { name: "Importar 2 perfis", exact: true }).click();
+  const imported = a.page.locator(".bench .import-result");
+  await imported.first().waitFor({ timeout: 15000 });
+  assert.equal(await imported.count(), 2);
+  await imported.filter({ hasText: "Trabalho (de Notebook)" }).getByText("Importado com outro nome: já havia um Trabalho aqui.", { exact: true }).waitFor();
+  await imported.filter({ hasText: "Trabalho (de Notebook)" }).getByText("1 de 2 telas", { exact: true }).waitFor();
+  await imported.filter({ hasText: "Trabalho (de Notebook)" }).getByText("Field 15 ficou de fora: este computador não alcança essa tela.", { exact: true }).waitFor();
+  await imported.filter({ hasText: "Fim do dia" }).getByText("Importado.", { exact: true }).waitFor();
+  const saved = (await a.page.evaluate(() => window.api.listProfiles())).profiles;
+  const copy = saved.find((item) => item.name === "Trabalho (de Notebook)");
+  assert.deepEqual(copy.targets, [{ path: "fixture:portrait", name: "Studio 27", input: 15, levels: { brightness: 45 } }]);
+  assert.deepEqual(copy.awake, [{ computer: notebookId, name: "Notebook", mode: "on" }]);
+  assert.notEqual(copy.id, "nb-work");
+  const eveningCopy = saved.find((item) => item.name === "Fim do dia");
+  assert.equal(eveningCopy.shortcut, undefined);
+  assert.equal(eveningCopy.schedule, undefined);
+  assert.equal(saved.length, 4);
+  await manager.locator(".profile").filter({ hasText: "Trabalho (de Notebook)" }).waitFor();
+  await shot(a.page, "profile-import-result-light");
+  await a.page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await shot(a.page, "profile-import-result-dark");
+  await a.page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  // Read again, the two copies are found by what they do: nothing is left to bring.
+  await openImport.click();
+  await importRow("Trabalho").getByText("Já existe aqui como Trabalho (de Notebook)", { exact: true }).waitFor({ timeout: 15000 });
+  await importRow("Fim do dia").getByText("Já existe aqui, igual", { exact: true }).waitFor();
+  assert.equal(await importA.getByRole("checkbox").count(), 0);
+  await importA.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await imported.first().waitFor();
+  // The Notebook's list is as it was.
+  assert.equal((await b.page.evaluate(() => window.api.listProfiles())).profiles.length, 4);
+  for (const side of [a, b]) await side.page.evaluate(async () => Promise.all((await window.api.listProfiles()).profiles.map((item) => window.api.removeProfile(item.id))));
+
   // DeskSwitch Input: the Notebook only takes keyboard and mouse; the Desktop sends and places it on its right. The
   // Desktop's stand-in pushes past its right edge, moves, clicks, types "a" and pushes back past the Notebook's left
   // edge. Neither side hooks or presses anything on this desktop.
@@ -282,7 +371,7 @@ try {
     assert.equal((await side.exit)[0], 0);
   }
   console.log(
-    "sync: pairing, remote switch, shared screen, shared names, keep awake for all, a profile keeping the other awake, keyboard and mouse across, clipboard across, renaming and unpairing OK",
+    "sync: pairing, remote switch, shared screen, shared names, keep awake for all, a profile keeping the other awake, profiles copied across, keyboard and mouse across, clipboard across, renaming and unpairing OK",
   );
 } finally {
   for (const side of launched) {

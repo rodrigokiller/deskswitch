@@ -105,6 +105,17 @@ export const icons = {
       <path d="M10 10l4 4" />
     </Icon>
   ),
+  // An arrow entering a bracket: bring in from another computer.
+  bringIn: (
+    <Icon>
+      <path d="M9.25 2.75h4v10.5h-4M2 8h8.25M7.25 5l3 3-3 3" />
+    </Icon>
+  ),
+  check: (
+    <Icon size={12}>
+      <path d="M3.25 8.5l3 3 6.5-7" />
+    </Icon>
+  ),
   plus: (
     <Icon>
       <path d="M8 2.75v10.5M2.75 8h10.5" />

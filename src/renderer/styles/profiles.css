@@ -382,3 +382,170 @@ fieldset.keys {
 .profile-schedule-time .field {
   width: 96px;
 }
+
+/* Profiles of a paired computer, to copy here: the bench lists each computer, then one ruled row per profile. A marked
+   row takes the selection light of the list beside it; one that cannot come is a single line with a hatched box. */
+.manager .block-tools {
+  gap: 4px;
+}
+.import {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.import-peer {
+  display: grid;
+}
+.import-peer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+}
+.import-peer-head h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.import-peer-head .state {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.import-peer-head .btn {
+  margin-left: auto;
+}
+.import-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.import-rows {
+  border-bottom: 1px solid var(--line);
+}
+.import-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 11px 4px 12px 12px;
+  border-top: 1px solid var(--line);
+  box-shadow: inset 2px 0 transparent;
+  cursor: pointer;
+}
+.import-row label {
+  cursor: pointer;
+}
+.import-row[data-checked] {
+  box-shadow: inset 2px 0 var(--red);
+}
+.tick {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--screen);
+  color: transparent;
+}
+.import-row:hover .tick {
+  border-color: var(--ink-3);
+}
+.import-row[data-checked] .tick {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-red);
+}
+.import-row input:focus-visible + .tick {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.import-row[data-blocked] {
+  padding-top: 9px;
+  padding-bottom: 9px;
+  cursor: default;
+}
+/* Hatched: not available. */
+.import-row[data-blocked] .tick {
+  border-color: var(--line);
+  background: repeating-linear-gradient(135deg, var(--line-strong) 0 1px, transparent 1px 4px);
+}
+.import-main {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.import-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.import-row[data-blocked] .import-name {
+  justify-content: space-between;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.import-row[data-blocked] .state {
+  font-size: 13px;
+  font-weight: 400;
+}
+.import-note {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.import-note strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+/* A monitor that stays out: dashed, with the cut circle. */
+.chip[data-out] {
+  border-style: dashed;
+  color: var(--ink-3);
+}
+/* The shortcut and the hours stay on the other computer: struck through, as a shortcut Windows refused. */
+.chip[data-left],
+.chip[data-left] b,
+.shortcut[data-left] {
+  text-decoration: line-through;
+  color: var(--ink-3);
+}
+.import-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px minmax(0, 2.3fr);
+  align-items: start;
+  column-gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.import-result .result-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.import-states {
+  display: grid;
+  gap: 3px;
+}
+.import-states .state {
+  align-items: flex-start;
+}
+.import-states .state > .glyph {
+  margin-top: 4px;
+}
+.import-states .state > span {
+  white-space: normal;
+}
+@container (max-width: 520px) {
+  .import-result {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+  .import-states {
+    grid-column: 1 / -1;
+  }
+}

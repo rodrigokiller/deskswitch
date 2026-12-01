@@ -32,6 +32,8 @@ export interface PeerState {
   input?: { accepts: boolean };
   /** DeskSwitch Clipboard: that computer takes copies from paired computers (absent before 0.29.0). */
   clipboard?: { accepts: boolean };
+  /** That computer hands its profiles over to be copied (absent before 0.37.0). */
+  profiles?: true;
   at: number;
 }
 export interface SyncDevice {
@@ -109,6 +111,7 @@ export function peerState(value: unknown): PeerState | null {
     ...(awake ? { awake: { active: awake.active, manual: awake.manual, until: awake.until, reasons: [...awake.reasons], blocked: awake.blocked } } : {}),
     ...(input ? { input: { accepts: input.accepts as boolean } } : {}),
     ...(clipboard ? { clipboard: { accepts: clipboard.accepts as boolean } } : {}),
+    ...(item.profiles === true ? { profiles: true as const } : {}),
     at: item.at,
   };
 }
