@@ -34,6 +34,8 @@ export interface SyncHooks {
   clipboard?(peerId: string, message: Message): void;
   /** This computer's profiles as a paired computer may copy them: monitors by physical key, never by path. */
   profiles?(): Promise<unknown[]>;
+  /** The Keyboard and mouse sessions this computer had with that paired computer, for it to show beside its own. */
+  diary?(peerId: string): unknown[];
   /** A paired computer's session closed. */
   peerGone?(peerId: string): void;
 }
@@ -51,6 +53,7 @@ const forgetMs = 15_000;
 const pairingMs = 120_000;
 const switchMs = 60_000;
 const profilesMs = 6_000;
+const diaryMs = 4_000;
 const statuses = new Set<SwitchStatus>([
   "alreadyActive",
   "switchConfirmed",
@@ -80,6 +83,7 @@ export class SyncService {
   private readonly requests = new Map<string, { resolve: (status: SwitchStatus) => void; timer: ReturnType<typeof setTimeout> }>();
   private readonly awakeRequests = new Map<string, { resolve: (done: boolean) => void; timer: ReturnType<typeof setTimeout> }>();
   private readonly profileRequests = new Map<string, { resolve: (list: unknown) => void; timer: ReturnType<typeof setTimeout> }>();
+  private readonly diaryRequests = new Map<string, { resolve: (list: unknown) => void; timer: ReturnType<typeof setTimeout> }>();
   private pairing: Pairing | null = null;
   private problem = false;
   private closed = false;
@@ -245,6 +249,26 @@ export class SyncService {
     });
   }
 
+  /** Asks a paired computer for the Keyboard and mouse sessions it had with this one; null when it did not answer (a
+   * version before 0.40.0 never does). What comes back is not checked here. */
+  remoteDiary(peerId: string): Promise<unknown> {
+    const channel = this.sessions.get(peerId);
+    if (!channel) return Promise.resolve(null);
+    const req = randomUUID();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.diaryRequests.delete(req);
+        resolve(null);
+      }, diaryMs);
+      this.diaryRequests.set(req, { resolve, timer });
+      if (!channel.send({ t: "diary-ask", req })) {
+        clearTimeout(timer);
+        this.diaryRequests.delete(req);
+        resolve(null);
+      }
+    });
+  }
+
   /** Something this computer knows about its monitors changed: tell the paired computers, at most a few times a second. */
   localChanged() {
     if (this.closed || !this.sessions.size || this.stateTimer) return;
@@ -328,6 +352,11 @@ export class SyncService {
       clearTimeout(request.timer);
       request.resolve(null);
       this.profileRequests.delete(req);
+    }
+    for (const [req, request] of this.diaryRequests) {
+      clearTimeout(request.timer);
+      request.resolve(null);
+      this.diaryRequests.delete(req);
     }
   }
 
@@ -490,6 +519,17 @@ export class SyncService {
       clearTimeout(request.timer);
       this.profileRequests.delete(message.req as string);
       request.resolve(Array.isArray(message.profiles) ? message.profiles : null);
+    } else if (message.t === "diary-ask") {
+      const { req } = message;
+      if (typeof req !== "string" || req.length > 64) return;
+      // Only the sessions the asking computer took part in, never the ones with other computers.
+      channel.send({ t: "diary-list", req, diary: this.hooks.diary?.(peerId) ?? [] });
+    } else if (message.t === "diary-list") {
+      const request = typeof message.req === "string" ? this.diaryRequests.get(message.req) : undefined;
+      if (!request) return;
+      clearTimeout(request.timer);
+      this.diaryRequests.delete(message.req as string);
+      request.resolve(Array.isArray(message.diary) ? message.diary : null);
     } else if (message.t === "unpair") void this.forget(peerId);
     else if (message.t.startsWith("input-")) this.hooks.input?.(peerId, message);
     else if (message.t.startsWith("clip-")) this.hooks.clipboard?.(peerId, message);

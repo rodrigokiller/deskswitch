@@ -28,9 +28,13 @@ export type CaptureEvent =
   | { k: "delta"; dx: number; dy: number }
   | { k: "button"; button: MouseButton; down: boolean }
   | { k: "wheel"; delta: number; horizontal: boolean }
-  | { k: "key"; key: KeyStroke; down: boolean };
+  | { k: "key"; key: KeyStroke; down: boolean }
+  /** While sending: moves that found the waiting cursor moved by another program, and whether one confines it. */
+  | { k: "displaced"; count: number; confined: boolean };
 
 const flushMs = 4;
+/** Another program moving the waiting cursor is told at once, then at most this often. */
+const displacedMs = 250;
 const post = (event: CaptureEvent) => process.parentPort.postMessage(event);
 
 let hooks: import("./native/inputHooks").InputHooks | null = null;
@@ -44,6 +48,12 @@ const held = new HeldInput();
 let dx = 0,
   dy = 0,
   flushed = 0;
+// Sending, nothing here moves the waiting cursor: found elsewhere, another program moved it. Only counted for the diary,
+// the session goes on as before.
+let displaced = 0,
+  confined = false,
+  displacedAt = 0,
+  clipAt = 0;
 
 function flush() {
   if (!dx && !dy) return;
@@ -51,11 +61,20 @@ function flush() {
   dx = dy = 0;
   flushed = performance.now();
 }
+function flushDisplaced() {
+  if (!displaced && !confined) return;
+  post({ k: "displaced", count: displaced, confined });
+  displaced = 0;
+  confined = false;
+  displacedAt = performance.now();
+}
 function startForward(at: Point) {
   mode = "forward";
   armed = false;
   park = at;
   dx = dy = 0;
+  displaced = displacedAt = 0;
+  confined = false;
   hooks?.place(at);
 }
 
@@ -68,6 +87,11 @@ function onEvent(event: HookEvent): boolean {
   }
   if (mode === "forward") {
     if (event.kind === "move") {
+      const at = hooks?.cursor();
+      if (at && (Math.abs(at.x - park.x) > 2 || Math.abs(at.y - park.y) > 2)) {
+        displaced++;
+        if (performance.now() - displacedAt >= displacedMs) flushDisplaced();
+      }
       // Swallowed, so the cursor stays parked: each event is a step away from the park.
       dx += event.point.x - park.x;
       dy += event.point.y - park.y;
@@ -107,6 +131,12 @@ function pump() {
   if (!hooks) return;
   hooks.pump(8);
   if (mode === "forward" && performance.now() - flushed >= flushMs) flush();
+  // A program may also confine the cursor without moving it: looked at as often as moves are told.
+  if (mode === "forward" && performance.now() - clipAt >= displacedMs) {
+    clipAt = performance.now();
+    if (!confined && hooks.confined()) confined = true;
+    if (clipAt - displacedAt >= displacedMs) flushDisplaced();
+  }
   setImmediate(pump);
 }
 

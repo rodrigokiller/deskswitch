@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -16,6 +16,24 @@ const launched = [];
 
 async function launch(name, topology, index, theme) {
   const profile = await mkdtemp(join(tmpdir(), `deskswitch-sync-${index}-`));
+  // The Desktop starts with a dozen older sessions in its history, from before this pairing: more than one page of it.
+  if (index === 0) {
+    const day = Date.UTC(2026, 11, 2, 12);
+    const older = Array.from({ length: 12 }, (_, at) => ({
+      role: at % 3 ? "sent" : "received",
+      name: "Notebook",
+      started: day - at * 600_000,
+      ended: day - at * 600_000 + 95_000,
+      end: at === 4 ? "silent" : at % 3 ? "returned" : "edge",
+      moves: 400 + at * 37,
+      clicks: 6 + at,
+      wheels: at,
+      keys: 20 + at * 3,
+      lastEvent: day - at * 600_000 + 93_000,
+      lastHeard: day - at * 600_000 + 94_400,
+    }));
+    await writeFile(join(profile, "input-diary.json"), JSON.stringify(older), "utf8");
+  }
   const env = {
     ...process.env,
     DESKSWITCH_TEST_USER_DATA: profile,
@@ -345,8 +363,8 @@ try {
   await a.page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await shot(a.page, "input-secure-dark");
   await a.page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  // Both trips are in each computer's history, newest first, with how they ended: what explains a session that went
-  // wrong afterwards. Counts only, never which key.
+  // Both trips are in each computer's history, newest first, with how they ended and the same session id on both sides:
+  // what explains a session that went wrong afterwards. Counts only, never which key.
   const diaryA = (await a.page.evaluate(() => window.api.getInput())).diary;
   const diaryB = (await b.page.evaluate(() => window.api.getInput())).diary;
   assert.deepEqual(
@@ -366,22 +384,68 @@ try {
   // The first trip: its events were moves, one click (press and release) and one key (press and release).
   assert.deepEqual([diaryB[1].moves, diaryB[1].clicks, diaryB[1].keys, diaryB[1].unfollowed, diaryB[1].refused], [received.last.events - 4, 1, 1, 0, 0]);
   assert.deepEqual(diaryB[1].front, { program: "notepad.exe", admin: false });
-  for (const [page, section, name] of [
-    [a.page, inputA, "input-diary-sent"],
-    [b.page, inputB, "input-diary-received"],
+  // The first trip found the Desktop's waiting cursor moved by another program: counted there, with the program in front.
+  assert.deepEqual([diaryA[1].displaced, diaryA[1].mover], [3, { program: "notepad.exe", admin: false }]);
+  assert.equal(diaryA.length, 14);
+  assert.deepEqual(
+    diaryA.slice(0, 2).map((item) => item.sid),
+    diaryB.slice(0, 2).map((item) => item.sid),
+  );
+  // Each computer hands the other its own account, only of the sessions between them.
+  const fromB = await a.page.evaluate(() => window.api.inputDiaries());
+  assert.deepEqual(
+    fromB.map((item) => [item.name, item.status]),
+    [["Notebook", "ok"]],
+  );
+  assert.deepEqual(
+    fromB[0].diary.map((item) => item.sid),
+    diaryA.slice(0, 2).map((item) => item.sid),
+  );
+  // The history opens over the window from a key: each session once, with both computers' accounts, ten at a time.
+  for (const [page, section, name, sides] of [
+    [a.page, inputA, "input-history-desktop", ["Desktop", "Notebook"]],
+    [b.page, inputB, "input-history-notebook", ["Notebook", "Desktop"]],
   ]) {
-    const diary = section.locator(".input-diary");
-    await diary.getByRole("button", { name: "Ver histórico", exact: true }).click();
-    await diary.locator(".input-diary-list li").nth(1).waitFor();
-    await diary.getByText("tela protegida do Windows", { exact: false }).waitFor();
-    await diary.scrollIntoViewIfNeeded();
+    await section.locator(".input-history-row").getByRole("button", { name: "Ver histórico", exact: true }).click();
+    const plate = page.locator("dialog.about-window");
+    const latest = plate.locator(".history-list li").first();
+    await latest.locator("dt").nth(1).waitFor({ timeout: 10000 });
+    assert.deepEqual(await latest.locator("dt").allTextContents(), sides);
+    await plate.getByText("tela protegida do Windows", { exact: false }).first().waitFor();
+    await plate.getByText("movimentos com o cursor tirado do lugar por outro programa: 3", { exact: false }).first().waitFor();
+    if (page === a.page) {
+      // Fourteen sessions here: ten, then the rest on request.
+      assert.equal(await plate.locator(".history-list li").count(), 10);
+      await plate.getByRole("button", { name: "Mostrar mais (10 de 14)", exact: true }).waitFor();
+    }
     for (const theme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       await page.waitForTimeout(250);
-      await diary.screenshot({ path: `validation/${name}-${theme}.png` });
+      await page.screenshot({ path: `validation/${name}-${theme}.png` });
     }
-    await diary.getByRole("button", { name: "Esconder histórico", exact: true }).click();
+    if (page === a.page) {
+      await plate.locator(".history-foot").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `validation/${name}-paged-dark.png` });
+      await plate.getByRole("button", { name: "Mostrar mais (10 de 14)", exact: true }).click();
+      await plate.locator(".history-list li").nth(13).waitFor();
+      assert.equal(await plate.getByRole("button", { name: /^Mostrar mais/ }).count(), 0);
+      await plate.locator(".history-foot").scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `validation/${name}-more-dark.png` });
+    }
+    await page.keyboard.press("Escape");
+    await plate.waitFor({ state: "detached" });
   }
+  // Sobre's diagnostic, read without the clipboard: the paired computer with its version, and Keyboard and mouse.
+  const diagnostic = await a.page.evaluate(() => window.api.getDiagnostic());
+  assert.ok(diagnostic.includes("Sync: on · paired: 1"), diagnostic.join("\n"));
+  assert.ok(
+    diagnostic.some((line) => /^ {2}Notebook · online · \d+\.\d+\.\d+ · keyboard and mouse yes/.test(line)),
+    diagnostic.join("\n"),
+  );
+  assert.ok(
+    diagnostic.some((line) => line.startsWith("Keyboard and mouse: both · follow on · idle")),
+    diagnostic.join("\n"),
+  );
   await a.page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await b.page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await inputA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligado", exact: true }).click();

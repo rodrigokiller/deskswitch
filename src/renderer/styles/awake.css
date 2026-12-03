@@ -219,8 +219,8 @@ select.field {
 .input-peers .field {
   width: 180px;
 }
-/* Keyboard and mouse history: closed until asked for; each session on its own ruled line, how it ended first. */
-.input-diary-head {
+/* Keyboard and mouse: the last session and the key that opens the history, on one line. */
+.input-history-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -228,29 +228,79 @@ select.field {
   gap: 6px 12px;
   margin-top: 6px;
 }
-.input-diary-head h3.label {
+.input-history-row > .fine {
+  flex: 1 1 280px;
   margin: 0;
 }
-.input-diary-keys {
-  display: inline-flex;
-  gap: 8px;
+/* The history plate: notes on the paired computers, then each session on its own ruled line, its head first and each
+   computer's account under it, the computer's name in a narrow column. What got in the way reads in full ink. */
+.history-notes {
+  display: grid;
+  gap: 4px;
 }
-.input-diary-list {
+.history-notes .state > span,
+.history-list .state > span {
+  white-space: normal;
+}
+.history-list {
   margin: 0;
   padding: 0;
   list-style: none;
   border-bottom: 1px solid var(--line);
 }
-.input-diary-list li {
+.history-list li {
   display: grid;
-  gap: 2px;
-  padding: 8px 0;
+  gap: 6px;
+  padding: 10px 0;
   border-top: 1px solid var(--line);
   font-size: 13px;
 }
-.input-diary-list .fine {
+.history-list dl {
+  display: grid;
+  gap: 6px;
   margin: 0;
+}
+.history-list dl > div {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+}
+.history-list dt {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-list dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-2);
   overflow-wrap: anywhere;
+  user-select: text;
+}
+.history-windows {
+  color: var(--ink);
+}
+.history-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.history-foot .btn.quiet {
+  margin-right: -8px;
+  padding: 0 8px;
+}
+@media (max-width: 600px) {
+  .history-list dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
 }
 
 /* Coffee break: the key that hides all of Keep awake, read at the end of its own page. */

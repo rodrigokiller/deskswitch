@@ -1,5 +1,9 @@
 // The Keyboard and mouse diary: the last sessions on this computer, kept so that a session that went wrong can be
 // explained afterwards, on both computers. Times and counts only: never which key was pressed or where the cursor went.
+// A paired computer can be asked for its own account of the sessions it had with this one; the same session id on both
+// sides puts the two accounts together.
+
+import { newerVersion } from "./stagedUpdate";
 
 /** How a session ended, as this computer saw it. */
 export type InputEnd =
@@ -30,6 +34,11 @@ export interface InputTally {
   /** Presses, not releases. */
   keys: number;
 }
+/** A program by its file name, and whether it runs as administrator (null: Windows would not say). */
+export interface DiaryProgram {
+  program: string;
+  admin: boolean | null;
+}
 export interface InputDiaryEntry extends InputTally {
   role: "sent" | "received";
   /** The other computer's name. */
@@ -41,15 +50,28 @@ export interface InputDiaryEntry extends InputTally {
   lastEvent: number | null;
   /** When the other computer last gave a sign of life in this session; null if it never did (before 0.38.0). */
   lastHeard: number | null;
+  /** The session's id, the same on both computers: what puts their two accounts together. */
+  sid?: string;
+  /** The other computer's Sync id: a paired computer is only ever given the sessions it took part in. */
+  peer?: string;
   /** Receiving: moves the cursor did not follow, read back from Windows right after each one. */
   unfollowed?: number;
   /** Receiving: events Windows refused to play. */
   refused?: number;
-  /** Receiving: the program in front at the last click, and whether it runs as administrator (null: could not tell). */
-  front?: { program: string; admin: boolean | null };
+  /** Receiving: the program in front at the last click. */
+  front?: DiaryProgram;
+  /** Sending: moves that found this computer's cursor away from where it waits during the session. Nothing here moves
+   * it then, so another program did. */
+  displaced?: number;
+  /** Sending: Windows kept this computer's cursor inside part of the screen, as a program asked. */
+  confined?: true;
+  /** Sending: the program in front when the cursor was first found moved. */
+  mover?: DiaryProgram;
 }
 
 export const diaryLength = 30;
+/** The first version that keeps a diary and hands it to a paired computer that asks. */
+export const diaryVersion = "0.40.0";
 export const emptyTally = (): InputTally => ({ moves: 0, clicks: 0, wheels: 0, keys: 0 });
 
 /** The diary with a new session at the top, the oldest dropped past the limit. */
@@ -57,15 +79,22 @@ export function withEntry(diary: readonly InputDiaryEntry[], entry: InputDiaryEn
   return [entry, ...diary].slice(0, diaryLength);
 }
 
-/** A session that went wrong, or where Windows did not do what was sent: worth a look. */
+/** A session that went wrong, or where Windows or another program did not let things go as sent: worth a look. */
 export function troubled(entry: InputDiaryEntry) {
-  return troubledEnds.includes(entry.end) || (entry.unfollowed ?? 0) > 0 || (entry.refused ?? 0) > 0;
+  return troubledEnds.includes(entry.end) || (entry.unfollowed ?? 0) > 0 || (entry.refused ?? 0) > 0 || (entry.displaced ?? 0) > 0 || entry.confined === true;
 }
 
 const count = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value < 1e12;
 const time = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value > 0;
+const id = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 64;
+function program(value: unknown): DiaryProgram | null {
+  if (!value || typeof value !== "object") return null;
+  const item = value as Record<string, unknown>;
+  if (typeof item.program !== "string" || item.program.length > 260 || (item.admin !== null && typeof item.admin !== "boolean")) return null;
+  return { program: item.program, admin: item.admin };
+}
 
-/** The diary as read from its file: anything out of shape is left out, never trusted. */
+/** A diary as read from its file or from a paired computer: anything out of shape is left out, never trusted. */
 export function diaryEntries(raw: unknown): InputDiaryEntry[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -76,8 +105,8 @@ export function diaryEntries(raw: unknown): InputDiaryEntry[] {
       if (typeof value.name !== "string" || value.name.length > 64 || !inputEnds.includes(value.end as InputEnd)) return [];
       if (!time(value.started) || !time(value.ended) || !["moves", "clicks", "wheels", "keys"].every((key) => count(value[key]))) return [];
       if ((value.lastEvent !== null && !time(value.lastEvent)) || (value.lastHeard !== null && !time(value.lastHeard))) return [];
-      const front = value.front as Record<string, unknown> | undefined;
-      const frontOk = front && typeof front === "object" && typeof front.program === "string" && front.program.length <= 260 && (front.admin === null || typeof front.admin === "boolean");
+      const front = program(value.front);
+      const mover = program(value.mover);
       return [
         {
           role: value.role,
@@ -91,19 +120,65 @@ export function diaryEntries(raw: unknown): InputDiaryEntry[] {
           keys: value.keys as number,
           lastEvent: value.lastEvent as number | null,
           lastHeard: value.lastHeard as number | null,
+          ...(id(value.sid) ? { sid: value.sid } : {}),
+          ...(id(value.peer) ? { peer: value.peer } : {}),
           ...(count(value.unfollowed) ? { unfollowed: value.unfollowed as number } : {}),
           ...(count(value.refused) ? { refused: value.refused as number } : {}),
-          ...(frontOk ? { front: { program: front.program as string, admin: front.admin as boolean | null } } : {}),
+          ...(front ? { front } : {}),
+          ...(count(value.displaced) ? { displaced: value.displaced as number } : {}),
+          ...(value.confined === true ? { confined: true as const } : {}),
+          ...(mover ? { mover } : {}),
         },
       ];
     })
     .slice(0, diaryLength);
 }
 
+/** A paired computer's account of the sessions it had with this one, or why there is none. */
+export interface PeerDiary {
+  id: string;
+  name: string;
+  /** Its DeskSwitch version, when it says (from 0.38.0). */
+  version: string | null;
+  /** ok: it answered; offline: not connected now; old: its version keeps no diary; noAnswer: it did not answer. */
+  status: "ok" | "offline" | "old" | "noAnswer";
+  diary: InputDiaryEntry[];
+}
+
+/** Whether a paired computer is asked for its diary: connected, on a version that keeps one. One whose state has not
+ * arrived yet is asked anyway, and counts as no answer if it stays silent. */
+export function diaryAsk(online: boolean, state: { version?: string } | null): "ask" | "offline" | "old" {
+  if (!online) return "offline";
+  if (state && (!state.version || newerVersion(diaryVersion, state.version))) return "old";
+  return "ask";
+}
+
+/** One session, with this computer's account and the other's when both kept it. */
+export interface DiarySession {
+  started: number;
+  here: InputDiaryEntry | null;
+  there: { name: string; entry: InputDiaryEntry } | null;
+}
+
+/** This computer's sessions and the paired computers' accounts, put together by session id, newest first. A session only
+ * the other computer still keeps is listed too. */
+export function pairSessions(here: readonly InputDiaryEntry[], peers: readonly PeerDiary[]): DiarySession[] {
+  const sessions: DiarySession[] = here.map((entry) => ({ started: entry.started, here: entry, there: null }));
+  for (const peer of peers)
+    for (const entry of peer.diary) {
+      const match = entry.sid ? sessions.find((session) => !session.there && session.here?.sid === entry.sid) : undefined;
+      if (match) match.there = { name: peer.name, entry };
+      else sessions.push({ started: entry.started, here: null, there: { name: peer.name, entry } });
+    }
+  return sessions.sort((a, b) => b.started - a.started);
+}
+
 /** The words the diary is written with, in the app's language. */
 export interface DiaryWords {
-  sent: string;
-  received: string;
+  /** "{from} to {to}" */
+  way: string;
+  /** This computer, when it has no name yet. */
+  here: string;
   moves: string;
   clicks: string;
   keys: string;
@@ -114,7 +189,11 @@ export interface DiaryWords {
   unfollowed: string;
   refused: string;
   front: string;
-  frontUnknown: string;
+  displaced: string;
+  confined: string;
+  mover: string;
+  /** A program Windows would not name. */
+  unnamed: string;
   admin: string;
   adminMaybe: string;
   ends: Record<InputEnd, string>;
@@ -128,13 +207,31 @@ export function span(ms: number, locale: string) {
   return `${Math.floor(whole / 60)} min ${whole % 60} s`;
 }
 
-/** One session in words: what, with whom, when and how it ended, then what was counted. */
-export function diaryLines(entry: InputDiaryEntry, words: DiaryWords, locale: string): string[] {
-  const at = new Date(entry.started).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+/** One computer's account of a session: how it ended there, what was counted, and what Windows or another program did. */
+export interface DiarySide {
+  name: string;
+  end: string;
+  counts: string;
+  /** What Windows or another program did, when there is anything to say. */
+  windows: string | null;
+  troubled: boolean;
+}
+function side(entry: InputDiaryEntry, name: string, words: DiaryWords, locale: string): DiarySide {
   const number = (value: number) => value.toLocaleString(locale);
-  const lines = [
-    `${at} · ${entry.role === "sent" ? words.sent : words.received} ${entry.name} · ${span(entry.ended - entry.started, locale)} · ${words.ends[entry.end]}`,
-    [
+  const named = (template: string, item: DiaryProgram) =>
+    `${template.replace("{program}", item.program || words.unnamed)}${item.admin === true ? ` (${words.admin})` : item.admin === null ? ` (${words.adminMaybe})` : ""}`;
+  const windows = [
+    ...(entry.displaced ? [words.displaced.replace("{n}", number(entry.displaced))] : []),
+    ...(entry.confined ? [words.confined] : []),
+    ...(entry.mover ? [named(words.mover, entry.mover)] : []),
+    ...(entry.unfollowed ? [words.unfollowed.replace("{n}", number(entry.unfollowed))] : []),
+    ...(entry.refused ? [words.refused.replace("{n}", number(entry.refused))] : []),
+    ...(entry.front ? [named(words.front, entry.front)] : []),
+  ];
+  return {
+    name,
+    end: words.ends[entry.end],
+    counts: [
       `${words.moves}: ${number(entry.moves)}`,
       `${words.clicks}: ${number(entry.clicks)}`,
       `${words.keys}: ${number(entry.keys)}`,
@@ -142,21 +239,29 @@ export function diaryLines(entry: InputDiaryEntry, words: DiaryWords, locale: st
       ...(entry.lastEvent !== null ? [words.lastEvent.replace("{time}", span(entry.ended - entry.lastEvent, locale))] : []),
       entry.lastHeard !== null ? words.lastHeard.replace("{time}", span(entry.ended - entry.lastHeard, locale)) : words.neverHeard,
     ].join(" · "),
-  ];
-  const windows = [
-    ...(entry.unfollowed ? [words.unfollowed.replace("{n}", number(entry.unfollowed))] : []),
-    ...(entry.refused ? [words.refused.replace("{n}", number(entry.refused))] : []),
-    ...(entry.front
-      ? [
-          `${entry.front.program ? words.front.replace("{program}", entry.front.program) : words.frontUnknown}${entry.front.admin === true ? ` (${words.admin})` : entry.front.admin === null ? ` (${words.adminMaybe})` : ""}`,
-        ]
-      : []),
-  ];
-  if (windows.length) lines.push(windows.join(" · "));
-  return lines;
+    windows: windows.length ? windows.join(" · ") : null,
+    troubled: troubled(entry),
+  };
 }
 
-/** The whole diary as plain text, to paste in a message. */
-export function diaryText(diary: readonly InputDiaryEntry[], words: DiaryWords, locale: string, heading: string) {
-  return [heading, "", ...diary.flatMap((entry) => [...diaryLines(entry, words, locale), ""])].join("\n").trimEnd();
+/** A session in words: when, from which computer to which, how long, then each computer's account. */
+export function sessionParts(session: DiarySession, me: string, words: DiaryWords, locale: string) {
+  const mine = me || words.here;
+  const first = session.here ?? session.there!.entry;
+  const other = session.here ? session.here.name : session.there!.name;
+  // Who sent, read from this computer's account, or from the other's when only it kept the session.
+  const sentHere = session.here ? session.here.role === "sent" : session.there!.entry.role === "received";
+  const at = new Date(first.started).toLocaleString(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const way = words.way.replace("{from}", sentHere ? mine : other).replace("{to}", sentHere ? other : mine);
+  const sides = [...(session.here ? [side(session.here, mine, words, locale)] : []), ...(session.there ? [side(session.there.entry, session.there.name, words, locale)] : [])];
+  return { head: `${at} · ${way} · ${span(first.ended - first.started, locale)}`, sides, troubled: sides.some((item) => item.troubled) };
+}
+
+/** The sessions as plain text, to paste in a message: a heading, notes on the paired computers, then each session. */
+export function sessionText(sessions: readonly DiarySession[], me: string, words: DiaryWords, locale: string, heading: string, notes: readonly string[] = []) {
+  const blocks = sessions.map((session) => {
+    const { head, sides } = sessionParts(session, me, words, locale);
+    return [head, ...sides.map((item) => `  ${item.name}: ${[item.end, item.counts, item.windows].filter(Boolean).join(" · ")}`)].join("\n");
+  });
+  return [[heading, ...notes].join("\n"), ...blocks].join("\n\n");
 }

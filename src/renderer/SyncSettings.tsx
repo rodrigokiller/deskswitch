@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Messages } from "../shared/locale";
 import { pairingCode } from "../shared/sync";
+import { newerVersion } from "../shared/stagedUpdate";
 import type { Sync } from "./useSync";
 import { Segmented } from "./ui";
 import { State } from "./status";
@@ -16,6 +17,8 @@ export function SyncSettings({ sync, text }: { sync: Sync; text: Messages }) {
   useEffect(() => {
     window.api.getVersion().then(setVersion, () => {});
   }, []);
+  // A connected computer behind this one is told once, under the list: what this version brings may not work with it.
+  const behind = view.peers.filter((peer) => peer.online && peer.state && !!version && (!peer.state.version || newerVersion(version, peer.state.version)));
   // A pairing request may arrive while this section is scrolled away: bring the code into view.
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -107,6 +110,11 @@ export function SyncSettings({ sync, text }: { sync: Sync; text: Messages }) {
         ) : (
           <p className="fine">{text.syncNone}</p>
         )}
+        {behind.map((peer) => (
+          <p key={peer.id} className="fine">
+            {text.syncVersionBehind.replace("{name}", peer.name).replace("{version}", version)}
+          </p>
+        ))}
       </div>
       {view.enabled && (
         <div className="sync-list">

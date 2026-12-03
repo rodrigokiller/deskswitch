@@ -34,7 +34,7 @@ test("two computers on loopback pair with the same code, share monitors, switch 
           return "switchConfirmed";
         },
         publish: (next) => (view = next),
-        ...(index === 1 ? { profiles: async () => [{ id: "p1" }] } : {}),
+        ...(index === 1 ? { profiles: async () => [{ id: "p1" }], diary: (peerId: string) => [{ sid: "s1", asked: peerId }] } : {}),
       },
       name,
     );
@@ -70,6 +70,12 @@ test("two computers on loopback pair with the same code, share monitors, switch 
     assert.deepEqual(await a.service.remoteProfiles(idB), [{ id: "p1" }]);
     assert.equal(await b.service.remoteProfiles(a.view().me.id), null);
     assert.equal(await a.service.remoteProfiles("nobody"), null);
+
+    // The Keyboard and mouse diary on request: the Notebook is asked with the Desktop's id, so it hands over only the
+    // sessions it had with the Desktop. Without a diary to hand, the answer is an empty list, not silence.
+    assert.deepEqual(await a.service.remoteDiary(idB), [{ sid: "s1", asked: a.view().me.id }]);
+    assert.deepEqual(await b.service.remoteDiary(a.view().me.id), []);
+    assert.equal(await a.service.remoteDiary("nobody"), null);
 
     // The saved file keeps the peer's public key, never sends this computer's private key anywhere.
     const saved = JSON.parse(await readFile(join(folders[0]!, "sync.json"), "utf8"));

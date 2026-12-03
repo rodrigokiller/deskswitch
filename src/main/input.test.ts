@@ -182,6 +182,33 @@ test("each session goes into the diary on both computers, with how it ended and 
   await cleanup();
 });
 
+test("a program moving the waiting cursor is noted on the computer in use, and each computer hands over only its sessions with the one asking", async () => {
+  const { desktop, notebook, capture, line, cross, cleanup } = await pair();
+  cross();
+  await settle();
+  // A game in front of the desktop moves its cursor, then confines it: the session goes on, the diary keeps the count
+  // and the program in front when it began.
+  line.front = { program: "ragexe.exe", admin: false };
+  capture.emit({ k: "delta", dx: 30, dy: 0 });
+  capture.emit({ k: "displaced", count: 12, confined: false });
+  line.front = { program: "other.exe", admin: false };
+  capture.emit({ k: "displaced", count: 5, confined: true });
+  await settle();
+  assert.equal(desktop.view().state.role, "sending");
+  desktop.home();
+  await settle();
+  const sent = desktop.view().diary[0]!;
+  assert.deepEqual([sent.moves, sent.displaced, sent.confined, sent.mover, sent.peer], [1, 17, true, { program: "ragexe.exe", admin: false }, "nb"]);
+  const received = notebook.view().diary[0]!;
+  // Both accounts carry the same session id: what puts them together on either screen.
+  assert.ok(sent.sid && sent.sid === received.sid);
+  assert.deepEqual([received.peer, received.displaced, received.mover], ["pc", undefined, undefined]);
+  assert.deepEqual(desktop.diaryFor("nb"), [sent]);
+  assert.deepEqual(desktop.diaryFor("elsewhere"), []);
+  assert.deepEqual(notebook.diaryFor("pc"), [received]);
+  await cleanup();
+});
+
 test("a dropped connection releases what the notebook held down; the way home ends sending and brings the screens", async () => {
   const first = await pair();
   first.cross();

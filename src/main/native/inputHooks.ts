@@ -23,6 +23,9 @@ const DispatchMessageW = user32.func("intptr __stdcall DispatchMessageW(DS_MSG *
 const MsgWaitForMultipleObjectsEx = user32.func("uint32 __stdcall MsgWaitForMultipleObjectsEx(uint32 count, void *handles, uint32 ms, uint32 mask, uint32 flags)");
 const SetCursorPos = user32.func("bool __stdcall SetCursorPos(int x, int y)");
 const GetCursorPos = user32.func("bool __stdcall GetCursorPos(_Out_ DS_POINT *point)");
+const CLIP_RECT = koffi.struct("DS_CLIP_RECT", { left: "long", top: "long", right: "long", bottom: "long" });
+const GetClipCursor = user32.func("bool __stdcall GetClipCursor(_Out_ DS_CLIP_RECT *rect)");
+const GetSystemMetrics = user32.func("int __stdcall GetSystemMetrics(int index)");
 const SetProcessDpiAwarenessContext = user32.func("bool __stdcall SetProcessDpiAwarenessContext(intptr context)");
 
 const WH_KEYBOARD_LL = 13,
@@ -109,6 +112,14 @@ export class InputHooks {
   }
   place(point: Point) {
     SetCursorPos(Math.round(point.x), Math.round(point.y));
+  }
+  /** A program confined the cursor to part of the screens: with nothing confining it, Windows answers all of them. */
+  confined() {
+    const rect = { left: 0, top: 0, right: 0, bottom: 0 };
+    if (!GetClipCursor(rect)) return false;
+    const left = GetSystemMetrics(76),
+      top = GetSystemMetrics(77);
+    return rect.left > left || rect.top > top || rect.right < left + GetSystemMetrics(78) || rect.bottom < top + GetSystemMetrics(79);
   }
 
   stop() {

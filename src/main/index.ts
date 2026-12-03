@@ -70,6 +70,8 @@ import { UsbFollow } from "./usbFollow";
 import { usbNotice } from "../shared/usbFollow";
 import { ProcessUsb, ScriptedUsb } from "./usbSystem";
 import { followTarget, rivalsRunning, type Portal, type ScreenRect } from "../shared/input";
+import { diaryAsk, diaryEntries, type PeerDiary } from "../shared/inputDiary";
+import { diagnosticLines, type DiagnosticFacts } from "../shared/about";
 import { defaultComeback, isComebackMode, type ComebackView } from "../shared/comeback";
 import { inputLabel, isBuiltIn } from "../shared/monitor";
 
@@ -214,6 +216,7 @@ async function start() {
       clipboard: (peerId, message) => clipboard?.message(peerId, message),
       // Asked before the profiles are read at start, this fails quietly and the other side counts no answer.
       profiles: async () => imports.shared(),
+      diary: (peerId) => input?.diaryFor(peerId) ?? [],
       peerGone: (peerId) => {
         input?.peerGone(peerId);
         clipboard?.peerGone(peerId);
@@ -921,6 +924,71 @@ async function start() {
     sync.localChanged();
     void checkRivals();
     return view;
+  });
+  // The History asks every paired computer for its own account of the sessions it had with this one, all at once.
+  const peerDiaries = () =>
+    Promise.all(
+      sync.view().peers.map(async (peer): Promise<PeerDiary> => {
+        const base = { id: peer.id, name: peer.name, version: peer.state?.version ?? null, diary: [] };
+        const ask = diaryAsk(peer.online, peer.state);
+        if (ask !== "ask") return { ...base, status: ask };
+        const list = await sync.remoteDiary(peer.id);
+        return list === null ? { ...base, status: "noAnswer" } : { ...base, status: "ok", diary: diaryEntries(list) };
+      }),
+    );
+  handlers.handle(inputChannels.diaries, mainOnly, () => peerDiaries());
+  // Sobre's diagnostic: what each part of the app knows now, without addresses, keys or folders.
+  handlers.handle(aboutChannels.diagnostic, mainOnly, async () => {
+    const [savedAliases, assignments, devices] = await Promise.all([aliases.list().catch(() => []), allAssignments().catch(() => []), usb.devices().catch(() => [])]);
+    const same = (path: string, model: string, target: DisplayTarget) => path.toLowerCase() === target.id.toLowerCase() && model === target.name;
+    const syncView = sync.view();
+    const inputView = input!.view();
+    const lockView = lock.view();
+    const usbView = usb.view();
+    const clipView = clipboard!.view();
+    const peerName = (id: string) => syncView.peers.find((peer) => peer.id === id)?.name ?? id;
+    const facts: DiagnosticFacts = {
+      monitors: displays.known().map((item) => ({
+        model: item.target.name,
+        alias: savedAliases.find((saved) => same(saved.path, saved.name, item.target))?.alias || null,
+        connector: item.target.connector,
+        input: item.input,
+        ports: item.ports,
+        own: !!item.target.own,
+        computers: assignments.filter((assigned) => same(assigned.path, assigned.model, item.target)).map(({ input, computer }) => ({ input, computer })),
+        mappingIssue: item.mappingIssue,
+        stale: !!item.stale,
+        hdr: !!item.target.hdr,
+      })),
+      sync: {
+        enabled: syncView.enabled,
+        peers: syncView.peers.map((peer) => ({
+          name: peer.name,
+          online: peer.online,
+          version: peer.state?.version ?? null,
+          input: !!peer.state?.input?.accepts,
+          clipboard: !!peer.state?.clipboard?.accepts,
+        })),
+      },
+      input: {
+        mode: inputView.settings.mode,
+        follow: inputView.settings.follow,
+        neighbors: Object.entries(inputView.settings.neighbors).map(([id, side]) => ({ name: peerName(id), side })),
+        state: inputView.state.role === "idle" ? "idle" : `${inputView.state.role} ${inputView.state.name}`,
+        problem: inputView.problem,
+        rivals: inputView.rivals,
+        portals: inputView.portals.map((portal) => `${portal.name} (${portal.model})`),
+      },
+      lock: { available: lockView.available, state: lockView.state, version: lockView.version, problem: lockView.problem, code: lockView.code },
+      clipboard: { mode: clipView.settings.mode, problem: clipView.problem },
+      usb: {
+        following: usbView.settings.enabled ? (usbView.settings.device?.name ?? null) : null,
+        present: usbView.present,
+        deskhop: usbView.deskhop,
+        devices: devices.map(({ name, key }) => ({ name, key })),
+      },
+    };
+    return diagnosticLines(facts);
   });
   handlers.handle(lockChannels.view, mainOnly, () => lock.view());
   handlers.handle(lockChannels.install, mainOnly, () => lock.install());

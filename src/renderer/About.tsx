@@ -3,6 +3,7 @@ import { aboutText, windowsName, type AboutInfo } from "../shared/about";
 import type { Messages } from "../shared/locale";
 import type { UpdateStatus } from "../shared/update";
 import { icons } from "./icons";
+import { historyText } from "./InputHistory";
 import { Plate, PlateTop } from "./Plate";
 import { Glyph, State, type StateKind } from "./status";
 import type { Updates } from "./useUpdates";
@@ -17,6 +18,7 @@ const errorText = (text: Messages) => ({ offline: text.updateErrorOffline, feed:
 export function About({ text, updates, computer, onClose, openFirstUse }: { text: Messages; updates: Updates; computer: string; onClose: () => void; openFirstUse: () => void }) {
   const [info, setInfo] = useState<AboutInfo | null>(null);
   const [copied, setCopied] = useState<boolean | null>(null);
+  const [copying, setCopying] = useState(false);
   useEffect(() => {
     let live = true;
     window.api.getAbout().then(
@@ -32,12 +34,20 @@ export function About({ text, updates, computer, onClose, openFirstUse }: { text
     const timer = setTimeout(() => setCopied(null), 2500);
     return () => clearTimeout(timer);
   }, [copied]);
-  const copy = () => {
-    if (!info) return;
-    navigator.clipboard.writeText(aboutText(info, computer)).then(
-      () => setCopied(true),
-      () => setCopied(false),
-    );
+  // The diagnostic: the system, what each part of the app knows, then the Keyboard and mouse history from both sides,
+  // which asks the paired computers (a few seconds at most).
+  const copy = async () => {
+    if (!info || copying) return;
+    setCopying(true);
+    try {
+      const [lines, input, peers] = await Promise.all([window.api.getDiagnostic(), window.api.getInput(), window.api.inputDiaries()]);
+      await navigator.clipboard.writeText([aboutText(info, computer), lines.join("\n"), historyText(input.diary, peers, computer, info.version, text)].join("\n\n"));
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    } finally {
+      setCopying(false);
+    }
   };
   return (
     <Plate labelledBy="about-name" onClose={onClose}>
@@ -49,9 +59,9 @@ export function About({ text, updates, computer, onClose, openFirstUse }: { text
           <h3 className="label" id="about-system">
             {text.aboutSystem}
           </h3>
-          <button className="btn quiet" type="button" disabled={!info} data-state={copied === null ? undefined : copied ? "confirmed" : "error"} onClick={copy}>
-            {copied === null ? icons.copy : <Glyph kind={copied ? "confirmed" : "error"} />}
-            <span>{copied === null ? text.aboutCopy : copied ? text.aboutCopied : text.aboutCopyFailed}</span>
+          <button className="btn quiet" type="button" disabled={!info || copying} data-state={copied === null ? undefined : copied ? "confirmed" : "error"} onClick={() => void copy()}>
+            {copying ? <Glyph kind="running" /> : copied === null ? icons.copy : <Glyph kind={copied ? "confirmed" : "error"} />}
+            <span>{copying ? text.aboutCopying : copied === null ? text.aboutCopy : copied ? text.aboutCopied : text.aboutCopyFailed}</span>
           </button>
         </div>
         <dl className="about-rows">
@@ -76,6 +86,7 @@ export function About({ text, updates, computer, onClose, openFirstUse }: { text
         </dl>
       </section>
       <ul className="about-notes">
+        <li>{text.aboutCopyNote}</li>
         <li>{text.localOnly}</li>
         <li>{text.writesScope}</li>
         <li>{text.notYet}</li>

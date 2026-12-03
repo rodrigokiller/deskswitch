@@ -25,7 +25,7 @@ import {
   type ScreenRect,
   type Side,
 } from "../shared/input";
-import { diaryEntries, diaryLength, emptyTally, withEntry, type InputDiaryEntry, type InputEnd, type InputTally } from "../shared/inputDiary";
+import { diaryEntries, diaryLength, emptyTally, withEntry, type DiaryProgram, type InputDiaryEntry, type InputEnd, type InputTally } from "../shared/inputDiary";
 import type { CaptureEvent, Zones } from "./inputWorker";
 
 /** The hooks of the computer in use (the input process in the app, a script in tests). */
@@ -70,7 +70,7 @@ export interface InputHooks {
    * administrator prompt, where the hooks of this app see nothing. Taken as true when not given. */
   present?(): boolean;
   /** The program in front now, and whether it runs as administrator (null: could not tell), for the diary. */
-  front?(): { program: string; admin: boolean | null } | null;
+  front?(): DiaryProgram | null;
   publish(view: InputView): void;
 }
 const answerMs = 2_000;
@@ -109,6 +109,11 @@ export class InputService {
     tally: InputTally;
     /** When the hooks last handed an event over. */
     lastEvent: number | null;
+    /** Moves that found this computer's cursor moved by another program, whether one confined it, and the program in
+     * front when it began. */
+    displaced: number;
+    confined: boolean;
+    mover: DiaryProgram | null;
   } | null = null;
   private receiving: {
     sid: string;
@@ -127,7 +132,7 @@ export class InputService {
     /** Moves the cursor did not follow, and events Windows refused: what tells that Windows kept the app out. */
     unfollowed: number;
     refused: number;
-    front: { program: string; admin: boolean | null } | null;
+    front: DiaryProgram | null;
   } | null = null;
   /** The last sessions, newest first, kept in input-diary.json. */
   private diary: InputDiaryEntry[] = [];
@@ -197,6 +202,10 @@ export class InputService {
   }
   sending() {
     return this.state.role === "sending";
+  }
+  /** The sessions this computer had with one paired computer, for that computer to show beside its own. */
+  diaryFor(peerId: string) {
+    return this.diary.filter((entry) => entry.peer === peerId);
   }
   /** This computer takes keyboard and mouse: paired computers learn it with the rest of its state. */
   accepts() {
@@ -380,6 +389,13 @@ export class InputService {
       return this.beginSending(target, "follow", null);
     }
     if (this.state.role !== "sending" || !this.session) return;
+    // Another program moved or confined this computer's waiting cursor: only noted, for the diary.
+    if (event.k === "displaced") {
+      this.session.displaced += event.count;
+      if (event.confined) this.session.confined = true;
+      this.session.mover ??= this.hooks.front?.() ?? null;
+      return;
+    }
     const { peer } = this.state;
     const { sid, tally } = this.session;
     this.session.events++;
@@ -424,6 +440,9 @@ export class InputService {
       started: Date.now(),
       tally: emptyTally(),
       lastEvent: null,
+      displaced: 0,
+      confined: false,
+      mover: null,
     };
     this.state = { role: "sending", peer: peer.id, name: peer.name, how, since: Date.now() };
     if (!this.hooks.send(peer.id, { t: "input-enter", sid, entry: crossing?.entry ?? { kind: "follow" } })) return this.endSending("gone");
@@ -479,7 +498,21 @@ export class InputService {
     this.capture.stop(place ?? session.crossing?.park ?? null);
     const ended = Date.now();
     this.last = { name, role: "sent", events: session.events, ended, ...(end === "secure" ? { secure: true as const } : {}) };
-    this.note({ role: "sent", name, started: session.started, ended, end, ...session.tally, lastEvent: session.lastEvent, lastHeard: session.heard });
+    this.note({
+      role: "sent",
+      name,
+      started: session.started,
+      ended,
+      end,
+      ...session.tally,
+      lastEvent: session.lastEvent,
+      lastHeard: session.heard,
+      sid: session.sid,
+      peer,
+      ...(session.displaced ? { displaced: session.displaced } : {}),
+      ...(session.confined ? { confined: true as const } : {}),
+      ...(session.mover ? { mover: session.mover } : {}),
+    });
     this.session = null;
     this.keysDown.clear();
     this.state = { role: "idle" };
@@ -529,7 +562,7 @@ export class InputService {
     for (const button of buttons) this.inject.button(button, false);
     if (this.state.role === "receiving") {
       const ended = Date.now();
-      const { name } = this.state;
+      const { name, peer } = this.state;
       this.last = { name, role: "received", events: receiving.events, ended, ...(end === "secure" ? { secure: true as const } : {}) };
       this.note({
         role: "received",
@@ -540,6 +573,8 @@ export class InputService {
         ...receiving.tally,
         lastEvent: receiving.lastEvent,
         lastHeard: receiving.heard,
+        sid: receiving.sid,
+        peer,
         unfollowed: receiving.unfollowed,
         refused: receiving.refused,
         ...(receiving.front ? { front: receiving.front } : {}),

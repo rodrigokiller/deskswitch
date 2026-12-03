@@ -9,7 +9,7 @@ import { useInput } from "./useInput";
 import { useMonitorNames } from "./MonitorNames";
 import { useInputComputerAssignments } from "./InputComputerAssignments";
 import { LockScreenRow } from "./LockScreenRow";
-import { InputDiary } from "./InputDiary";
+import { InputHistoryKey } from "./InputHistory";
 
 // DeskSwitch Input in Settings: what this computer does with keyboard and mouse, where each paired computer sits,
 // following the screens, and how it stands now. Off until the owner turns it on.
@@ -164,16 +164,20 @@ export function InputSettings({ sync, entries, text, heading }: { sync: SyncView
           )}
         </>
       )}
-      {view.last && (
-        <p className="fine">
-          {view.last.role === "sent" ? text.inputLastSent : text.inputLastReceived} {view.last.name}:{" "}
-          <span className="num">
-            {view.last.events} {text.inputEvents}
-          </span>
-          {view.last.secure && `. ${(view.last.role === "sent" ? text.inputLastShutSent : text.inputLastShutReceived).replaceAll("{name}", view.last.name)}`}
-        </p>
-      )}
-      <InputDiary diary={view.diary} computer={sync.me.name} text={text} />
+      <div className="input-history-row">
+        {view.last ? (
+          <p className="fine">
+            {view.last.role === "sent" ? text.inputLastSent : text.inputLastReceived} {view.last.name}:{" "}
+            <span className="num">
+              {view.last.events} {text.inputEvents}
+            </span>
+            {view.last.secure && `. ${(view.last.role === "sent" ? text.inputLastShutSent : text.inputLastShutReceived).replaceAll("{name}", view.last.name)}`}
+          </p>
+        ) : (
+          <span />
+        )}
+        <InputHistoryKey diary={view.diary} computer={sync.me.name} peers={sync.peers} text={text} />
+      </div>
       {failed && (
         <p className="notice warn" role="alert">
           <span>{text.inputError}</span>

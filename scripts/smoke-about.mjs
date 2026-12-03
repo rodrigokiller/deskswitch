@@ -28,6 +28,9 @@ export async function testAbout(page, shot) {
   // The license and where the ideas came from, with the license one click away.
   await about.getByText("Código aberto sob a licença MIT", { exact: false }).waitFor();
   await about.getByText("SimpleKVM", { exact: false }).waitFor();
+  // The diagnostic key and what it leaves out; it is never pressed here, the clipboard is the owner's.
+  await about.getByRole("button", { name: "Copiar diagnóstico", exact: true }).waitFor();
+  await about.getByText("Fica de fora a pasta de dados, os endereços de rede e as chaves.", { exact: false }).waitFor();
   await about.getByRole("button", { name: "Ver a licença" }).click();
   await shot("about");
   await page.evaluate(() => window.api.openAboutLink("site"));

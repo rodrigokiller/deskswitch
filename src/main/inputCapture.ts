@@ -48,7 +48,8 @@ export class ProcessCapture implements CaptureSystem {
 }
 
 // Test instances never hook the owner's keyboard and mouse. With DESKSWITCH_TEST_INPUT=play, this stand-in plays one
-// trip: the cursor pushes past the right edge to the computer placed there, moves, types "a", and comes back left.
+// trip: the cursor pushes past the right edge to the computer placed there, moves, clicks, finds the waiting cursor moved
+// by another program a few times (as a game in front does), types "a", and comes back left.
 export class ScriptedCapture implements CaptureSystem {
   private listener: ((event: CaptureEvent) => void) | null = null;
   private played = false;
@@ -81,6 +82,7 @@ export class ScriptedCapture implements CaptureSystem {
       { k: "delta", dx: 60, dy: 10 },
       { k: "button", button: "left" as MouseButton, down: true },
       { k: "button", button: "left" as MouseButton, down: false },
+      { k: "displaced", count: 3, confined: false },
       { k: "key", key: a, down: true },
       { k: "key", key: a, down: false },
       { k: "delta", dx: -5000, dy: 0 },

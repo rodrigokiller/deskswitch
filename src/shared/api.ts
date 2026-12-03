@@ -13,6 +13,7 @@ import type { AwakeManual, AwakeSettings, AwakeView } from "./awake";
 import type { AppShortcutAction, AppShortcuts } from "./shortcuts";
 import type { ComebackMode, ComebackView } from "./comeback";
 import type { InputSettings, InputView } from "./input";
+import type { PeerDiary } from "./inputDiary";
 import type { LockServiceView } from "./lockService";
 import type { ClipboardSettings, ClipboardView } from "./clipboard";
 import type { AboutInfo, AboutLink } from "./about";
@@ -33,7 +34,7 @@ export const aliasChannels = { list: "aliases:list", save: "aliases:save" } as c
 export const inputComputerChannels = { list: "inputComputers:list", save: "inputComputers:save" } as const;
 export const chromeChannel = "window:appearance";
 export const versionChannel = "app:version";
-export const aboutChannels = { info: "about:info", open: "about:open" } as const;
+export const aboutChannels = { info: "about:info", open: "about:open", diagnostic: "about:diagnostic" } as const;
 export const updateChannels = { status: "updates:status", check: "updates:check", install: "updates:install", changed: "updates:changed" } as const;
 export const displayChannels = {
   list: "display:list",
@@ -59,7 +60,7 @@ export const preferenceChannels = {
   firstUse: "preferences:firstUseSeen",
 } as const;
 export const pictureChannels = { read: "picture:read", set: "picture:set" } as const;
-export const inputChannels = { view: "input:view", set: "input:set", changed: "input:changed" } as const;
+export const inputChannels = { view: "input:view", set: "input:set", changed: "input:changed", diaries: "input:diaries" } as const;
 export const lockChannels = { view: "lock:view", install: "lock:install", remove: "lock:remove", changed: "lock:changed" } as const;
 export const clipboardChannels = { view: "clipboard:view", set: "clipboard:set", changed: "clipboard:changed" } as const;
 export const comebackChannels = { view: "comeback:view", changed: "comeback:changed", restore: "comeback:restore", home: "comeback:home", dismiss: "comeback:dismiss" } as const;
@@ -161,6 +162,8 @@ export interface DeskSwitchApi {
   setAppearance(dark: boolean, locale: string): Promise<void>;
   getVersion(): Promise<string>;
   getAbout(): Promise<AboutInfo>;
+  /** What each part of the app knows now, as lines to paste in a message (Sobre's diagnostic). */
+  getDiagnostic(): Promise<string[]>;
   /** Opens one of Sobre's pages in the browser. */
   openAboutLink(link: AboutLink): Promise<void>;
   listDisplays(): Promise<DisplayTarget[]>;
@@ -219,6 +222,8 @@ export interface DeskSwitchApi {
   getInput(): Promise<InputView>;
   setInput(patch: Partial<InputSettings>): Promise<InputView>;
   onInput(callback: (view: InputView) => void): () => void;
+  /** Each paired computer's account of the Keyboard and mouse sessions it had with this one, asked now. */
+  inputDiaries(): Promise<PeerDiary[]>;
   /** The lock screen service: whether it is installed, installing it (an administrator prompt) and removing it. */
   getLockService(): Promise<LockServiceView>;
   installLockService(): Promise<LockServiceView>;
