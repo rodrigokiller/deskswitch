@@ -219,6 +219,39 @@ select.field {
 .input-peers .field {
   width: 180px;
 }
+/* Keyboard and mouse history: closed until asked for; each session on its own ruled line, how it ended first. */
+.input-diary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 6px;
+}
+.input-diary-head h3.label {
+  margin: 0;
+}
+.input-diary-keys {
+  display: inline-flex;
+  gap: 8px;
+}
+.input-diary-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+}
+.input-diary-list li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.input-diary-list .fine {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 
 /* Coffee break: the key that hides all of Keep awake, read at the end of its own page. */
 .coffee {

@@ -217,20 +217,16 @@ export class LockAwareInject implements InjectSystem {
   }
   move(point: Point) {
     this.at = point;
-    if (this.line) this.line.send({ k: "move", ...this.normalized(point) });
-    else this.native.move(point);
+    return this.line ? this.line.send({ k: "move", ...this.normalized(point) }) : this.native.move(point);
   }
   button(button: MouseButton, down: boolean) {
-    if (this.line) this.line.send({ k: "button", button, down });
-    else this.native.button(button, down);
+    return this.line ? this.line.send({ k: "button", button, down }) : this.native.button(button, down);
   }
   wheel(delta: number, horizontal: boolean) {
-    if (this.line) this.line.send({ k: "wheel", delta, horizontal });
-    else this.native.wheel(delta, horizontal);
+    return this.line ? this.line.send({ k: "wheel", delta, horizontal }) : this.native.wheel(delta, horizontal);
   }
   key(key: KeyStroke, down: boolean) {
-    if (this.line) this.line.send({ k: "key", key, down });
-    else this.native.key(key, down);
+    return this.line ? this.line.send({ k: "key", key, down }) : this.native.key(key, down);
   }
 }
 

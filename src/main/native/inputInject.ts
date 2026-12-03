@@ -15,6 +15,18 @@ const POINT = koffi.struct("DS_INJECT_POINT", { x: "long", y: "long" });
 const SendInput = user32.func("uint32 __stdcall SendInput(uint32 count, DS_INPUT *inputs, int size)");
 const GetSystemMetrics = user32.func("int __stdcall GetSystemMetrics(int index)");
 const GetCursorPos = user32.func("bool __stdcall GetCursorPos(_Out_ DS_INJECT_POINT *point)");
+const kernel32 = koffi.load("kernel32.dll");
+const advapi32 = koffi.load("advapi32.dll");
+const GetForegroundWindow = user32.func("void * __stdcall GetForegroundWindow()");
+const GetWindowThreadProcessId = user32.func("uint32 __stdcall GetWindowThreadProcessId(void *window, _Out_ uint32 *pid)");
+const OpenProcess = kernel32.func("void * __stdcall OpenProcess(uint32 access, int inherit, uint32 pid)");
+const QueryFullProcessImageNameW = kernel32.func("int __stdcall QueryFullProcessImageNameW(void *process, uint32 flags, void *name, _Inout_ uint32 *size)");
+const OpenProcessToken = advapi32.func("int __stdcall OpenProcessToken(void *process, uint32 access, _Out_ void **token)");
+const GetTokenInformation = advapi32.func("int __stdcall GetTokenInformation(void *token, int kind, _Out_ uint32 *value, uint32 length, _Out_ uint32 *returned)");
+const CloseHandle = kernel32.func("int __stdcall CloseHandle(void *handle)");
+const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000,
+  TOKEN_QUERY = 0x8,
+  TokenElevation = 20;
 
 const INPUT_MOUSE = 0,
   INPUT_KEYBOARD = 1;
@@ -66,6 +78,40 @@ export function injectButton(button: MouseButton, down: boolean) {
 export function injectWheel(delta: number, horizontal: boolean) {
   return mouse(0, 0, delta, horizontal ? HWHEEL : WHEEL);
 }
+/** The program of the window in front, by file name, and whether it runs as administrator: Windows keeps the clicks
+ * and keys of an ordinary app away from those. Null admin: Windows would not tell, which is itself what an
+ * administrator's program looks like from here. Every handle opened is closed. */
+export function frontProgram(): { program: string; admin: boolean | null } | null {
+  const window = GetForegroundWindow();
+  if (!window) return null;
+  const pid = [0];
+  GetWindowThreadProcessId(window, pid);
+  if (!pid[0]) return null;
+  const process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid[0]);
+  if (!process) return { program: "", admin: null };
+  try {
+    const name = Buffer.alloc(1040);
+    const size = [520];
+    const program = QueryFullProcessImageNameW(process, 0, name, size)
+      ? (name
+          .toString("utf16le", 0, size[0]! * 2)
+          .split("\\")
+          .pop() ?? "")
+      : "";
+    const token: unknown[] = [null];
+    if (!OpenProcessToken(process, TOKEN_QUERY, token) || !token[0]) return { program, admin: null };
+    try {
+      const elevated = [0];
+      const returned = [0];
+      return { program, admin: GetTokenInformation(token[0], TokenElevation, elevated, 4, returned) ? elevated[0] !== 0 : null };
+    } finally {
+      CloseHandle(token[0]);
+    }
+  } finally {
+    CloseHandle(process);
+  }
+}
+
 export function injectKey(key: KeyStroke, down: boolean) {
   const byScan = key.scan > 0;
   const dwFlags = (byScan ? KEYEVENTF_SCANCODE : 0) | (key.extended ? KEYEVENTF_EXTENDEDKEY : 0) | (down ? 0 : KEYEVENTF_KEYUP);

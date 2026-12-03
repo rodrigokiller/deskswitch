@@ -25,6 +25,7 @@ import {
   type ScreenRect,
   type Side,
 } from "../shared/input";
+import { diaryEntries, diaryLength, emptyTally, withEntry, type InputDiaryEntry, type InputEnd, type InputTally } from "../shared/inputDiary";
 import type { CaptureEvent, Zones } from "./inputWorker";
 
 /** The hooks of the computer in use (the input process in the app, a script in tests). */
@@ -41,10 +42,11 @@ export interface InjectSystem {
   screens(): ScreenRect[];
   /** Where the cursor is, or null while Windows shows one of its protected screens and keeps every program out. */
   cursor(): Point | null;
-  move(point: Point): void;
-  button(button: MouseButton, down: boolean): void;
-  wheel(delta: number, horizontal: boolean): void;
-  key(key: KeyStroke, down: boolean): void;
+  /** Each one says false when Windows refused the event. */
+  move(point: Point): boolean | void;
+  button(button: MouseButton, down: boolean): boolean | void;
+  wheel(delta: number, horizontal: boolean): boolean | void;
+  key(key: KeyStroke, down: boolean): boolean | void;
 }
 export interface InputPeer {
   id: string;
@@ -67,9 +69,13 @@ export interface InputHooks {
   /** This computer's own desktop is in front: false while Windows shows its lock screen, Ctrl+Alt+Del or an
    * administrator prompt, where the hooks of this app see nothing. Taken as true when not given. */
   present?(): boolean;
+  /** The program in front now, and whether it runs as administrator (null: could not tell), for the diary. */
+  front?(): { program: string; admin: boolean | null } | null;
   publish(view: InputView): void;
 }
 const answerMs = 2_000;
+/** A move the cursor did not follow: farther than this from where it was sent, in pixels. */
+const followSlack = 2;
 /** A computer on a protected screen is left alone this long before the cursor tries it again, and the owner hears
  * about it once in a while, not at every push against the edge. During a session the computer in use gives a sign of
  * life every beatMs and the other answers it; once one was heard, deadMs without any ends the session on the side that
@@ -99,6 +105,10 @@ export class InputService {
     pulse: ReturnType<typeof setInterval>;
     /** When the other computer last answered a sign of life; null until it answers one. */
     heard: number | null;
+    started: number;
+    tally: InputTally;
+    /** When the hooks last handed an event over. */
+    lastEvent: number | null;
   } | null = null;
   private receiving: {
     sid: string;
@@ -111,7 +121,18 @@ export class InputService {
     watch: ReturnType<typeof setInterval>;
     /** When the computer in use was last heard, once it showed that it sends signs of life; null until then. */
     heard: number | null;
+    started: number;
+    tally: InputTally;
+    lastEvent: number | null;
+    /** Moves the cursor did not follow, and events Windows refused: what tells that Windows kept the app out. */
+    unfollowed: number;
+    refused: number;
+    front: { program: string; admin: boolean | null } | null;
   } | null = null;
+  /** The last sessions, newest first, kept in input-diary.json. */
+  private diary: InputDiaryEntry[] = [];
+  private diaryRead: Promise<void> = Promise.resolve();
+  private diarySaving: Promise<unknown> = Promise.resolve();
   private capturing = false;
   private problem: InputView["problem"] = null;
   private last: InputView["last"] = null;
@@ -123,6 +144,7 @@ export class InputService {
   private saving: Promise<unknown> = Promise.resolve();
   private closed = false;
   private readonly file: string;
+  private readonly diaryFile: string;
   private readonly pace: typeof defaultPace;
 
   constructor(
@@ -133,13 +155,24 @@ export class InputService {
     pace: Partial<typeof defaultPace> = {},
   ) {
     this.file = join(folder, "input.json");
+    this.diaryFile = join(folder, "input-diary.json");
     this.pace = { ...defaultPace, ...pace };
   }
 
   async start() {
+    // The diary is read before it is ever written: sessions that end meanwhile go on top of what was saved.
+    this.diaryRead = readFile(this.diaryFile, "utf8").then(
+      (raw) => {
+        try {
+          this.diary = [...this.diary, ...diaryEntries(JSON.parse(raw))].slice(0, diaryLength);
+        } catch {}
+      },
+      () => {},
+    );
     try {
       this.settings = inputSettings(JSON.parse(await readFile(this.file, "utf8"))) ?? defaultInput;
     } catch {}
+    await this.diaryRead;
     if (!this.closed) this.apply();
   }
 
@@ -153,6 +186,7 @@ export class InputService {
       problem: this.problem,
       last: this.last,
       rivals: this.rivals,
+      diary: this.diary,
     };
   }
   /** Other programs sharing keyboard and mouse were looked for: the page learns it when the answer changed. */
@@ -173,7 +207,7 @@ export class InputService {
     const next = inputSettings({ ...this.settings, ...(patch && typeof patch === "object" ? patch : {}) });
     if (!next) throw new Error("Invalid input settings");
     await this.persist(next);
-    if (next.mode === "off") this.endReceiving(true);
+    if (next.mode === "off") this.endReceiving("off", true);
     this.apply();
     return this.view();
   }
@@ -183,8 +217,8 @@ export class InputService {
     if (this.closed) return;
     const peers = this.hooks.peers();
     const live = (id: string) => peers.some((peer) => peer.id === id && peer.online && peer.accepts);
-    if (this.state.role === "sending" && !live(this.state.peer)) this.endSending(null);
-    if (this.state.role === "receiving" && !peers.some((peer) => peer.id === (this.state as { peer: string }).peer && peer.online)) this.endReceiving(false);
+    if (this.state.role === "sending" && !live(this.state.peer)) this.endSending("gone");
+    if (this.state.role === "receiving" && !peers.some((peer) => peer.id === (this.state as { peer: string }).peer && peer.online)) this.endReceiving("gone");
     const { screens, portals } = this.hooks.screens();
     this.portals = portals.filter((portal) => live(portal.peer));
     if (this.capturing) {
@@ -193,7 +227,7 @@ export class InputService {
         .map(([peer, side]) => ({ peer, side }));
       this.capture.zones({ screens, portals: this.portals, neighbors });
       const follow = this.settings.follow ? this.hooks.follow() : null;
-      if (this.state.role === "sending" && this.state.how === "follow" && !follow) this.endSending(null);
+      if (this.state.role === "sending" && this.state.how === "follow" && !follow) this.endSending("screens");
       this.capture.arm(this.state.role === "idle" && !!follow && live(follow));
     }
     this.publish();
@@ -210,28 +244,30 @@ export class InputService {
       if (message.t === "input-entered") {
         if (this.session.answer) clearTimeout(this.session.answer);
         this.session.answer = null;
-        if (!message.ok) return message.secure ? this.shutOut() : this.endSending(null);
+        if (!message.ok) return message.secure ? this.shutOut() : this.endSending("refused");
         return;
       }
       if (message.secure) return this.shutOut();
       const { crossing } = this.session;
       const { screens } = this.hooks.screens();
-      return this.endSending(crossing ? returnPoint(screens, this.portals, crossing, message.ratio, message.screen) : null, false);
+      return this.endSending("returned", crossing ? returnPoint(screens, this.portals, crossing, message.ratio, message.screen) : null, false);
     }
     const receiving = this.receiving;
     if (!receiving || this.state.role !== "receiving" || this.state.peer !== peerId || receiving.sid !== message.sid) return;
     receiving.events++;
+    receiving.lastEvent = Date.now();
     if (receiving.heard !== null) receiving.heard = Date.now();
-    if (message.t === "input-release") return this.endReceiving(false);
+    if (message.t === "input-release") return this.endReceiving("ended");
     // Windows went to a protected screen (a click on the lock screen brings the password prompt, a program asks for
     // administrator rights): it no longer says where the cursor is and drops whatever is played. The other computer
     // takes its keyboard and mouse back and learns why.
     const real = this.inject.cursor();
     if (!real) {
       this.hooks.send(peerId, { t: "input-leave", sid: message.sid, ratio: 0.5, secure: true });
-      return this.endReceiving(false, true);
+      return this.endReceiving("secure");
     }
     if (message.t === "input-move") {
+      receiving.tally.moves++;
       // The session keeps its own account of where the cursor is: reading it back from Windows after each move loses
       // the steps Windows rounds away, and slow moves stall. A hand on this computer's own mouse moves it for real,
       // and the session goes on from there.
@@ -239,26 +275,44 @@ export class InputService {
       const moved = remoteMove(receiving.screens, from, message.dx, message.dy, receiving.back, receiving.entered);
       if ("to" in moved) {
         receiving.at = moved.to;
-        return this.inject.move(moved.to);
+        return this.played(this.inject.move(moved.to), moved.to);
       }
       // Never while dragging: handing the cursor back would let go of the button in the middle of the drag. The
       // cursor stays at the edge until the button is released.
       if (receiving.held.buttonCount) {
         receiving.at = clampToDesktop(receiving.screens, { x: from.x + message.dx, y: from.y + message.dy });
-        return this.inject.move(receiving.at);
+        return this.played(this.inject.move(receiving.at), receiving.at);
       }
       this.hooks.send(peerId, { t: "input-leave", sid: message.sid, ratio: moved.leave.ratio, ...(moved.leave.screen ? { screen: true as const } : {}) });
-      return this.endReceiving(false);
+      return this.endReceiving("edge");
     }
     if (message.t === "input-button") {
+      if (message.down) {
+        receiving.tally.clicks++;
+        receiving.front = this.hooks.front?.() ?? receiving.front;
+      }
       receiving.held.button(message.button, message.down);
-      return this.inject.button(message.button, message.down);
+      return this.played(this.inject.button(message.button, message.down));
     }
-    if (message.t === "input-wheel") return this.inject.wheel(message.delta, message.horizontal);
+    if (message.t === "input-wheel") {
+      receiving.tally.wheels++;
+      return this.played(this.inject.wheel(message.delta, message.horizontal));
+    }
     if (message.t === "input-key") {
+      if (message.down) receiving.tally.keys++;
       receiving.held.key(message.key, message.down);
-      return this.inject.key(message.key, message.down);
+      return this.played(this.inject.key(message.key, message.down));
     }
+  }
+
+  /** What Windows did with an event played here, for the diary: refused it, or (a move) left the cursor elsewhere. */
+  private played(done: boolean | void, to?: Point) {
+    const receiving = this.receiving;
+    if (!receiving) return;
+    if (done === false) return void receiving.refused++;
+    if (!to) return;
+    const now = this.inject.cursor();
+    if (now && (Math.abs(now.x - to.x) > followSlack || Math.abs(now.y - to.y) > followSlack)) receiving.unfollowed++;
   }
 
   /** The way home asked on this computer itself (its shortcut, the tray, the page): whatever session there is ends on
@@ -266,33 +320,35 @@ export class InputService {
    * back, as when the cursor leaves by the edge. */
   home() {
     if (this.closed) return;
-    if (this.state.role === "sending") return this.endSending(null);
+    if (this.state.role === "sending") return this.endSending("home");
     const receiving = this.receiving;
     if (this.state.role !== "receiving" || !receiving) return;
     this.hooks.send(this.state.peer, { t: "input-leave", sid: receiving.sid, ratio: 0.5 });
-    this.endReceiving(false);
+    this.endReceiving("home");
   }
 
   /** This computer locked: its hooks see nothing behind the lock screen, so a session it was sending ends now and the
    * other computer lets go of whatever was held. */
   away() {
-    if (!this.closed && this.state.role === "sending") this.endSending(null);
+    if (!this.closed && this.state.role === "sending") this.endSending("away");
   }
 
   /** A paired computer's session closed. */
   peerGone(peerId: string) {
-    if (this.state.role === "sending" && this.state.peer === peerId) this.endSending(null);
-    if (this.state.role === "receiving" && this.state.peer === peerId) this.endReceiving(false);
+    if (this.state.role === "sending" && this.state.peer === peerId) this.endSending("gone");
+    if (this.state.role === "receiving" && this.state.peer === peerId) this.endReceiving("gone");
     this.refresh();
   }
 
-  close() {
-    if (this.closed) return;
-    if (this.state.role === "sending") this.endSending(null);
-    this.endReceiving(true);
+  /** Ends both sessions and stops the hooks; the promise settles once the diary is written. */
+  close(): Promise<unknown> {
+    if (this.closed) return this.diarySaving;
+    if (this.state.role === "sending") this.endSending("closed");
+    this.endReceiving("closed", true);
     this.closed = true;
     this.capture.close();
     this.capturing = false;
+    return this.diarySaving;
   }
 
   private apply() {
@@ -302,7 +358,7 @@ export class InputService {
       this.problem = null;
       this.capture.start((event) => this.captured(event));
     } else if (!capture && this.capturing) {
-      if (this.state.role === "sending") this.endSending(null);
+      if (this.state.role === "sending") this.endSending("off");
       this.capture.close();
       this.capturing = false;
     }
@@ -325,16 +381,27 @@ export class InputService {
     }
     if (this.state.role !== "sending" || !this.session) return;
     const { peer } = this.state;
-    const sid = this.session.sid;
+    const { sid, tally } = this.session;
     this.session.events++;
-    if (event.k === "delta") return void this.hooks.send(peer, { t: "input-move", sid, dx: event.dx, dy: event.dy });
-    if (event.k === "button") return void this.hooks.send(peer, { t: "input-button", sid, button: event.button, down: event.down });
-    if (event.k === "wheel") return void this.hooks.send(peer, { t: "input-wheel", sid, delta: event.delta, horizontal: event.horizontal });
+    this.session.lastEvent = Date.now();
+    if (event.k === "delta") {
+      tally.moves++;
+      return void this.hooks.send(peer, { t: "input-move", sid, dx: event.dx, dy: event.dy });
+    }
+    if (event.k === "button") {
+      if (event.down) tally.clicks++;
+      return void this.hooks.send(peer, { t: "input-button", sid, button: event.button, down: event.down });
+    }
+    if (event.k === "wheel") {
+      tally.wheels++;
+      return void this.hooks.send(peer, { t: "input-wheel", sid, delta: event.delta, horizontal: event.horizontal });
+    }
     // The way home, among the keys being sent: everything back to this computer, the screens too.
     if (event.down && matchesAccelerator(acceleratorKeys(this.hooks.homeAccelerator()), event.key.vk, this.keysDown)) {
-      this.endSending(null);
+      this.endSending("home");
       return this.hooks.bringHome();
     }
+    if (event.down) tally.keys++;
     if (event.down) this.keysDown.add(event.key.vk);
     else this.keysDown.delete(event.key.vk);
     this.hooks.send(peer, { t: "input-key", sid, key: event.key, down: event.down });
@@ -351,20 +418,23 @@ export class InputService {
       crossing,
       events: 0,
       // A computer that never answers gets nothing more: the cursor comes back.
-      answer: setTimeout(() => this.endSending(null), answerMs),
+      answer: setTimeout(() => this.endSending("noAnswer"), answerMs),
       pulse: setInterval(() => this.pulse(), this.pace.beatMs),
       heard: null,
+      started: Date.now(),
+      tally: emptyTally(),
+      lastEvent: null,
     };
     this.state = { role: "sending", peer: peer.id, name: peer.name, how, since: Date.now() };
-    if (!this.hooks.send(peer.id, { t: "input-enter", sid, entry: crossing?.entry ?? { kind: "follow" } })) return this.endSending(null);
+    if (!this.hooks.send(peer.id, { t: "input-enter", sid, entry: crossing?.entry ?? { kind: "follow" } })) return this.endSending("gone");
     this.publish();
   }
 
   /** Once a beat while sending: this computer must still be in front and the other still there. */
   private pulse() {
     if (this.state.role !== "sending" || !this.session) return;
-    if (!(this.hooks.present?.() ?? true)) return this.endSending(null);
-    if (this.session.heard !== null && Date.now() - this.session.heard > this.pace.deadMs) return this.endSending(null);
+    if (!(this.hooks.present?.() ?? true)) return this.endSending("away");
+    if (this.session.heard !== null && Date.now() - this.session.heard > this.pace.deadMs) return this.endSending("silent");
     this.hooks.send(this.state.peer, { t: "input-beat", sid: this.session.sid });
   }
 
@@ -383,7 +453,7 @@ export class InputService {
     const receiving = this.receiving;
     if (!receiving || this.state.role !== "receiving" || receiving.heard === null || Date.now() - receiving.heard <= this.pace.deadMs) return;
     this.hooks.send(this.state.peer, { t: "input-leave", sid: receiving.sid, ratio: 0.5 });
-    this.endReceiving(false);
+    this.endReceiving("silent");
   }
 
   /** The other computer is on one of Windows' protected screens and takes nothing: the cursor comes back where it
@@ -394,19 +464,22 @@ export class InputService {
     const now = Date.now();
     const told = this.shut?.peer === peer && now - this.shut.told < this.pace.noticeMs ? this.shut.told : now;
     this.shut = { peer, until: now + this.pace.retryMs, told };
-    this.endSending(null, false, true);
+    this.endSending("secure", null, false);
     if (told === now) this.hooks.shutOut(name);
   }
 
   /** Back to this computer: the cursor at `place`, or where it waited. The other side is told unless it ended it. */
-  private endSending(place: Point | null, tell = true, secure = false) {
+  private endSending(end: InputEnd, place: Point | null = null, tell = true) {
     if (this.state.role !== "sending" || !this.session) return;
     const { peer, name } = this.state;
-    if (this.session.answer) clearTimeout(this.session.answer);
-    clearInterval(this.session.pulse);
-    if (tell) this.hooks.send(peer, { t: "input-release", sid: this.session.sid });
-    this.capture.stop(place ?? this.session.crossing?.park ?? null);
-    this.last = { name, role: "sent", events: this.session.events, ended: Date.now(), ...(secure ? { secure: true as const } : {}) };
+    const session = this.session;
+    if (session.answer) clearTimeout(session.answer);
+    clearInterval(session.pulse);
+    if (tell) this.hooks.send(peer, { t: "input-release", sid: session.sid });
+    this.capture.stop(place ?? session.crossing?.park ?? null);
+    const ended = Date.now();
+    this.last = { name, role: "sent", events: session.events, ended, ...(end === "secure" ? { secure: true as const } : {}) };
+    this.note({ role: "sent", name, started: session.started, ended, end, ...session.tally, lastEvent: session.lastEvent, lastHeard: session.heard });
     this.session = null;
     this.keysDown.clear();
     this.state = { role: "idle" };
@@ -416,32 +489,81 @@ export class InputService {
   private enter(peerId: string, sid: string, entry: Parameters<typeof entryPoint>[1]) {
     const peer = this.hooks.peers().find((item) => item.id === peerId);
     if (!peer || this.settings.mode === "off" || this.state.role === "sending") return void this.hooks.send(peerId, { t: "input-entered", sid, ok: false });
-    this.endReceiving(false);
+    this.endReceiving("replaced");
     // On a protected screen nothing would arrive: the cursor stays on the other computer, which learns why.
     if (!this.inject.cursor()) return void this.hooks.send(peerId, { t: "input-entered", sid, ok: false, secure: true });
     const screens = this.inject.screens();
     const at = entryPoint(screens, entry);
     // The monitor both computers see, when the cursor came in on it: leaving it by the same edge goes straight back.
     const entered = entry.kind === "screen" ? (screens.find((screen) => screen.physical === entry.physical) ?? null) : null;
-    this.receiving = { sid, back: backSide(entry), screens, entered, at, held: new HeldInput(), events: 0, watch: setInterval(() => this.watch(), this.pace.beatMs), heard: null };
+    this.receiving = {
+      sid,
+      back: backSide(entry),
+      screens,
+      entered,
+      at,
+      held: new HeldInput(),
+      events: 0,
+      watch: setInterval(() => this.watch(), this.pace.beatMs),
+      heard: null,
+      started: Date.now(),
+      tally: emptyTally(),
+      lastEvent: null,
+      unfollowed: 0,
+      refused: 0,
+      front: null,
+    };
     this.state = { role: "receiving", peer: peer.id, name: peer.name, since: Date.now() };
     this.inject.move(at);
     this.hooks.send(peerId, { t: "input-entered", sid, ok: true });
     this.publish();
   }
 
-  /** Releases whatever the other computer left held down. `secure`: it ended because Windows went to a protected screen. */
-  private endReceiving(quiet: boolean, secure = false) {
+  /** Releases whatever the other computer left held down. */
+  private endReceiving(end: InputEnd, quiet = false) {
     const receiving = this.receiving;
     if (!receiving) return;
     clearInterval(receiving.watch);
     const { keys, buttons } = receiving.held.drain();
     for (const key of keys) this.inject.key(key, false);
     for (const button of buttons) this.inject.button(button, false);
-    if (this.state.role === "receiving") this.last = { name: this.state.name, role: "received", events: receiving.events, ended: Date.now(), ...(secure ? { secure: true as const } : {}) };
+    if (this.state.role === "receiving") {
+      const ended = Date.now();
+      const { name } = this.state;
+      this.last = { name, role: "received", events: receiving.events, ended, ...(end === "secure" ? { secure: true as const } : {}) };
+      this.note({
+        role: "received",
+        name,
+        started: receiving.started,
+        ended,
+        end,
+        ...receiving.tally,
+        lastEvent: receiving.lastEvent,
+        lastHeard: receiving.heard,
+        unfollowed: receiving.unfollowed,
+        refused: receiving.refused,
+        ...(receiving.front ? { front: receiving.front } : {}),
+      });
+    }
     this.receiving = null;
     this.state = { role: "idle" };
     if (!quiet) this.publish();
+  }
+
+  /** A session ended: it goes on top of the diary, which is saved after it was read. */
+  private note(entry: InputDiaryEntry) {
+    this.diary = withEntry(this.diary, entry);
+    const job = this.diarySaving.then(async () => {
+      await this.diaryRead;
+      const temporary = `${this.diaryFile}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(temporary, JSON.stringify(this.diary), "utf8");
+        await rename(temporary, this.diaryFile);
+      } finally {
+        await rm(temporary, { force: true });
+      }
+    });
+    this.diarySaving = job.catch(() => {});
   }
 
   private publish() {

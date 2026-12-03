@@ -9,6 +9,7 @@ import { useInput } from "./useInput";
 import { useMonitorNames } from "./MonitorNames";
 import { useInputComputerAssignments } from "./InputComputerAssignments";
 import { LockScreenRow } from "./LockScreenRow";
+import { InputDiary } from "./InputDiary";
 
 // DeskSwitch Input in Settings: what this computer does with keyboard and mouse, where each paired computer sits,
 // following the screens, and how it stands now. Off until the owner turns it on.
@@ -172,6 +173,7 @@ export function InputSettings({ sync, entries, text, heading }: { sync: SyncView
           {view.last.secure && `. ${(view.last.role === "sent" ? text.inputLastShutSent : text.inputLastShutReceived).replaceAll("{name}", view.last.name)}`}
         </p>
       )}
+      <InputDiary diary={view.diary} computer={sync.me.name} text={text} />
       {failed && (
         <p className="notice warn" role="alert">
           <span>{text.inputError}</span>

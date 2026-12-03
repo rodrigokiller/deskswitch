@@ -37,6 +37,8 @@ class TestInject implements InjectSystem {
   buttons: string[] = [];
   /** Windows shows a protected screen (the password prompt, an administrator prompt) and says nothing of the cursor. */
   secure = false;
+  /** Windows takes the moves but the cursor stays where it is (an administrator's window in front, a confined cursor). */
+  stuck = false;
   screens() {
     return laptop;
   }
@@ -44,7 +46,7 @@ class TestInject implements InjectSystem {
     return this.secure ? null : this.at;
   }
   move(point: Point) {
-    this.at = point;
+    if (!this.stuck) this.at = point;
   }
   button(button: MouseButton, down: boolean) {
     this.buttons.push(`${button}:${down ? "down" : "up"}`);
@@ -65,7 +67,7 @@ async function pair(notebookMode: "receive" | "off" = "receive", pace: { beatMs?
   let online = true;
   // The line between the two: `lost` swallows every message without anyone knowing; `beats` off plays a notebook from
   // before signs of life, which neither answers nor sends them. `present` is the desktop's own screen in front.
-  const line = { lost: false, beats: true, present: true };
+  const line = { lost: false, beats: true, present: true, front: { program: "notepad.exe", admin: false as boolean | null } };
   const peer =
     (id: string, name: string, accepts: () => boolean): (() => InputPeer[]) =>
     () => [{ id, name, online, accepts: accepts() }];
@@ -85,6 +87,7 @@ async function pair(notebookMode: "receive" | "off" = "receive", pace: { beatMs?
     bringHome: () => void homeCalls.push(Date.now()),
     shutOut: (name: string) => void shutOuts.push(name),
     present: () => self !== "desktop" || line.present,
+    front: () => line.front,
     publish: () => {},
   });
   // A computer on a protected screen is tried again after 150 ms here, not 2 s.
@@ -96,6 +99,7 @@ async function pair(notebookMode: "receive" | "off" = "receive", pace: { beatMs?
   await notebook.update({ mode: notebookMode });
   const cross = () => capture.emit({ k: "cross", crossing: { peer: "nb", entry: { kind: "side", side: "left", ratio: 0.5 }, park: { x: 2559, y: 720 } } });
   return {
+    folders,
     desktop,
     notebook,
     capture,
@@ -110,8 +114,7 @@ async function pair(notebookMode: "receive" | "off" = "receive", pace: { beatMs?
       notebook.peerGone("pc");
     },
     cleanup: async () => {
-      desktop.close();
-      notebook.close();
+      await Promise.all([desktop.close(), notebook.close()]);
       await Promise.all(folders.map((folder) => rm(folder, { recursive: true, force: true })));
     },
   };
@@ -138,6 +141,44 @@ test("crossing to the notebook moves its cursor, plays the events, and pushing b
   assert.deepEqual(capture.stops.at(-1), { x: 2559, y: Math.round((560 / 1079) * 1439) });
   assert.equal(desktop.view().last?.role, "sent");
   assert.equal(notebook.view().last?.events, 4);
+  await cleanup();
+});
+
+test("each session goes into the diary on both computers, with how it ended and what Windows did with it", async () => {
+  const { folders, desktop, notebook, capture, inject, line, cross, cleanup } = await pair();
+  cross();
+  await settle();
+  capture.emit({ k: "delta", dx: 100, dy: 20 });
+  capture.emit({ k: "button", button: "left", down: true });
+  capture.emit({ k: "button", button: "left", down: false });
+  capture.emit({ k: "key", key: { vk: 0x41, scan: 0x1e, extended: false }, down: true });
+  capture.emit({ k: "key", key: { vk: 0x41, scan: 0x1e, extended: false }, down: false });
+  capture.emit({ k: "wheel", delta: 120, horizontal: false });
+  await settle();
+  // An administrator's window comes to the front at the next click, and from then on the cursor does not follow.
+  inject.stuck = true;
+  line.front = { program: "admin-tool.exe", admin: true };
+  capture.emit({ k: "button", button: "left", down: true });
+  capture.emit({ k: "button", button: "left", down: false });
+  capture.emit({ k: "delta", dx: 10, dy: 0 });
+  await settle();
+  desktop.home();
+  await settle();
+  const sent = desktop.view().diary[0]!;
+  assert.deepEqual([sent.role, sent.name, sent.end, sent.moves, sent.clicks, sent.keys, sent.wheels, sent.lastHeard], ["sent", "Notebook", "home", 2, 2, 1, 1, null]);
+  assert.ok(sent.lastEvent !== null && sent.lastEvent <= sent.ended && sent.started <= sent.lastEvent);
+  const received = notebook.view().diary[0]!;
+  assert.deepEqual(
+    [received.role, received.name, received.end, received.moves, received.clicks, received.keys, received.wheels, received.unfollowed, received.refused, received.front],
+    ["received", "Desktop", "ended", 2, 2, 1, 1, 1, 0, { program: "admin-tool.exe", admin: true }],
+  );
+  // The diary is kept on disk and read back by the next start, newest first.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  const quiet = { peers: () => [], send: () => true, screens: () => ({ screens: laptop, portals: [] }), follow: () => null, homeAccelerator: () => null, bringHome() {}, shutOut() {}, publish() {} };
+  const again = new InputService(folders[1]!, new TestCapture(), new TestInject(), quiet);
+  await again.start();
+  assert.deepEqual(again.view().diary, notebook.view().diary);
+  again.close();
   await cleanup();
 });
 

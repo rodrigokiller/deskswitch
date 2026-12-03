@@ -345,6 +345,45 @@ try {
   await a.page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await shot(a.page, "input-secure-dark");
   await a.page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  // Both trips are in each computer's history, newest first, with how they ended: what explains a session that went
+  // wrong afterwards. Counts only, never which key.
+  const diaryA = (await a.page.evaluate(() => window.api.getInput())).diary;
+  const diaryB = (await b.page.evaluate(() => window.api.getInput())).diary;
+  assert.deepEqual(
+    diaryA.slice(0, 2).map((item) => [item.role, item.name, item.end]),
+    [
+      ["sent", "Notebook", "secure"],
+      ["sent", "Notebook", "returned"],
+    ],
+  );
+  assert.deepEqual(
+    diaryB.slice(0, 2).map((item) => [item.role, item.name, item.end]),
+    [
+      ["received", "Desktop", "secure"],
+      ["received", "Desktop", "edge"],
+    ],
+  );
+  // The first trip: its events were moves, one click (press and release) and one key (press and release).
+  assert.deepEqual([diaryB[1].moves, diaryB[1].clicks, diaryB[1].keys, diaryB[1].unfollowed, diaryB[1].refused], [received.last.events - 4, 1, 1, 0, 0]);
+  assert.deepEqual(diaryB[1].front, { program: "notepad.exe", admin: false });
+  for (const [page, section, name] of [
+    [a.page, inputA, "input-diary-sent"],
+    [b.page, inputB, "input-diary-received"],
+  ]) {
+    const diary = section.locator(".input-diary");
+    await diary.getByRole("button", { name: "Ver histórico", exact: true }).click();
+    await diary.locator(".input-diary-list li").nth(1).waitFor();
+    await diary.getByText("tela protegida do Windows", { exact: false }).waitFor();
+    await diary.scrollIntoViewIfNeeded();
+    for (const theme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.waitForTimeout(250);
+      await diary.screenshot({ path: `validation/${name}-${theme}.png` });
+    }
+    await diary.getByRole("button", { name: "Esconder histórico", exact: true }).click();
+  }
+  await a.page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await b.page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await inputA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligado", exact: true }).click();
   await inputB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligado", exact: true }).click();
 

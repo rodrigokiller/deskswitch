@@ -1,4 +1,5 @@
 import { panelKey } from "./edid";
+import type { InputDiaryEntry } from "./inputDiary";
 import type { Bounds } from "./monitor";
 
 // DeskSwitch Input: one computer's keyboard and mouse work another paired computer. The computer being used captures
@@ -39,8 +40,10 @@ export interface InputView {
   last: { name: string; role: "sent" | "received"; events: number; ended: number; secure?: true } | null;
   /** Other programs running here that share keyboard and mouse between computers, by name. */
   rivals: string[];
+  /** The last sessions, newest first. */
+  diary: InputDiaryEntry[];
 }
-export const emptyInputView: InputView = { settings: defaultInput, state: { role: "idle" }, portals: [], problem: null, last: null, rivals: [] };
+export const emptyInputView: InputView = { settings: defaultInput, state: { role: "idle" }, portals: [], problem: null, last: null, rivals: [], diary: [] };
 
 // Programs that also take the keyboard and mouse of one computer to another. Two of them on the same pair of
 // computers intercept and replay the same events and get in each other's way, so the settings page says so.

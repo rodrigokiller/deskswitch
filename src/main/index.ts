@@ -411,10 +411,10 @@ async function start() {
           {
             screens: screenRects,
             cursor: injectNative.cursorPosition,
-            move: (point) => void injectNative.injectMove(point),
-            button: (button, down) => void injectNative.injectButton(button, down),
-            wheel: (delta, horizontal) => void injectNative.injectWheel(delta, horizontal),
-            key: (key, down) => void injectNative.injectKey(key, down),
+            move: injectNative.injectMove,
+            button: injectNative.injectButton,
+            wheel: injectNative.injectWheel,
+            key: injectNative.injectKey,
           },
           lock,
           injectNative.normalizedPoint,
@@ -430,6 +430,8 @@ async function start() {
       bringHome: () => void comeback.bringHome(),
       // Windows answers where the cursor is only while this desktop is in front.
       present: () => !injectNative || injectNative.cursorPosition() !== null,
+      // For the diary: the program in front at a click. A test instance names a stand-in.
+      front: () => (injectNative ? injectNative.frontProgram() : { program: "notepad.exe", admin: false }),
       // The cursor is back here and nothing on this screen says why: a notice by the clock does.
       shutOut: (name) => notice(text().inputShutTitle, text().inputShutBody.replaceAll("{name}", name)),
       publish: (view) => {
