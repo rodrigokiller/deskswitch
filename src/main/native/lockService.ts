@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { lockPipe, lockProtocol, lockRecord, type LockEvent, type LockServiceState } from "../../shared/lockService";
-import type { LockLink, LockSystem } from "../lockService";
+import type { LockAnswer, LockLink, LockSystem } from "../lockService";
 
 // The app's side of the lock screen service, as an ordinary user: it reads whether the service is there, asks an
 // administrator to install or remove it (the Windows prompt decides), leaves the flag the service removes itself by,
@@ -20,7 +20,33 @@ const RegGetValueW = advapi.func("long __stdcall RegGetValueW(intptr_t key, str1
 const RegSetKeyValueW = advapi.func("long __stdcall RegSetKeyValueW(intptr_t key, str16 subkey, str16 value, uint32_t type, void *data, uint32_t size)");
 const RegDeleteKeyValueW = advapi.func("long __stdcall RegDeleteKeyValueW(intptr_t key, str16 subkey, str16 value)");
 const ProcessIdToSessionId = kernel.func("int __stdcall ProcessIdToSessionId(uint32_t pid, _Out_ uint32_t *session)");
-const ShellExecuteW = shell.func("intptr_t __stdcall ShellExecuteW(void *window, str16 verb, str16 file, str16 parameters, str16 directory, int show)");
+const WaitForSingleObject = kernel.func("uint32_t __stdcall WaitForSingleObject(void *handle, uint32_t ms)");
+const GetExitCodeProcess = kernel.func("int __stdcall GetExitCodeProcess(void *process, _Out_ uint32_t *code)");
+const CloseHandle = kernel.func("int __stdcall CloseHandle(void *handle)");
+const SHELLEXECUTEINFOW = koffi.struct("DS_SHELLEXECUTEINFOW", {
+  cbSize: "uint32_t",
+  fMask: "uint32_t",
+  hwnd: "void *",
+  lpVerb: "str16",
+  lpFile: "str16",
+  lpParameters: "str16",
+  lpDirectory: "str16",
+  nShow: "int",
+  hInstApp: "intptr_t",
+  lpIDList: "void *",
+  lpClass: "str16",
+  hkeyClass: "void *",
+  dwHotKey: "uint32_t",
+  hIconOrMonitor: "void *",
+  hProcess: "void *",
+});
+const ShellExecuteExW = shell.func("int __stdcall ShellExecuteExW(_Inout_ DS_SHELLEXECUTEINFOW *info)");
+// SEE_MASK_NOCLOSEPROCESS keeps the started program's handle, to read how it ended; SEE_MASK_NOASYNC because the call
+// runs on a worker thread that returns as soon as it is done.
+const NOCLOSEPROCESS = 0x40,
+  NOASYNC = 0x100;
+/** The service's program does its whole job before it ends: stopping an older copy, copying, starting. */
+const elevatedLimitMs = 120_000;
 
 const serviceName = "DeskSwitchLockService";
 const machineKey = "SOFTWARE\\DeskSwitch\\LockService";
@@ -64,13 +90,40 @@ function userSid(): Promise<string | null> {
   });
 }
 
-/** Runs the service's own program with an administrator's consent. The Windows prompt is the only way through. */
-function elevated(exe: string, parameters: string): Promise<"ok" | "declined" | "failed"> {
+/** Runs the service's own program with an administrator's consent (the Windows prompt is the only way through) and
+ * waits for it: "ok" when it ended well, or the Windows error it ended with. */
+function elevated(exe: string, parameters: string): Promise<LockAnswer> {
   return new Promise((resolve) => {
+    // A missing program would make Windows show an error box of its own: the app says it instead.
+    if (!existsSync(exe)) return resolve("failed");
+    const info = {
+      cbSize: koffi.sizeof(SHELLEXECUTEINFOW),
+      fMask: NOCLOSEPROCESS | NOASYNC,
+      hwnd: null,
+      lpVerb: "runas",
+      lpFile: exe,
+      lpParameters: parameters,
+      lpDirectory: null,
+      nShow: 0,
+      hInstApp: 0,
+      lpIDList: null,
+      lpClass: null,
+      hkeyClass: null,
+      dwHotKey: 0,
+      hIconOrMonitor: null,
+      hProcess: null as unknown,
+    };
     // Off the main thread: the call only returns when the prompt was answered.
-    ShellExecuteW.async(null, "runas", exe, parameters, null, 0, (error: unknown, result: number | bigint) => {
+    ShellExecuteExW.async(info, (error: unknown, started: number) => {
       // Above 32 it started; 5 is the prompt refused.
-      resolve(error ? "failed" : Number(result) > 32 ? "ok" : Number(result) === 5 ? "declined" : "failed");
+      if (error || !started || !info.hProcess) return resolve(!error && Number(info.hInstApp) === 5 ? "declined" : "failed");
+      const process = info.hProcess;
+      WaitForSingleObject.async(process, elevatedLimitMs, (waitError: unknown, waited: number) => {
+        const code = [0];
+        const ended = !waitError && waited === 0 && GetExitCodeProcess(process, code);
+        CloseHandle(process);
+        resolve(!ended ? "failed" : code[0] === 0 ? "ok" : code[0]!);
+      });
     });
   });
 }

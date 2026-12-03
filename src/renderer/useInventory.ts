@@ -132,10 +132,24 @@ export function useInventory() {
       if (mounted.current) setBusy(null);
     }
   }
-  /** Applies a batch and returns its results, or null when another operation kept it from starting. */
+  /** Applies a batch and returns its results, or null when another operation kept it from starting. Every monitor
+   * at once: each one answers in its own time and none waits for another. One monitor's own changes keep their order. */
   async function apply(targets: Assignment[]): Promise<SwitchResult[] | null> {
     if (scanLock.current || writeLock.current || probeLock.current || error || !targets.length) return null;
-    const finished: SwitchResult[] = [];
+    // Rows keep the order of the batch and appear as each one ends.
+    const rows: (SwitchResult | undefined)[] = targets.map(() => undefined);
+    const finished = () => rows.filter((row): row is SwitchResult => !!row);
+    const show = (index: number, row: SwitchResult) => {
+      rows[index] = row;
+      if (mounted.current) setResults(finished());
+    };
+    // The same monitor twice in one batch: the second change waits for the first.
+    const lanes = new Map<string, Promise<unknown>>();
+    const inLane = (path: string, work: () => Promise<void>) => {
+      const next = (lanes.get(path) ?? Promise.resolve()).then(work);
+      lanes.set(path, next);
+      return next;
+    };
     writeLock.current = true;
     const request = generation.current;
     const followUp = new Set<string>();
@@ -143,55 +157,58 @@ export function useInventory() {
     setSwitching(true);
     setResults([]);
     try {
-      // Picture first: switching an input away can leave the monitor out of reach on this connection.
+      // Picture first, on every monitor: switching an input away can leave the monitor out of reach on this connection.
       const outcomes = new Map<string, LevelOutcome[]>();
-      for (const target of targets) {
-        const wanted = assignmentLevels(target);
-        if (!wanted.length || !mounted.current) continue;
-        const entry = matchedEntry(target, entries);
-        const done: LevelOutcome[] = [];
-        for (const [feature, value] of wanted) {
-          let status: ImageStatus = "missingTarget";
-          if (entry)
-            try {
-              status = (await window.api.setPicture(target.path, target.name, feature, value)).status;
-            } catch {
-              status = "deliveryUnknown";
+      await Promise.all(
+        targets.map((target, index) =>
+          inLane(target.path, async () => {
+            const wanted = assignmentLevels(target);
+            if (!wanted.length || !mounted.current) return;
+            const entry = matchedEntry(target, entries);
+            const done: LevelOutcome[] = [];
+            for (const [feature, value] of wanted) {
+              let status: ImageStatus = "missingTarget";
+              if (entry)
+                try {
+                  status = (await window.api.setPicture(target.path, target.name, feature, value)).status;
+                } catch {
+                  status = "deliveryUnknown";
+                }
+              done.push({ feature, value, status });
             }
-          done.push({ feature, value, status });
-        }
-        outcomes.set(target.path, done);
-        if (!hasInput(target)) {
-          const row = { ...target, levelResults: done, ordinal: entry ? entries.indexOf(entry) + 1 : undefined };
-          finished.push(row);
-          if (mounted.current) setResults((previous) => [...previous, row]);
-        }
-      }
-      for (const target of targets) {
-        if (!mounted.current) break;
-        if (!hasInput(target)) continue;
-        const entry = matchedEntry(target, entries);
-        let status: SwitchStatus = "missingTarget";
-        // A monitor with inputs its owner declared goes by them, not by its own list.
-        const gate = entry ? entryInputs(entry).issue : null;
-        if (gate) status = gate;
-        else if (entry) {
-          const matches = (item: InventoryEntry) => item.online && item.target.pathKnown && item.target.id === target.path && item.target.name === target.name;
-          setEntries((previous) => previous.map((item) => (matches(item) ? { ...item, stale: true, pendingInput: target.input } : item)));
-          try {
-            status = await window.api.switchInput(target.path, target.name, target.input);
-          } catch {
-            status = "deliveryUnknown";
-          }
-          const at = Date.now();
-          topologyMayHaveChanged ||= status === "missingTarget";
-          if (status === "reportedOtherInput" || status === "sentUnconfirmed" || status === "deliveryUnknown") followUp.add(target.path);
-          if (mounted.current) setEntries((previous) => previous.map((item) => (matches(item) ? finishInputRequest(item, target.input, status, at) : item)));
-        }
-        const row = { ...target, status, levelResults: outcomes.get(target.path), ordinal: entry ? entries.indexOf(entry) + 1 : undefined };
-        finished.push(row);
-        if (mounted.current) setResults((previous) => [...previous, row]);
-      }
+            outcomes.set(target.path, done);
+            if (!hasInput(target)) show(index, { ...target, levelResults: done, ordinal: entry ? entries.indexOf(entry) + 1 : undefined });
+          }),
+        ),
+      );
+      lanes.clear();
+      // Then every input at once.
+      await Promise.all(
+        targets.map((target, index) =>
+          inLane(target.path, async () => {
+            if (!mounted.current || !hasInput(target)) return;
+            const entry = matchedEntry(target, entries);
+            let status: SwitchStatus = "missingTarget";
+            // A monitor with inputs its owner declared goes by them, not by its own list.
+            const gate = entry ? entryInputs(entry).issue : null;
+            if (gate) status = gate;
+            else if (entry) {
+              const matches = (item: InventoryEntry) => item.online && item.target.pathKnown && item.target.id === target.path && item.target.name === target.name;
+              setEntries((previous) => previous.map((item) => (matches(item) ? { ...item, stale: true, pendingInput: target.input } : item)));
+              try {
+                status = await window.api.switchInput(target.path, target.name, target.input);
+              } catch {
+                status = "deliveryUnknown";
+              }
+              const at = Date.now();
+              topologyMayHaveChanged ||= status === "missingTarget";
+              if (status === "reportedOtherInput" || status === "sentUnconfirmed" || status === "deliveryUnknown") followUp.add(target.path);
+              if (mounted.current) setEntries((previous) => previous.map((item) => (matches(item) ? finishInputRequest(item, target.input, status, at) : item)));
+            }
+            show(index, { ...target, status, levelResults: outcomes.get(target.path), ordinal: entry ? entries.indexOf(entry) + 1 : undefined });
+          }),
+        ),
+      );
     } finally {
       writeLock.current = false;
       if (mounted.current) {
@@ -204,7 +221,7 @@ export function useInventory() {
           }
       }
     }
-    return finished;
+    return finished();
   }
   /** A batch with no monitor to change (a profile that only sets Keep awake) still replaces the last results. */
   function clearResults() {

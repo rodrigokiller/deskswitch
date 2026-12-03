@@ -6,7 +6,7 @@ import type { KeyStroke, MouseButton } from "./input";
 // session is locked.
 
 /** The version of the service this app carries. It must match Info.Version in the service's source. */
-export const lockServiceVersion = "1.0.0";
+export const lockServiceVersion = "1.0.1";
 /** The shape of the records below. The service says its own when the app connects. */
 export const lockProtocol = 1;
 export const lockRecordSize = 12;
@@ -23,13 +23,33 @@ export interface LockServiceView {
   /** Installed, but not the version this app carries. */
   outdated: boolean;
   busy: "installing" | "removing" | null;
-  /** The last request: the administrator prompt was refused, or it did not work. */
-  problem: "declined" | "failed" | null;
+  /** The last request: the administrator prompt was refused, the service's file was gone right after the copy (what
+   * security software does to it), or it did not work. */
+  problem: "declined" | "removed" | "failed" | null;
+  /** The Windows error the service's own program ended with, when it said one. */
+  code: number | null;
 }
-export const emptyLockService: LockServiceView = { available: false, state: "absent", version: null, outdated: false, busy: null, problem: null };
+export const emptyLockService: LockServiceView = { available: false, state: "absent", version: null, outdated: false, busy: null, problem: null, code: null };
 
-export function lockServiceView(available: boolean, status: { state: LockServiceState; version: string | null }, busy: LockServiceView["busy"], problem: LockServiceView["problem"]): LockServiceView {
-  return { available, state: status.state, version: status.version, outdated: status.state !== "absent" && status.version !== null && status.version !== lockServiceVersion, busy, problem };
+/** The service's program ends with 2 when its copied file was gone before it could start. */
+export const lockFileGone = 2;
+
+export function lockServiceView(
+  available: boolean,
+  status: { state: LockServiceState; version: string | null },
+  busy: LockServiceView["busy"],
+  problem: LockServiceView["problem"],
+  code: number | null = null,
+): LockServiceView {
+  return {
+    available,
+    state: status.state,
+    version: status.version,
+    outdated: status.state !== "absent" && status.version !== null && status.version !== lockServiceVersion,
+    busy,
+    problem,
+    code: problem ? code : null,
+  };
 }
 
 /** What the app hands the service. A move says where the cursor goes over the whole desktop, 0 to 65535 each way. */

@@ -64,7 +64,10 @@ export function LockScreenRow({ text }: { text: Messages }) {
       </div>
       {view.problem && (
         <p className="notice warn" role="alert">
-          <span>{view.problem === "declined" ? text.inputLockDeclined : text.inputLockFailed}</span>
+          <span>
+            {view.problem === "declined" ? text.inputLockDeclined : view.problem === "removed" ? text.inputLockRemoved : text.inputLockFailed}
+            {view.problem === "failed" && view.code !== null && ` ${text.inputLockErrorCode.replace("{code}", String(view.code))}`}
+          </span>
         </p>
       )}
       <p className="fine">

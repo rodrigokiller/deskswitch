@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { lockServiceVersion, type LockEvent, type LockServiceState, type LockServiceView } from "../shared/lockService";
 import type { KeyStroke, MouseButton, Point, ScreenRect } from "../shared/input";
 import type { InjectSystem } from "./input";
-import { LockAwareInject, LockService, type LockLink, type LockSystem } from "./lockService";
+import { LockAwareInject, LockService, type LockAnswer, type LockLink, type LockSystem } from "./lockService";
 
 const pace = { pollMs: 5, installMs: 80, removalMs: 60, uninstallMs: 80, connectMs: 5, connectTries: 6, needMs: 0 };
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -15,8 +15,9 @@ class TestSystem implements LockSystem {
   installs = 0;
   removals = 0;
   uninstalls = 0;
-  /** What an administrator answers, and whether the service obeys a request to remove itself. */
-  answer: "ok" | "declined" | "failed" = "ok";
+  /** What an administrator answers (a number: the Windows error the service's program ended with), and whether the
+   * service obeys a request to remove itself. */
+  answer: LockAnswer = "ok";
   obeys = true;
   /** The helper answers from this attempt on (0: never). */
   helperAt = 0;
@@ -91,6 +92,23 @@ test("turning the option on installs the service and off removes it, with what w
   system.installs = 0;
   await service.install();
   assert.equal(system.installs, 0);
+  service.close();
+});
+
+test("a service file taken away right after the copy, or another Windows error, is said with its reason", async () => {
+  const system = new TestSystem();
+  const service = new LockService(system, () => {}, pace);
+  // The service's program undid everything and ended with 2: its file was gone before it could start.
+  system.answer = 2;
+  const removed = await service.install();
+  assert.deepEqual([removed.state, removed.problem, removed.code], ["absent", "removed", 2]);
+  system.answer = 1060;
+  const failed = await service.install();
+  assert.deepEqual([failed.state, failed.problem, failed.code], ["absent", "failed", 1060]);
+  // The next request starts clean.
+  system.answer = "ok";
+  const installed = await service.install();
+  assert.deepEqual([installed.state, installed.problem, installed.code], ["running", null, null]);
   service.close();
 });
 

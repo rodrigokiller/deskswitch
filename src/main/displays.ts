@@ -37,7 +37,8 @@ export class Displays {
   private readonly inputHistory = new Map<string, History>();
   private readonly switched = new Map<string, number>();
   private generation = 0;
-  private writing = false;
+  /** Monitors with a switch under way. Different monitors switch side by side; one monitor, one switch at a time. */
+  private readonly writing = new Set<string>();
   private own: MonitorInputs[] = [];
 
   constructor(private readonly deps: DisplayDeps) {}
@@ -55,7 +56,7 @@ export class Displays {
   }
   /** A switch is under way: background reads wait. */
   busy() {
-    return this.writing;
+    return this.writing.size > 0;
   }
   listedName(id: unknown, name: unknown): id is string {
     return typeof id === "string" && typeof name === "string" && this.allowed.has(id) && this.listedForSwitch.get(id) === name;
@@ -163,8 +164,8 @@ export class Displays {
     if (allowed) {
       if (!allowed.includes(input)) return "unsupportedInput";
     } else if (history?.mappingIssue) return history.mappingIssue;
-    if (this.writing) return "writeFailed";
-    this.writing = true;
+    if (this.writing.has(id)) return "writeFailed";
+    this.writing.add(id);
     this.switched.set(key, Date.now());
     const { fixture, locks, service } = this.deps;
     try {
@@ -179,7 +180,7 @@ export class Displays {
     } catch {
       return "deliveryUnknown";
     } finally {
-      this.writing = false;
+      this.writing.delete(id);
       this.deps.stateChanged();
     }
   }

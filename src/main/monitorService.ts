@@ -23,7 +23,8 @@ export class MonitorService {
     if (active) return active.promise;
     const other = id && [...this.running.values()].find((item) => item.id === id);
     if (other) return other.promise.catch(() => {}).then(() => this.dispatch(job));
-    if (this.running.size >= 4) return Promise.reject(new Error("busy"));
+    // A whole profile switches its monitors at once: past four monitor processes, the next one waits for a free slot.
+    if (this.running.size >= 4) return Promise.race([...this.running.values()].map((item) => item.promise.catch(() => {}))).then(() => this.dispatch(job));
     const worker = utilityProcess.fork(join(__dirname, "monitorWorker.js"), [], { serviceName: "DeskSwitch monitor" });
     let cancel = () => {};
     const promise = new Promise<JobValue>((resolve, reject) => {

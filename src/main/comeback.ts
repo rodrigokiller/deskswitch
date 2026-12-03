@@ -92,13 +92,11 @@ export class ComebackService {
     return this.queue(async () => {
       const named = await this.hooks.home().catch(() => new Map<string, number>());
       const targets = homeInputs(this.hooks.known(), (id) => named.get(id) ?? null, this.left);
-      const changes: ComebackChange[] = [];
-      for (const target of targets) {
-        if (this.closed) return;
-        const now = await this.hooks.read(target.id).catch(() => null);
-        if (now === target.input) continue;
-        changes.push({ id: target.id, name: target.name, from: target.input, to: now });
-      }
+      if (this.closed) return;
+      // Every monitor read at once, then every one that is elsewhere switched at once.
+      const now = await Promise.all(targets.map((target) => this.hooks.read(target.id).catch(() => null)));
+      if (this.closed) return;
+      const changes: ComebackChange[] = targets.flatMap((target, index) => (now[index] === target.input ? [] : [{ id: target.id, name: target.name, from: target.input, to: now[index] ?? null }]));
       await this.switchBack(changes, true);
     });
   }
@@ -148,7 +146,9 @@ export class ComebackService {
     const current = new Map<string, number | null>();
     for (let attempt = 0; attempt < this.time.attempts && !this.closed; attempt++) {
       if (attempt) await sleep(this.time.retryMs);
-      for (const screen of this.left) if (!current.get(screen.id)) current.set(screen.id, await this.hooks.read(screen.id).catch(() => null));
+      const missing = this.left.filter((screen) => !current.get(screen.id));
+      const read = await Promise.all(missing.map((screen) => this.hooks.read(screen.id).catch(() => null)));
+      missing.forEach((screen, index) => current.set(screen.id, read[index] ?? null));
       if (this.left.every((screen) => current.get(screen.id) !== null)) break;
     }
     if (this.closed) return;
@@ -167,13 +167,13 @@ export class ComebackService {
 
   private async switchBack(changes: ComebackChange[], requested: boolean) {
     const base = { mode: this.hooks.mode(), at: Date.now(), ...(requested ? { requested: true as const } : {}) };
+    if (this.closed) return;
     this.set({ ...base, stage: "restoring", changes });
-    const done: ComebackChange[] = [];
-    for (const change of changes) {
-      if (this.closed) return;
-      const status = await this.hooks.switch(change.id, change.name, change.from).catch((): SwitchStatus => "deliveryUnknown");
-      done.push({ ...change, status });
-    }
+    // Every monitor at once: each one answers in its own time and none waits for another.
+    const done: ComebackChange[] = await Promise.all(
+      changes.map(async (change) => ({ ...change, status: await this.hooks.switch(change.id, change.name, change.from).catch((): SwitchStatus => "deliveryUnknown") })),
+    );
+    if (this.closed) return;
     const view: ComebackView = { ...base, stage: "done", changes: done };
     this.set(view);
     if (!requested || done.length) this.hooks.notify(view);

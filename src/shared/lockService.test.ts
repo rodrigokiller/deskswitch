@@ -29,7 +29,10 @@ test("each event is one record of twelve bytes, with every number inside what th
 });
 
 test("the view says the service is outdated only when one is installed with another version", () => {
-  assert.deepEqual(lockServiceView(true, { state: "absent", version: null }, null, null), { available: true, state: "absent", version: null, outdated: false, busy: null, problem: null });
+  assert.deepEqual(lockServiceView(true, { state: "absent", version: null }, null, null), { available: true, state: "absent", version: null, outdated: false, busy: null, problem: null, code: null });
+  // A Windows error code goes with a problem, never alone.
+  assert.equal(lockServiceView(true, { state: "absent", version: null }, null, "failed", 1060).code, 1060);
+  assert.equal(lockServiceView(true, { state: "absent", version: null }, null, null, 1060).code, null);
   assert.equal(lockServiceView(true, { state: "running", version: lockServiceVersion }, null, null).outdated, false);
   assert.equal(lockServiceView(true, { state: "running", version: "0.9.0" }, null, null).outdated, true);
   assert.equal(lockServiceView(true, { state: "stopped", version: "0.9.0" }, "installing", null).outdated, true);

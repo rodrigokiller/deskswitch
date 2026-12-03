@@ -1,4 +1,4 @@
-import { lockServiceVersion, lockServiceView, type LockEvent, type LockServiceState, type LockServiceView } from "../shared/lockService";
+import { lockFileGone, lockServiceVersion, lockServiceView, type LockEvent, type LockServiceState, type LockServiceView } from "../shared/lockService";
 import type { KeyStroke, MouseButton, Point } from "../shared/input";
 import type { InjectSystem } from "./input";
 
@@ -13,14 +13,16 @@ export interface LockSystem {
   /** This build can install the service. */
   available: boolean;
   status(): { state: LockServiceState; version: string | null };
-  /** Asks an administrator to install the service, or to replace an older one. */
-  install(): Promise<"ok" | "declined" | "failed">;
+  /** Asks an administrator to install the service, or to replace an older one. A number is the Windows error the
+   * service's program ended with: it undid what it had done. */
+  install(): Promise<LockAnswer>;
   /** Asks the service to remove itself: no administrator needed. */
   askRemoval(): void;
   /** Removal by an administrator, for a service that did not answer. */
-  uninstall(): Promise<"ok" | "declined" | "failed">;
+  uninstall(): Promise<LockAnswer>;
   connect(): Promise<LockLink | null>;
 }
+export type LockAnswer = "ok" | "declined" | "failed" | number;
 const defaultPace = { pollMs: 500, installMs: 30_000, removalMs: 10_000, uninstallMs: 30_000, connectMs: 400, connectTries: 40, needMs: 1_000 };
 
 // The lock screen service as the app sees it: whether it is installed and running, installing and removing it on the
@@ -29,6 +31,7 @@ const defaultPace = { pollMs: 500, installMs: 30_000, removalMs: 10_000, uninsta
 export class LockService {
   private busy: LockServiceView["busy"] = null;
   private problem: LockServiceView["problem"] = null;
+  private code: number | null = null;
   private isLocked = false;
   private line: LockLink | null = null;
   private reaching = false;
@@ -48,14 +51,15 @@ export class LockService {
   }
 
   view(): LockServiceView {
-    return lockServiceView(this.system.available, this.system.status(), this.busy, this.problem);
+    return lockServiceView(this.system.available, this.system.status(), this.busy, this.problem, this.code);
   }
 
   /** Installs the service, or replaces the installed one with the version this app carries. */
   async install() {
     if (this.busy || this.closed || !this.system.available) return this.view();
     this.begin("installing");
-    const asked = await this.system.install().catch(() => "failed" as const);
+    const asked = await this.system.install().catch((): LockAnswer => "failed");
+    if (typeof asked === "number") return this.end(asked === lockFileGone ? "removed" : "failed", asked);
     const done = asked === "ok" && (await this.until((status) => status.state === "running" && status.version === lockServiceVersion, this.pace.installMs));
     return this.end(asked === "declined" ? "declined" : done ? null : "failed");
   }
@@ -69,7 +73,8 @@ export class LockService {
     this.system.askRemoval();
     if (await this.until(gone, this.pace.removalMs)) return this.end(null);
     if (!this.system.available) return this.end("failed");
-    const asked = await this.system.uninstall().catch(() => "failed" as const);
+    const asked = await this.system.uninstall().catch((): LockAnswer => "failed");
+    if (typeof asked === "number") return this.end("failed", asked);
     const done = asked === "ok" && (await this.until(gone, this.pace.uninstallMs));
     return this.end(asked === "declined" ? "declined" : done ? null : "failed");
   }
@@ -107,11 +112,13 @@ export class LockService {
   private begin(busy: LockServiceView["busy"]) {
     this.busy = busy;
     this.problem = null;
+    this.code = null;
     this.publish(this.view());
   }
-  private end(problem: LockServiceView["problem"]) {
+  private end(problem: LockServiceView["problem"], code: number | null = null) {
     this.busy = null;
     this.problem = problem;
+    this.code = code;
     const view = this.view();
     if (!this.closed) this.publish(view);
     return view;
@@ -228,15 +235,18 @@ export class LockAwareInject implements InjectSystem {
 }
 
 /** Test instances never touch Windows' services: this stand-in keeps a state of its own. `start` may be "running",
- * "old" (an earlier version installed) or anything else for absent; "decline" plays a refused administrator prompt. */
+ * "old" (an earlier version installed) or anything else for absent; "decline" plays a refused administrator prompt,
+ * and "removed" a service file that security software took away right after the copy. */
 export class ScriptedLock implements LockSystem {
   readonly available = true;
   private state: LockServiceState;
   private version: string | null;
   private readonly declines: boolean;
+  private readonly removes: boolean;
 
   constructor(start = "") {
     this.declines = start === "decline";
+    this.removes = start === "removed";
     this.state = start === "running" || start === "old" ? "running" : "absent";
     this.version = start === "running" ? lockServiceVersion : start === "old" ? "0.9.0" : null;
   }
@@ -246,6 +256,7 @@ export class ScriptedLock implements LockSystem {
   async install() {
     await new Promise((resolve) => setTimeout(resolve, 300));
     if (this.declines) return "declined" as const;
+    if (this.removes) return lockFileGone;
     this.state = "running";
     this.version = lockServiceVersion;
     return "ok" as const;

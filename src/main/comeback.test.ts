@@ -107,3 +107,32 @@ test("bringing the screens home uses the input named after this computer, then w
   assert.equal(service.view().requested, true);
   assert.equal(service.view().changes.length, 2);
 });
+
+test("bringing the screens home switches every monitor at once, and the result keeps their order", async () => {
+  const { service, inputs, away } = desk("notify");
+  await away(600);
+  inputs.set("asus", 17);
+  inputs.set("samsung", 15);
+  // Each switch waits for a release from the test: the second can only start if the first is not awaited first.
+  const started: string[] = [];
+  const release: (() => void)[] = [];
+  const hooks = (service as unknown as { hooks: ComebackHooks }).hooks;
+  hooks.switch = (id) => {
+    started.push(id);
+    return new Promise((resolve) => release.push(() => resolve(id === "asus" ? "switchConfirmed" : "sentUnconfirmed")));
+  };
+  const done = service.bringHome();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(started, ["asus", "samsung"]);
+  assert.equal(service.view().stage, "restoring");
+  release[1]!();
+  release[0]!();
+  await done;
+  assert.deepEqual(
+    service.view().changes.map((change) => [change.id, change.status]),
+    [
+      ["asus", "switchConfirmed"],
+      ["samsung", "sentUnconfirmed"],
+    ],
+  );
+});

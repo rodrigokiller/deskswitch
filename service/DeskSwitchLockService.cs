@@ -15,6 +15,7 @@
 // The version below must match lockServiceVersion in src/shared/lockService.ts.
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
@@ -29,14 +30,14 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("DeskSwitch lock screen input")]
 [assembly: AssemblyProduct("DeskSwitch")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 namespace DeskSwitch.LockService
 {
     internal static class Info
     {
-        public const string Version = "1.0.0";
+        public const string Version = "1.0.1";
         public const byte Protocol = 1;
         public const string ServiceName = "DeskSwitchLockService";
         public const string DisplayName = "DeskSwitch Lock Screen Input";
@@ -69,6 +70,7 @@ namespace DeskSwitch.LockService
         public const uint ProcessQueryLimited = 0x1000;
         public const uint ScManagerAllAccess = 0xF003F;
         public const uint ServiceAllAccess = 0xF01FF;
+        public const uint ServiceNoChange = 0xFFFFFFFF;
         public const uint InputMouse = 0, InputKeyboard = 1;
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -161,6 +163,8 @@ namespace DeskSwitch.LockService
         public static extern bool CloseServiceHandle(IntPtr handle);
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         public static extern bool ChangeServiceConfig2(IntPtr service, uint level, ref SERVICE_DESCRIPTION info);
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        public static extern bool ChangeServiceConfig(IntPtr service, uint type, uint start, uint error, string path, string group, IntPtr tag, string dependencies, string account, string password, string display);
         [DllImport("user32.dll", SetLastError = true)]
         public static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
         [DllImport("user32.dll", SetLastError = true)]
@@ -355,14 +359,16 @@ namespace DeskSwitch.LockService
             if (manager == IntPtr.Zero) return Marshal.GetLastWin32Error();
             try
             {
+                // The path is quoted: an unquoted path with a space would let Windows run C:\Program.exe instead.
+                string path = "\"" + Info.InstalledExe + "\" --service";
                 IntPtr service = Native.OpenService(manager, Info.ServiceName, Native.ServiceAllAccess);
                 if (service == IntPtr.Zero)
                 {
-                    // The path is quoted: an unquoted path with a space would let Windows run C:\Program.exe instead.
-                    string path = "\"" + Info.InstalledExe + "\" --service";
                     service = Native.CreateService(manager, Info.ServiceName, Info.DisplayName, Native.ServiceAllAccess, 0x10, 2, 1, path, null, IntPtr.Zero, null, null, null);
                     if (service == IntPtr.Zero) return Marshal.GetLastWin32Error();
                 }
+                // A registration left from before points here again, whatever it pointed to.
+                else Native.ChangeServiceConfig(service, Native.ServiceNoChange, Native.ServiceNoChange, Native.ServiceNoChange, path, null, IntPtr.Zero, null, null, null, null);
                 try
                 {
                     Native.SERVICE_DESCRIPTION description = new Native.SERVICE_DESCRIPTION();
@@ -378,13 +384,71 @@ namespace DeskSwitch.LockService
             {
                 Native.CloseServiceHandle(manager);
             }
-            using (ServiceController controller = new ServiceController(Info.ServiceName))
+            // A service that does not start is not left behind, registered and stopped: everything goes, and the
+            // app learns why from the exit code.
+            int started = Start();
+            if (started != 0)
             {
-                if (controller.Status != ServiceControllerStatus.Running) controller.Start();
-                controller.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20));
+                Forget(null);
+                DeleteFiles();
+                return started;
             }
             Log.Write("installed " + Info.Version);
             return 0;
+        }
+
+        /// <summary>Starts the service and waits for it: 0, or the Windows error that kept it from running. 2 is the
+        /// file gone right after the copy, which is what security software does to a new program that would run as the
+        /// system account.</summary>
+        private static int Start()
+        {
+            if (!File.Exists(Info.InstalledExe)) return 2;
+            try
+            {
+                using (ServiceController controller = new ServiceController(Info.ServiceName))
+                {
+                    if (controller.Status != ServiceControllerStatus.Running) controller.Start();
+                    controller.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20));
+                }
+                return 0;
+            }
+            catch (InvalidOperationException error)
+            {
+                Win32Exception cause = error.InnerException as Win32Exception;
+                return !File.Exists(Info.InstalledExe) ? 2 : cause != null ? cause.NativeErrorCode : 1053;
+            }
+            catch (System.ServiceProcess.TimeoutException)
+            {
+                return 1053;
+            }
+        }
+
+        /// <summary>The installed files, from a copy that is not one of them.</summary>
+        private static void DeleteFiles()
+        {
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                try
+                {
+                    if (Directory.Exists(Info.InstallDir)) Directory.Delete(Info.InstallDir, true);
+                    break;
+                }
+                catch (IOException)
+                {
+                    Thread.Sleep(500);
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    Thread.Sleep(500);
+                }
+            }
+            try
+            {
+                Directory.Delete(Path.GetDirectoryName(Info.InstallDir), false);
+            }
+            catch
+            {
+            }
         }
 
         /// <summary>Run by an administrator from the app's own copy: the service, its settings and its files go.</summary>
@@ -396,32 +460,7 @@ namespace DeskSwitch.LockService
             Forget(config);
             string self = Assembly.GetExecutingAssembly().Location;
             if (string.Equals(self, Info.InstalledExe, StringComparison.OrdinalIgnoreCase)) DeleteLater();
-            else
-            {
-                for (int attempt = 0; attempt < 20; attempt++)
-                {
-                    try
-                    {
-                        if (Directory.Exists(Info.InstallDir)) Directory.Delete(Info.InstallDir, true);
-                        break;
-                    }
-                    catch (IOException)
-                    {
-                        Thread.Sleep(500);
-                    }
-                    catch (UnauthorizedAccessException)
-                    {
-                        Thread.Sleep(500);
-                    }
-                }
-                try
-                {
-                    Directory.Delete(Path.GetDirectoryName(Info.InstallDir), false);
-                }
-                catch
-                {
-                }
-            }
+            else DeleteFiles();
             return 0;
         }
 
@@ -459,14 +498,17 @@ namespace DeskSwitch.LockService
             if (config != null) ClearRemoval(config.UserSid);
         }
 
-        /// <summary>A program cannot delete its own running file: a command of fixed text does it a few seconds later.</summary>
+        /// <summary>A program cannot delete its own running file: a command of fixed text does it a few seconds later.
+        /// Only if no service is registered by then: turning the option off and on again quickly installs a new one
+        /// in the same folder, and its file must stay.</summary>
         public static void DeleteLater()
         {
             try
             {
                 ProcessStartInfo start = new ProcessStartInfo();
                 start.FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe");
-                start.Arguments = "/c ping -n 5 127.0.0.1 >nul & rmdir /s /q \"" + Info.InstallDir + "\" & rmdir \"" + Path.GetDirectoryName(Info.InstallDir) + "\"";
+                string sc = Path.Combine(Environment.SystemDirectory, "sc.exe");
+                start.Arguments = "/c ping -n 8 127.0.0.1 >nul & \"" + sc + "\" query " + Info.ServiceName + " >nul 2>&1 || (rmdir /s /q \"" + Info.InstallDir + "\" & rmdir \"" + Path.GetDirectoryName(Info.InstallDir) + "\")";
                 start.UseShellExecute = false;
                 start.CreateNoWindow = true;
                 start.WorkingDirectory = Environment.SystemDirectory;

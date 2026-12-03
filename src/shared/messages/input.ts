@@ -54,6 +54,9 @@ const ptBR = {
   inputLockRepair: "Reinstalar o serviço",
   inputLockDeclined: "O pedido de administrador foi recusado. Nada mudou.",
   inputLockFailed: "Não foi possível concluir. O estado ao lado é o que o Windows informa agora.",
+  inputLockRemoved:
+    "O arquivo do serviço sumiu logo depois de copiado, e o DeskSwitch desfez a instalação. Em geral é o antivírus que apaga um programa novo que roda como sistema. Num computador de empresa, só com a autorização do suporte.",
+  inputLockErrorCode: "Erro {code} do Windows.",
   inputLockUnavailable: "Só o DeskSwitch instalado consegue instalar o serviço. Esta execução não.",
 };
 const en = {
@@ -113,6 +116,9 @@ const en = {
   inputLockRepair: "Reinstall the service",
   inputLockDeclined: "The administrator prompt was refused. Nothing changed.",
   inputLockFailed: "It could not be finished. The state beside it is what Windows says now.",
+  inputLockRemoved:
+    "The service's file was gone right after it was copied, and DeskSwitch undid the installation. This is usually the antivirus removing a new program that runs as the system. On a company computer, only with IT's approval.",
+  inputLockErrorCode: "Windows error {code}.",
   inputLockUnavailable: "Only the installed DeskSwitch can install the service. This run cannot.",
 } satisfies Record<keyof typeof ptBR, string>;
 
