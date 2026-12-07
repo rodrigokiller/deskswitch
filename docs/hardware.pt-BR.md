@@ -45,11 +45,11 @@ O texto de partida (o que você gerou no ChatGPT) está de acordo com o que já 
    - No Windows, a placa não consegue saber onde o cursor está fora da tela principal. É o defeito de origem do DeskHop com vários monitores, e não se resolve na placa.
    - O DeskSwitch já tem essa lógica pronta e testada para o caminho da rede: sabe a posição do cursor, as bordas, e qual tela mostra qual computador naquele momento.
    - A placa fica pequena e fácil de auditar: recebe "troque de lado" e obedece.
-   - Onde não há aplicativo rodando (tela de bloqueio, BIOS, um notebook corporativo sem o DeskSwitch), a placa mantém a troca pelo acorde do teclado e o modelo simples do DeskHop.
+   - Onde não há aplicativo rodando (tela de bloqueio, BIOS, um computador de trabalho sem o DeskSwitch), a placa mantém a troca pelo acorde do teclado e o modelo simples do DeskHop.
 2. **"USB CDC ou HID específico."** HID específico. O CDC aparece no Windows como uma porta serial e é um cano de bytes livre, o oposto de um canal restrito. O HID específico usa o driver que já vem no Windows, tem mensagens de tamanho fixo e não cria porta nenhuma.
 3. **"Não gerar comandos de entrada arbitrários."** Certo, com uma precisão: ao trocar de lado a placa precisa soltar as teclas e os botões que estavam apertados no lado que ficou para trás. Isso é entrada criada pela placa, e deve constar da regra como a única exceção.
 4. **Faltou dizer que mudamos a promessa de segurança do DeskHop.** O original garante que nenhum computador fala com a placa. Qualquer canal de controle quebra essa garantia. Por isso o canal tem de ser inofensivo por desenho, e não protegido por senha: no Windows, qualquer programa do usuário consegue abrir um HID específico.
-5. **Faltou o limite de dois computadores.** Você tem o desktop, o notebook pessoal e o corporativo. Uma placa atende dois.
+5. **Faltou o limite de dois computadores.** Você tem o desktop e dois notebooks. Uma placa atende dois.
 6. **A estrutura de pastas está boa, com uma condição de licença.** `DeskSwitch-Hardware` precisa ser um repositório separado e em GPL-3.0, porque o programa da placa deriva do DeskHop. O aplicativo continua MIT. A descrição do protocolo entre os dois deve ser escrita por nós e publicada em MIT, para o aplicativo poder usar sem copiar nada do DeskHop.
 7. **Uso corporativo.** Mantém-se o que o texto diz: depende de autorização da organização. Acrescento que um aparelho que se apresenta como teclado é justamente o tipo de coisa que essas políticas olham.
 
