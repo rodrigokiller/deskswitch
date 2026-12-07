@@ -479,12 +479,12 @@ try {
   await clipB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligada", exact: true }).click();
 
   // A new name for the Notebook reaches the Desktop: the sessions start again and greet with it.
-  assert.equal(await b.page.evaluate(() => window.api.renameComputer("Notebook pessoal").then((view) => view.me.name)), "Notebook pessoal");
-  await until(a.page, () => window.api.getSyncView().then((view) => view.peers.some((peer) => peer.name === "Notebook pessoal" && peer.online)), 20000);
+  assert.equal(await b.page.evaluate(() => window.api.renameComputer("Portátil").then((view) => view.me.name)), "Portátil");
+  await until(a.page, () => window.api.getSyncView().then((view) => view.peers.some((peer) => peer.name === "Portátil" && peer.online)), 20000);
 
   // Unpairing on one side removes the pairing on both.
   await openSettings(a.page, "Sincronização");
-  await syncA.locator(".sync-row").filter({ hasText: "Notebook pessoal" }).getByRole("button", { name: "Desfazer pareamento" }).click();
+  await syncA.locator(".sync-row").filter({ hasText: "Portátil" }).getByRole("button", { name: "Desfazer pareamento" }).click();
   await openSettings(b.page, "Sincronização");
   await syncB.getByText("Nenhum computador pareado.").waitFor({ timeout: 15000 });
   await syncA.getByText("Nenhum computador pareado.").waitFor();

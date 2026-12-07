@@ -80,15 +80,15 @@ test("a gap between screens holds the cursor on the nearest screen", () => {
 test("following the screens: the computer every screen shows, never when one still shows this computer", () => {
   const peers = [
     { id: "nb", name: "Notebook", online: true, accepts: true },
-    { id: "work", name: "Latitude", online: true, accepts: true },
+    { id: "work", name: "Trabalho", online: true, accepts: true },
   ];
   assert.equal(followTarget(["Notebook", "Notebook", undefined], "Desktop", peers), "nb");
   // A confirmed input with no name might be this computer: nothing follows.
   assert.equal(followTarget(["Notebook", "Notebook", null], "Desktop", peers), null);
   assert.equal(followTarget(["Notebook", "Desktop"], "Desktop", peers), null);
   assert.equal(followTarget([undefined, undefined], "Desktop", peers), null);
-  assert.equal(followTarget(["Notebook", "Latitude"], "Desktop", peers), null);
-  assert.equal(followTarget(["Notebook", "Notebook", "Latitude"], "Desktop", peers), "nb");
+  assert.equal(followTarget(["Notebook", "Trabalho"], "Desktop", peers), null);
+  assert.equal(followTarget(["Notebook", "Notebook", "Trabalho"], "Desktop", peers), "nb");
   assert.equal(followTarget(["Notebook"], "Desktop", [{ ...peers[0]!, accepts: false }]), null);
   assert.deepEqual(entryPoint(notebook, { kind: "follow" }), { x: 960, y: 540 });
   assert.equal(backSide({ kind: "follow" }), null);
