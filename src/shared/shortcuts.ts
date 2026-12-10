@@ -1,12 +1,13 @@
 // Global shortcuts as Electron accelerators ("Ctrl+Alt+Shift+0"). A combination needs Ctrl, Alt or the Windows key,
 // so it never takes over plain typing; F13 to F24 may stand alone, since no keyboard types with them.
 
-export const appShortcutActions = ["quick", "open", "awake", "home", "coffee"] as const;
+export const appShortcutActions = ["quick", "open", "awake", "home", "input", "coffee"] as const;
 export type AppShortcutAction = (typeof appShortcutActions)[number];
 export type AppShortcuts = Record<AppShortcutAction, string | null>;
 // Bringing the screens home works blind, when no screen shows this computer: it comes with a combination ready. So
-// does Coffee break ("Hora do Café"), which hides everything about Keep awake and is the only way to show it again.
-export const defaultAppShortcuts: AppShortcuts = { quick: "Ctrl+Alt+Shift+0", open: null, awake: null, home: "Ctrl+Alt+Shift+Home", coffee: "Ctrl+Alt+Shift+C" };
+// do the keyboard-and-mouse-only return (Input), the neighbour of Home, and Coffee break ("Hora do Café"), which
+// hides everything about Keep awake and is the only way to show it again.
+export const defaultAppShortcuts: AppShortcuts = { quick: "Ctrl+Alt+Shift+0", open: null, awake: null, home: "Ctrl+Alt+Shift+Home", input: "Ctrl+Alt+Shift+End", coffee: "Ctrl+Alt+Shift+C" };
 
 /** Default combinations the owner never chose that a profile already uses: the profile keeps it, the action goes
  * without (a new action must not take a combination away from a profile saved before it existed). */

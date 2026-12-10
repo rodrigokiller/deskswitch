@@ -28,7 +28,7 @@ test("a key press turns into a combination by the physical key, whatever the lay
 test("every action has a default that is a stored spelling or none", () => {
   assert.deepEqual(Object.keys(defaultAppShortcuts).sort(), [...appShortcutActions].sort());
   for (const accelerator of Object.values(defaultAppShortcuts)) if (accelerator) assert.equal(normalizeShortcut(accelerator), accelerator);
-  assert.equal(new Set(Object.values(defaultAppShortcuts).filter(Boolean)).size, 3);
+  assert.equal(new Set(Object.values(defaultAppShortcuts).filter(Boolean)).size, 4);
 });
 
 test("a default nobody chose gives way to a profile that already had the combination", () => {

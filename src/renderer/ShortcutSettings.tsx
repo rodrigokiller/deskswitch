@@ -19,6 +19,7 @@ const actionLabels = (text: Messages): Record<AppShortcutAction, string> => ({
   open: text.shortcutOpen,
   awake: text.shortcutAwake,
   home: text.shortcutHome,
+  input: text.shortcutInput,
   coffee: text.shortcutCoffee,
 });
 

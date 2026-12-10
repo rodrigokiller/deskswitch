@@ -527,6 +527,8 @@ async function start() {
     open: showMain,
     awake: () => void setAwake(liveManual(awake.view().settings.manual, Date.now()).mode === "off" ? { mode: "on" } : { mode: "off" }, false),
     home: () => bringHome(),
+    // Keyboard and mouse only: the same return as Home for input, without bringing the screens back.
+    input: () => input?.home(),
     // Coffee break: hides or shows everything about Keep awake on this computer. What is set keeps working.
     coffee: () => void awake.update({ hidden: !awake.view().settings.hidden }).catch(() => {}),
   };
