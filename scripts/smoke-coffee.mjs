@@ -45,7 +45,8 @@ export async function testCoffee(page, shot) {
   await openSettings(page, "Atalhos");
   await shortcuts.getByRole("button", { name: "Hora do Café: Ctrl+Alt+Shift+C" }).waitFor();
   assert.equal(await shortcuts.getByText("Esconde e mostra").count(), 0);
-  assert.equal(await shortcuts.locator(".pref").count(), 5);
+  // The app's five actions that are left (Keep awake's own is out) and the one profile that sets a monitor.
+  assert.equal(await shortcuts.locator(".pref").count(), 6);
   await shortcuts.getByRole("searchbox", { name: "Buscar atalho" }).fill("acordado");
   await shortcuts.getByText("Nenhum atalho com “acordado”.").waitFor();
   await shortcuts.getByRole("searchbox", { name: "Buscar atalho" }).fill("");
