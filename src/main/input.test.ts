@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { InputService, type CaptureSystem, type InjectSystem, type InputPeer } from "./input";
 import type { CaptureEvent } from "./inputWorker";
-import type { KeyStroke, MouseButton, Point, ScreenRect } from "../shared/input";
+import { crossing, type KeyStroke, type MouseButton, type Point, type Portal, type ScreenRect } from "../shared/input";
 
 const desk: ScreenRect[] = [{ id: "asus", x: 0, y: 0, width: 2560, height: 1440 }];
 const laptop: ScreenRect[] = [{ id: "panel", x: 0, y: 0, width: 1920, height: 1080 }];
@@ -39,8 +39,9 @@ class TestInject implements InjectSystem {
   secure = false;
   /** Windows takes the moves but the cursor stays where it is (an administrator's window in front, a confined cursor). */
   stuck = false;
+  constructor(private readonly layout: ScreenRect[] = laptop) {}
   screens() {
-    return laptop;
+    return this.layout;
   }
   cursor() {
     return this.secure ? null : this.at;
@@ -57,11 +58,23 @@ class TestInject implements InjectSystem {
   }
 }
 
+/** One computer's screens, the ones that show the other computer, and the ids of the ones that show itself. */
+interface Room {
+  screens: ScreenRect[];
+  portals?: Portal[];
+  mine?: string[];
+}
 // A desktop and a notebook, wired by memory as a Sync session would. The notebook sits to the right of the desktop.
-async function pair(notebookMode: "receive" | "off" = "receive", pace: { beatMs?: number; deadMs?: number } = {}) {
+async function pair(
+  notebookMode: "receive" | "off" = "receive",
+  pace: { beatMs?: number; deadMs?: number } = {},
+  rooms: { desktop: Room; notebook: Room } = { desktop: { screens: desk }, notebook: { screens: laptop } },
+) {
   const folders = await Promise.all([mkdtemp(join(tmpdir(), "ds-input-a-")), mkdtemp(join(tmpdir(), "ds-input-b-"))]);
   const capture = new TestCapture();
-  const inject = new TestInject();
+  const inject = new TestInject(rooms.notebook.screens);
+  // The other way round: the notebook's own mouse, and what is played on the desktop.
+  const far = { capture: new TestCapture(), inject: new TestInject(rooms.desktop.screens) };
   const homeCalls: number[] = [];
   const shutOuts: string[] = [];
   let online = true;
@@ -81,7 +94,7 @@ async function pair(notebookMode: "receive" | "off" = "receive", pace: { beatMs?
       queueMicrotask(() => (self === "desktop" ? notebook : desktop).message(self === "desktop" ? "pc" : "nb", message));
       return true;
     },
-    screens: () => ({ screens: self === "desktop" ? desk : laptop, portals: [] }),
+    screens: () => ({ screens: rooms[self].screens, portals: rooms[self].portals ?? [], mine: rooms[self].mine ?? [] }),
     follow: () => null,
     homeAccelerator: () => "Ctrl+Alt+Shift+Home",
     bringHome: () => void homeCalls.push(Date.now()),
@@ -91,8 +104,8 @@ async function pair(notebookMode: "receive" | "off" = "receive", pace: { beatMs?
     publish: () => {},
   });
   // A computer on a protected screen is tried again after 150 ms here, not 2 s.
-  desktop = new InputService(folders[0]!, capture, new TestInject(), hooks("desktop"), { retryMs: 150, ...pace });
-  notebook = new InputService(folders[1]!, new TestCapture(), inject, hooks("notebook"), pace);
+  desktop = new InputService(folders[0]!, capture, far.inject, hooks("desktop"), { retryMs: 150, ...pace });
+  notebook = new InputService(folders[1]!, far.capture, inject, hooks("notebook"), pace);
   await desktop.start();
   await notebook.start();
   await desktop.update({ mode: "both", neighbors: { nb: "right" } });
@@ -104,6 +117,7 @@ async function pair(notebookMode: "receive" | "off" = "receive", pace: { beatMs?
     notebook,
     capture,
     inject,
+    far,
     homeCalls,
     shutOuts,
     line,
@@ -419,4 +433,94 @@ test("the cursor is not handed back while a button is held on the computer that 
   assert.equal(notebook.view().state.role, "idle");
   assert.deepEqual(inject.buttons, ["left:down", "left:up"]);
   await cleanup();
+});
+
+// The owner's desk: the VG248 above the ASUS and the Iiyama to its right show the desktop; the ASUS shows the notebook,
+// which has a virtual screen nobody sees to the right of it.
+const asus: ScreenRect = { id: "asus", physical: "AUS:VG279", x: 0, y: 0, width: 1920, height: 1080 };
+const vg248: ScreenRect = { id: "vg248", physical: "AUS:VG248", x: 0, y: -1080, width: 1920, height: 1080 };
+const iiyama: ScreenRect = { id: "iiyama", physical: "IVM:PL27", x: 1920, y: 0, width: 1920, height: 1080 };
+const asusThere: ScreenRect = { id: "nb-asus", physical: "AUS:VG279", x: 0, y: 0, width: 1920, height: 1080 };
+const virtual: ScreenRect = { id: "nb-virtual", x: 1920, y: 0, width: 1920, height: 1080 };
+const shared = (notebookMine: string[] = []) => ({
+  desktop: { screens: [vg248, asus, iiyama], portals: [{ screen: asus, peer: "nb" }], mine: ["vg248", "iiyama"] },
+  notebook: { screens: [asusThere, virtual], mine: notebookMine },
+});
+
+test("from a monitor both see, the cursor comes back by any edge with a screen of the computer in use beyond it", async () => {
+  const rooms = shared();
+  const { desktop, notebook, capture, inject, cleanup } = await pair("receive", {}, rooms);
+  // From the Iiyama into the ASUS, by its right edge.
+  capture.emit({ k: "cross", crossing: crossing(rooms.desktop.screens, rooms.desktop.portals, [], { x: 1925, y: 500 }, { x: 1915, y: 500 })! });
+  await settle();
+  assert.equal(desktop.view().state.role, "sending");
+  assert.equal(notebook.view().state.role, "receiving");
+  assert.deepEqual(inject.at, { x: 1915, y: 500 });
+  // Up, where the VG248 stands on the desk: not the edge it came in by, and it goes back all the same, above that spot.
+  capture.emit({ k: "delta", dx: 0, dy: -700 });
+  await settle();
+  assert.equal(desktop.view().state.role, "idle");
+  assert.equal(notebook.view().state.role, "idle");
+  assert.deepEqual(capture.stops.at(-1), { x: 1915, y: -6 });
+  assert.deepEqual([desktop.view().diary[0]!.end, notebook.view().diary[0]!.end], ["returned", "edge"]);
+  // From the VG248 down into the ASUS, then right: the Iiyama, not the notebook's virtual screen.
+  capture.emit({ k: "cross", crossing: crossing(rooms.desktop.screens, rooms.desktop.portals, [], { x: 800, y: -5 }, { x: 800, y: 5 })! });
+  await settle();
+  assert.deepEqual(inject.at, { x: 800, y: 5 });
+  capture.emit({ k: "delta", dx: 1300, dy: 300 });
+  await settle();
+  assert.equal(notebook.view().state.role, "idle");
+  assert.deepEqual(capture.stops.at(-1), { x: 1925, y: 305 });
+  // Down, where the desktop has nothing: the cursor stays on the notebook.
+  capture.emit({ k: "cross", crossing: crossing(rooms.desktop.screens, rooms.desktop.portals, [], { x: 800, y: -5 }, { x: 800, y: 5 })! });
+  await settle();
+  capture.emit({ k: "delta", dx: 0, dy: 3000 });
+  await settle();
+  assert.equal(notebook.view().state.role, "receiving");
+  assert.deepEqual(inject.at, { x: 800, y: 1079 });
+  await cleanup();
+});
+
+test("the notebook in use comes in beside the monitor it left, and stepping onto that monitor gives the cursor back on it", async () => {
+  // Both computers say the ASUS shows the notebook.
+  const rooms = shared(["nb-asus"]);
+  const { desktop, notebook, far, cleanup } = await pair("receive", {}, rooms);
+  await notebook.update({ mode: "both", neighbors: { pc: "top" } });
+  const up = () => far.capture.emit({ k: "cross", crossing: crossing(rooms.notebook.screens, [], [{ peer: "pc", side: "top" }], { x: 600, y: 2 }, { x: 600, y: -9 })! });
+  up();
+  await settle();
+  assert.equal(notebook.view().state.role, "sending");
+  assert.equal(desktop.view().state.role, "receiving");
+  // On the VG248, right above the spot it left: not at the bottom of the ASUS, which shows the notebook.
+  assert.deepEqual(far.inject.at, { x: 600, y: -1 });
+  far.capture.emit({ k: "delta", dx: 30, dy: -200 });
+  await settle();
+  assert.deepEqual(far.inject.at, { x: 630, y: -201 });
+  // Dragging down toward the ASUS: the cursor waits at the edge of the VG248 with the button still down.
+  far.capture.emit({ k: "button", button: "left", down: true });
+  far.capture.emit({ k: "delta", dx: 0, dy: 400 });
+  await settle();
+  assert.equal(desktop.view().state.role, "receiving");
+  assert.deepEqual(far.inject.at, { x: 630, y: -1 });
+  assert.deepEqual(far.inject.buttons, ["left:down"]);
+  far.capture.emit({ k: "button", button: "left", down: false });
+  // Back down onto the ASUS: the cursor is the notebook's there, at the same place.
+  far.capture.emit({ k: "delta", dx: -20, dy: 40 });
+  await settle();
+  assert.equal(notebook.view().state.role, "idle");
+  assert.equal(desktop.view().state.role, "idle");
+  assert.deepEqual(far.capture.stops.at(-1), { x: 610, y: 39 });
+  await cleanup();
+
+  // A notebook that does not know it is on the ASUS: the desktop keeps the cursor, as before.
+  const second = await pair("receive", {}, shared());
+  await second.notebook.update({ mode: "both", neighbors: { pc: "top" } });
+  second.far.capture.emit({ k: "cross", crossing: crossing(rooms.notebook.screens, [], [{ peer: "pc", side: "top" }], { x: 600, y: 2 }, { x: 600, y: -9 })! });
+  await settle();
+  assert.deepEqual(second.far.inject.at, { x: 600, y: -1 });
+  second.far.capture.emit({ k: "delta", dx: 10, dy: 40 });
+  await settle();
+  assert.equal(second.desktop.view().state.role, "receiving");
+  assert.deepEqual(second.far.inject.at, { x: 610, y: 39 });
+  await second.cleanup();
 });

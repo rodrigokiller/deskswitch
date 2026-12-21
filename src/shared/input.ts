@@ -10,6 +10,9 @@ import type { Bounds } from "./monitor";
 // - past a side: the owner places a paired computer beyond one side of this computer's screens;
 // - following the screens: when no screen shows this computer any more, keyboard and mouse go where the screens are.
 // Only paired computers, never by default; Ctrl+Alt+Shift+Home brings everything back.
+// A monitor both computers see is where their two layouts meet: each knows which of its own screens sit around it. So
+// the cursor leaves such a monitor by any edge that has a screen of the other computer beyond it, at that very spot,
+// and never stays on a monitor that shows the other computer.
 
 export type Side = "left" | "right" | "top" | "bottom";
 export const sides: readonly Side[] = ["left", "right", "top", "bottom"];
@@ -78,8 +81,10 @@ export interface Portal {
 }
 /** How the cursor enters the receiving computer. */
 export type Entry =
-  /** Through the edge facing the sending computer, at this share of that edge. */
-  | { kind: "side"; side: Side; ratio: number }
+  /** Through the edge facing the sending computer, at this share of that edge. `beside` names the monitor the cursor
+   * was on when it pushed past its edge, and where along that edge: a computer that also sees that monitor puts the
+   * cursor on its own screen right beyond the same edge, when it has one there. */
+  | { kind: "side"; side: Side; ratio: number; beside?: { physical: string; ratio: number } }
   /** On the same physical monitor, at the same place; through `side` when that monitor is not in its layout. */
   | { kind: "screen"; side: Side; ratio: number; physical: string; rx: number; ry: number }
   /** Following the screens: at the middle of its main screen, with no way back by an edge. */
@@ -90,6 +95,32 @@ export interface Crossing {
   /** Where this computer's cursor waits, inside a screen that shows this computer. */
   park: Point;
 }
+/**
+ * An edge of a monitor that shows the receiving computer, with a screen of the sending computer's own right beyond it
+ * on the desk: between these shares of that edge, the cursor goes back there. Both computers see that monitor, so the
+ * sending one knows what sits around it and says so when the session starts.
+ */
+export interface Exit {
+  physical: string;
+  side: Side;
+  from: number;
+  to: number;
+}
+/** What the session's two computers know of the desk beyond the receiving one's own layout. */
+export interface Ways {
+  /** Edges that lead back to the sending computer, as it told them. */
+  exits?: Exit[];
+  /** Screens of the receiving computer that show the sending one: the cursor belongs to that computer there. */
+  theirs?: ScreenRect[];
+}
+/** How the receiving computer gives the cursor back. `edge`: past that edge of a monitor both see (an Exit). `onto`: it
+ * stepped onto a monitor that shows the sending computer, at this share of its width and height. */
+export type Leave = {
+  ratio: number;
+  screen?: true;
+  edge?: { physical: string; side: Side };
+  onto?: { physical: string; rx: number; ry: number };
+};
 
 const inside = (rect: Bounds, point: Point) => point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height;
 export const screenAt = <Rect extends Bounds>(screens: Rect[], point: Point) => screens.find((rect) => inside(rect, point));
@@ -153,18 +184,67 @@ export function crossing(screens: ScreenRect[], portals: Portal[], neighbors: { 
   });
   for (const side of pushed) {
     const neighbor = neighbors.find((item) => item.side === side);
-    if (neighbor) return { peer: neighbor.peer, entry: { kind: "side", side: opposite(side), ratio: ratioAlong(desktopBounds(screens), side, at) }, park: at };
+    if (!neighbor) continue;
+    const here = screenAt(screens, at);
+    const beside = here?.physical ? { beside: { physical: here.physical, ratio: ratioAlong(here, side, at) } } : {};
+    return { peer: neighbor.peer, entry: { kind: "side", side: opposite(side), ratio: ratioAlong(desktopBounds(screens), side, at), ...beside }, park: at };
   }
   return null;
 }
+/** The screens that show no paired computer. */
+const ownScreens = (screens: ScreenRect[], portals: Portal[]) => screens.filter((screen) => !portals.some((portal) => portal.screen.id === screen.id));
 /** The screens that show this computer (or nobody known): the cursor may stay there. */
 export function homeScreens(screens: ScreenRect[], portals: Portal[]) {
-  const home = screens.filter((screen) => !portals.some((portal) => portal.screen.id === screen.id));
+  const home = ownScreens(screens, portals);
   return home.length ? home : screens;
 }
+/** The point this far past an edge of a screen, at this share of that edge. */
+function beyondEdge(rect: Bounds, side: Side, ratio: number, distance: number): Point {
+  const across = (start: number, size: number) => Math.round(start + ratio * (size - 1));
+  return side === "left"
+    ? { x: rect.x - distance, y: across(rect.y, rect.height) }
+    : side === "right"
+      ? { x: rect.x + rect.width - 1 + distance, y: across(rect.y, rect.height) }
+      : side === "top"
+        ? { x: across(rect.x, rect.width), y: rect.y - distance }
+        : { x: across(rect.x, rect.width), y: rect.y + rect.height - 1 + distance };
+}
+const pastEdge = (rect: Bounds, side: Side, point: Point) =>
+  side === "left" ? point.x < rect.x : side === "right" ? point.x >= rect.x + rect.width : side === "top" ? point.y < rect.y : point.y >= rect.y + rect.height;
 
-/** Where the cursor appears on the receiving computer. */
-export function entryPoint(screens: ScreenRect[], entry: Entry): Point {
+/**
+ * The edges of the monitors that show `peer` with a screen of this computer's own right beyond them, in this computer's
+ * layout: the ways back from that computer, whatever edge the cursor went in by.
+ */
+export function exits(screens: ScreenRect[], portals: Portal[], peer: string): Exit[] {
+  const own = ownScreens(screens, portals);
+  const found: Exit[] = [];
+  for (const portal of portals) {
+    const { screen } = portal;
+    if (portal.peer !== peer || !screen.physical) continue;
+    for (const side of sides) {
+      const flat = side === "top" || side === "bottom";
+      const boundary = side === "left" ? screen.x : side === "right" ? screen.x + screen.width : side === "top" ? screen.y : screen.y + screen.height;
+      const start = flat ? screen.x : screen.y;
+      const size = flat ? screen.width : screen.height;
+      for (const other of own) {
+        const facing = side === "left" ? other.x + other.width : side === "right" ? other.x : side === "top" ? other.y + other.height : other.y;
+        if (facing !== boundary) continue;
+        const low = Math.max(start, flat ? other.x : other.y);
+        const high = Math.min(start + size, flat ? other.x + other.width : other.y + other.height);
+        const span = Math.max(size - 1, 1);
+        if (low < high) found.push({ physical: screen.physical, side, from: (low - start) / span, to: Math.min((high - 1 - start) / span, 1) });
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * Where the cursor appears on the receiving computer. `home` are its screens that show no other computer: a cursor that
+ * comes in by a side lands on one of them, never on a monitor that shows somebody else, where nobody would see it.
+ */
+export function entryPoint(screens: ScreenRect[], entry: Entry, home: ScreenRect[] = screens): Point {
   if (!screens.length) return { x: 0, y: 0 };
   if (entry.kind === "follow") {
     const main = screenAt(screens, { x: 0, y: 0 }) ?? screens[0]!;
@@ -174,7 +254,16 @@ export function entryPoint(screens: ScreenRect[], entry: Entry): Point {
     const same = screens.find((screen) => screen.physical === entry.physical);
     if (same) return clampToDesktop([same], { x: Math.round(same.x + entry.rx * same.width), y: Math.round(same.y + entry.ry * same.height) });
   }
-  const bounds = desktopBounds(screens);
+  const land = home.length ? home : screens;
+  if (entry.kind === "side" && entry.beside) {
+    // The cursor left a monitor this computer sees too, past the edge opposite to the one it comes in by: this
+    // computer's screen right beyond that edge is where it goes on the desk.
+    const { physical, ratio } = entry.beside;
+    const shared = screens.find((screen) => screen.physical === physical);
+    const beyond = shared ? beyondEdge(shared, opposite(entry.side), ratio, 1) : null;
+    if (beyond && screenAt(land, beyond)) return beyond;
+  }
+  const bounds = desktopBounds(land);
   const along = (start: number, size: number) => Math.round(start + entry.ratio * (size - 1));
   const point =
     entry.side === "left"
@@ -184,11 +273,13 @@ export function entryPoint(screens: ScreenRect[], entry: Entry): Point {
         : entry.side === "top"
           ? { x: along(bounds.x, bounds.width), y: bounds.y }
           : { x: along(bounds.x, bounds.width), y: bounds.y + bounds.height - 1 };
-  return clampToDesktop(screens, point);
+  return clampToDesktop(land, point);
 }
 
 /** The edge the receiving computer gives the cursor back through, if any. */
 export const backSide = (entry: Entry): Side | null => (entry.kind === "follow" ? null : entry.side);
+/** The two computers may show the same monitor at different sizes: a share of an edge is off by a pixel or two. */
+const exitSlack = 0.002;
 
 /**
  * A move on the receiving computer: where its cursor goes, or that it went back past the edge it came through.
@@ -196,19 +287,32 @@ export const backSide = (entry: Entry): Side | null => (entry.kind === "follow" 
  *   entered by gives the cursor back at once, whatever this computer has beyond that edge: on the desk, the sending
  *   computer has a screen of its own there (the cursor came from it). `screen` says the ratio is along that screen.
  * - Otherwise going back takes a move toward that edge from a screen with no other screen beyond it in that direction.
+ * - `ways.exits`: the other edges of the monitors both see where the sending computer has a screen of its own beyond.
+ *   Past one of them the cursor goes back there too, at that spot, whatever edge it came in by and whatever this
+ *   computer has beyond: two monitors do not stand in the same place on the desk, and the computer in use arranged its.
+ * - `ways.theirs`: stepping onto a monitor that shows the sending computer gives the cursor back on that monitor.
  */
-export function remoteMove(screens: ScreenRect[], from: Point, dx: number, dy: number, back: Side | null, entered: Bounds | null = null): { to: Point } | { leave: { ratio: number; screen?: true } } {
+export function remoteMove(screens: ScreenRect[], from: Point, dx: number, dy: number, back: Side | null, entered: Bounds | null = null, ways: Ways = {}): { to: Point } | { leave: Leave } {
   const wanted = { x: from.x + dx, y: from.y + dy };
-  if (back && entered && inside(entered, from)) {
-    const past = back === "left" ? wanted.x < entered.x : back === "right" ? wanted.x >= entered.x + entered.width : back === "top" ? wanted.y < entered.y : wanted.y >= entered.y + entered.height;
-    if (past) return { leave: { ratio: ratioAlong(entered, back, clampToDesktop([entered], wanted)), screen: true } };
+  const here = screenAt(screens, from);
+  if (here?.physical)
+    for (const exit of ways.exits ?? []) {
+      if (exit.physical !== here.physical || !pastEdge(here, exit.side, wanted)) continue;
+      const ratio = ratioAlong(here, exit.side, clampToDesktop([here], wanted));
+      if (ratio >= exit.from - exitSlack && ratio <= exit.to + exitSlack) return { leave: { ratio, edge: { physical: here.physical, side: exit.side } } };
+    }
+  if (back && entered && inside(entered, from) && pastEdge(entered, back, wanted)) return { leave: { ratio: ratioAlong(entered, back, clampToDesktop([entered], wanted)), screen: true } };
+  const next = screenAt(screens, wanted);
+  if (next?.physical && ways.theirs?.some((screen) => screen.id === next.id)) {
+    // For a sending computer that knows nothing of `onto`: the share along the edge it would have come back by.
+    const ratio = back ? ratioAlong(desktopBounds(screens), back, clampToDesktop(here ? [here] : screens, wanted)) : 0.5;
+    return { leave: { ratio, onto: { physical: next.physical, rx: (wanted.x - next.x) / next.width, ry: (wanted.y - next.y) / next.height } } };
   }
-  if (screenAt(screens, wanted)) return { to: wanted };
+  if (next) return { to: wanted };
   if (back) {
     const horizontal = back === "left" || back === "right";
     const toward = back === "left" ? dx < 0 : back === "right" ? dx > 0 : back === "top" ? dy < 0 : dy > 0;
     const along = horizontal ? { x: from.x + dx, y: from.y } : { x: from.x, y: from.y + dy };
-    const here = screenAt(screens, from);
     if (toward && here && !screenAt(screens, along) && !screenBeyond(screens, here, from, back)) return { leave: { ratio: ratioAlong(desktopBounds(screens), back, clampToDesktop([here], along)) } };
   }
   return { to: clampToDesktop(screens, wanted) };
@@ -232,16 +336,7 @@ export function returnPoint(screens: ScreenRect[], portals: Portal[], crossed: C
     const { physical, side } = crossed.entry;
     const shared = screens.find((screen) => screen.physical === physical);
     if (!shared) return crossed.park;
-    const across = (start: number, size: number) => Math.round(start + ratio * (size - 1));
-    const point =
-      side === "left"
-        ? { x: shared.x - returnInset, y: across(shared.y, shared.height) }
-        : side === "right"
-          ? { x: shared.x + shared.width - 1 + returnInset, y: across(shared.y, shared.height) }
-          : side === "top"
-            ? { x: across(shared.x, shared.width), y: shared.y - returnInset }
-            : { x: across(shared.x, shared.width), y: shared.y + shared.height - 1 + returnInset };
-    return clampToDesktop(homeScreens(screens, portals), point);
+    return clampToDesktop(homeScreens(screens, portals), beyondEdge(shared, side, ratio, returnInset));
   }
   if (crossed.entry.kind !== "side") return crossed.park;
   const home = homeScreens(screens, portals);
@@ -257,6 +352,23 @@ export function returnPoint(screens: ScreenRect[], portals: Portal[], crossed: C
           ? { x: along(bounds.x, bounds.width), y: bounds.y }
           : { x: along(bounds.x, bounds.width), y: bounds.y + bounds.height - 1 };
   return clampToDesktop(home, point);
+}
+/**
+ * Where this computer's cursor comes back when the other one names the place: beside an edge of a monitor both see, or
+ * on a monitor that shows this computer. Null when this computer has no screen of its own there, and the cursor comes
+ * back as it would without that word.
+ */
+export function namedReturn(screens: ScreenRect[], portals: Portal[], leave: Leave): Point | null {
+  const own = ownScreens(screens, portals);
+  if (leave.onto) {
+    const { physical, rx, ry } = leave.onto;
+    const screen = own.find((item) => item.physical === physical);
+    return screen ? clampToDesktop([screen], { x: Math.round(screen.x + rx * screen.width), y: Math.round(screen.y + ry * screen.height) }) : null;
+  }
+  if (!leave.edge || !own.length) return null;
+  const { physical, side } = leave.edge;
+  const shared = screens.find((screen) => screen.physical === physical);
+  return shared ? clampToDesktop(own, beyondEdge(shared, side, leave.ratio, returnInset)) : null;
 }
 
 /**
@@ -306,13 +418,15 @@ export interface KeyStroke {
   extended: boolean;
 }
 export type InputMessage =
-  | { t: "input-enter"; sid: string; entry: Entry }
+  /** `exits`: the ways back around the monitors both computers see. `mine`: the monitors that show the sending computer
+   * now, by their physical key. An earlier version sends neither and ignores both. */
+  | { t: "input-enter"; sid: string; entry: Entry; exits?: Exit[]; mine?: string[] }
   | { t: "input-entered"; sid: string; ok: boolean; secure?: true }
   | { t: "input-move"; sid: string; dx: number; dy: number }
   | { t: "input-button"; sid: string; button: MouseButton; down: boolean }
   | { t: "input-wheel"; sid: string; delta: number; horizontal: boolean }
   | { t: "input-key"; sid: string; key: KeyStroke; down: boolean }
-  | { t: "input-leave"; sid: string; ratio: number; screen?: true; secure?: true }
+  | ({ t: "input-leave"; sid: string; secure?: true } & Leave)
   | { t: "input-release"; sid: string }
   /** A sign of life within a session (from 0.38.0): sent every second by the computer in use and answered by the other. */
   | { t: "input-beat"; sid: string };
@@ -321,15 +435,45 @@ const sid = (value: unknown) => typeof value === "string" && /^[\w-]{1,40}$/.tes
 const finite = (value: unknown, limit: number): value is number => typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= limit;
 const share = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
 const isSide = (value: unknown): value is Side => (sides as readonly unknown[]).includes(value);
+const monitorKey = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 96;
+const record = (value: unknown): Record<string, unknown> | null => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
 function entry(value: unknown): Entry | null {
-  if (!value || typeof value !== "object") return null;
-  const item = value as Record<string, unknown>;
+  const item = record(value);
+  if (!item) return null;
   if (item.kind === "follow") return { kind: "follow" };
   if (!isSide(item.side) || !share(item.ratio)) return null;
-  if (item.kind === "side") return { kind: "side", side: item.side, ratio: item.ratio };
-  if (item.kind === "screen" && typeof item.physical === "string" && item.physical.length > 0 && item.physical.length <= 96 && share(item.rx) && share(item.ry))
+  if (item.kind === "side") {
+    const beside = record(item.beside);
+    return {
+      kind: "side",
+      side: item.side,
+      ratio: item.ratio,
+      ...(beside && monitorKey(beside.physical) && share(beside.ratio) ? { beside: { physical: panelKey(beside.physical), ratio: beside.ratio } } : {}),
+    };
+  }
+  if (item.kind === "screen" && monitorKey(item.physical) && share(item.rx) && share(item.ry))
     return { kind: "screen", side: item.side, ratio: item.ratio, physical: panelKey(item.physical), rx: item.rx, ry: item.ry };
   return null;
+}
+// What a session says beyond its entry is taken piece by piece: a piece out of shape is left out and the session goes on
+// as it would between two computers that never said it.
+const listLimit = 64;
+function exitList(value: unknown): Exit[] {
+  if (!Array.isArray(value) || value.length > listLimit) return [];
+  return value.flatMap((raw): Exit[] => {
+    const item = record(raw);
+    return item && monitorKey(item.physical) && isSide(item.side) && share(item.from) && share(item.to) && item.from <= item.to
+      ? [{ physical: panelKey(item.physical), side: item.side, from: item.from, to: item.to }]
+      : [];
+  });
+}
+const keyList = (value: unknown): string[] => (Array.isArray(value) && value.length <= listLimit ? value.filter(monitorKey).map(panelKey) : []);
+function leavePlace(item: Record<string, unknown>): Pick<Leave, "edge" | "onto"> {
+  const edge = record(item.edge);
+  if (edge && monitorKey(edge.physical) && isSide(edge.side)) return { edge: { physical: panelKey(edge.physical), side: edge.side } };
+  const onto = record(item.onto);
+  if (onto && monitorKey(onto.physical) && share(onto.rx) && share(onto.ry)) return { onto: { physical: panelKey(onto.physical), rx: onto.rx, ry: onto.ry } };
+  return {};
 }
 /** A message from a paired computer, kept only when every field is in shape. */
 export function inputMessage(value: unknown): InputMessage | null {
@@ -340,7 +484,10 @@ export function inputMessage(value: unknown): InputMessage | null {
   switch (item.t) {
     case "input-enter": {
       const parsed = entry(item.entry);
-      return parsed ? { t: "input-enter", sid: id, entry: parsed } : null;
+      if (!parsed) return null;
+      const ways = exitList(item.exits);
+      const mine = keyList(item.mine);
+      return { t: "input-enter", sid: id, entry: parsed, ...(ways.length ? { exits: ways } : {}), ...(mine.length ? { mine } : {}) };
     }
     case "input-entered":
       return typeof item.ok === "boolean" ? { t: "input-entered", sid: id, ok: item.ok, ...(!item.ok && item.secure === true ? { secure: true as const } : {}) } : null;
@@ -368,7 +515,7 @@ export function inputMessage(value: unknown): InputMessage | null {
     }
     case "input-leave":
       return share(item.ratio)
-        ? { t: "input-leave", sid: id, ratio: item.ratio, ...(item.screen === true ? { screen: true as const } : {}), ...(item.secure === true ? { secure: true as const } : {}) }
+        ? { t: "input-leave", sid: id, ratio: item.ratio, ...(item.screen === true ? { screen: true as const } : {}), ...(item.secure === true ? { secure: true as const } : {}), ...leavePlace(item) }
         : null;
     case "input-release":
       return { t: "input-release", sid: id };

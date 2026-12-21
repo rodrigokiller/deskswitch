@@ -7,15 +7,20 @@ import {
   clampToDesktop,
   crossing,
   entryPoint,
+  exits,
   followTarget,
   heldBefore,
+  homeScreens,
   inputMessage,
   inputSettings,
+  namedReturn,
   peerWay,
   matchesAccelerator,
   remoteMove,
   returnPoint,
   rivalsRunning,
+  screenAt,
+  type Leave,
   type Portal,
   type ScreenRect,
 } from "./input";
@@ -54,7 +59,8 @@ test("pushing past an outer edge reaches the computer placed on that side, and i
   assert.equal(crossing(desk, [], neighbors, { x: 4470, y: 600 }, { x: 4475, y: 600 }), null);
   const crossed = crossing(desk, [], neighbors, { x: 4479, y: 600 }, { x: 4484, y: 600 });
   assert.equal(crossed?.peer, "nb");
-  assert.deepEqual(crossed?.entry, { kind: "side", side: "left", ratio: (600 + 500) / 2559 });
+  // It also says which monitor the cursor was on, and where along that monitor's edge.
+  assert.deepEqual(crossed?.entry, { kind: "side", side: "left", ratio: (600 + 500) / 2559, beside: { physical: "IVM:PL27", ratio: (600 - 180) / 1079 } });
   // Pushing past the left edge goes nowhere: nobody sits there.
   assert.equal(crossing(desk, [], neighbors, { x: -1440, y: 0 }, { x: -1445, y: 0 }), null);
   // On the notebook the cursor appears on its left edge and returns when pushed past it.
@@ -201,6 +207,121 @@ test("leaving the shared monitor by the edge it was entered gives the cursor bac
   assert.deepEqual(inputMessage({ t: "input-leave", sid: "s1", ratio: 0.5, secure: 1 }), { t: "input-leave", sid: "s1", ratio: 0.5 });
   assert.deepEqual(inputMessage({ t: "input-entered", sid: "s1", ok: false, secure: true }), { t: "input-entered", sid: "s1", ok: false, secure: true });
   assert.deepEqual(inputMessage({ t: "input-entered", sid: "s1", ok: true, secure: true }), { t: "input-entered", sid: "s1", ok: true });
+});
+
+// The owner's desk with a fourth monitor: the VG248 stands above the ASUS and only the desktop is plugged into it. The
+// Samsung and the ASUS show the notebook; the Iiyama, on the right, shows the desktop too.
+const tall: ScreenRect = { id: "samsung", physical: "SAM:HNMX", x: -1440, y: -1300, width: 1440, height: 2560 };
+const middle: ScreenRect = { id: "asus", physical: "AUS:VG279", x: 0, y: 0, width: 1920, height: 1080 };
+const above: ScreenRect = { id: "vg248", physical: "AUS:VG248", x: 0, y: -1080, width: 1920, height: 1080 };
+const beside: ScreenRect = { id: "iiyama", physical: "IVM:PL27", x: 1920, y: 0, width: 1920, height: 1080 };
+const four = [tall, above, middle, beside];
+const shows: Portal[] = [
+  { screen: tall, peer: "nb" },
+  { screen: middle, peer: "nb" },
+];
+// The notebook has the same Samsung and ASUS, and a virtual screen nobody sees to the right of the ASUS.
+const tallThere: ScreenRect = { id: "nb-samsung", physical: "SAM:HNMX", x: 0, y: 0, width: 1440, height: 2560 };
+const middleThere: ScreenRect = { id: "nb-asus", physical: "AUS:VG279", x: 1440, y: 900, width: 1920, height: 1080 };
+const virtual: ScreenRect = { id: "nb-virtual", physical: "MTT:VDD", x: 3360, y: 900, width: 1920, height: 1080 };
+const there = [tallThere, middleThere, virtual];
+/** A move that gives the cursor back, and how. */
+function leaving(moved: ReturnType<typeof remoteMove>): Leave {
+  assert.ok("leave" in moved);
+  return moved.leave;
+}
+
+test("the cursor leaves a shared monitor by any edge that has a screen of the computer in use beyond it", () => {
+  const ways = exits(four, shows, "nb");
+  assert.deepEqual(ways, [
+    // Beside the Samsung, only where the VG248 stands: lower down the ASUS shows the notebook too.
+    { physical: "SAM:HNMX", side: "right", from: 220 / 2559, to: 1299 / 2559 },
+    { physical: "AUS:VG279", side: "right", from: 0, to: 1 },
+    { physical: "AUS:VG279", side: "top", from: 0, to: 1 },
+  ]);
+  assert.deepEqual(exits(four, shows, "other"), []);
+  // From the Iiyama into the ASUS, by its right edge.
+  const crossed = crossing(four, shows, [], { x: 1925, y: 500 }, { x: 1915, y: 500 })!;
+  assert.equal(backSide(crossed.entry), "right");
+  const at = entryPoint(there, crossed.entry);
+  assert.equal(screenAt(there, at)?.id, "nb-asus");
+  // Up, toward the VG248. Without the ways back the cursor stops at the top of the ASUS: the bug the owner met.
+  assert.deepEqual(remoteMove(there, at, 0, -2000, "right", middleThere), { to: { x: at.x, y: 900 } });
+  const up = leaving(remoteMove(there, at, 0, -2000, "right", middleThere, { exits: ways }));
+  assert.deepEqual<Leave>(up, { ratio: (at.x - 1440) / 1919, edge: { physical: "AUS:VG279", side: "top" } });
+  // The desktop puts its cursor on the VG248, right above the same spot of the ASUS.
+  assert.deepEqual(namedReturn(four, shows, up), { x: at.x - 1440, y: -6 });
+  // Right, toward the Iiyama, having come in from above: the notebook's virtual screen does not take the cursor.
+  assert.deepEqual(remoteMove(there, { x: 3355, y: 1400 }, 30, 0, "top", middleThere), { to: { x: 3385, y: 1400 } });
+  const right = leaving(remoteMove(there, { x: 3355, y: 1400 }, 30, 0, "top", middleThere, { exits: ways }));
+  assert.deepEqual<Leave>(right, { ratio: 500 / 1079, edge: { physical: "AUS:VG279", side: "right" } });
+  assert.deepEqual(namedReturn(four, shows, right), { x: 1925, y: 500 });
+  // From the Samsung, right goes to the VG248 where it stands beside it, and into the notebook's ASUS lower down.
+  const high = leaving(remoteMove(there, { x: 1435, y: 300 }, 30, 0, "right", middleThere, { exits: ways }));
+  assert.deepEqual<Leave>(high, { ratio: 300 / 2559, edge: { physical: "SAM:HNMX", side: "right" } });
+  assert.deepEqual(namedReturn(four, shows, high), { x: 5, y: -1000 });
+  assert.deepEqual(remoteMove(there, { x: 1435, y: 1500 }, 30, 0, "right", middleThere, { exits: ways }), { to: { x: 1465, y: 1500 } });
+  // Moves inside the monitor, and past an edge nobody stands beyond, are the notebook's own business.
+  assert.deepEqual(remoteMove(there, at, -100, 50, "right", middleThere, { exits: ways }), { to: { x: at.x - 100, y: at.y + 50 } });
+  assert.deepEqual(remoteMove(there, { x: 2000, y: 1900 }, 0, 500, "right", middleThere, { exits: ways }), { to: { x: 2000, y: 1979 } });
+  // A monitor the desktop no longer has, or one it does not keep for itself: back as without that word.
+  assert.equal(namedReturn([above, beside], [], { ratio: 0.5, edge: { physical: "AUS:VG279", side: "top" } }), null);
+  assert.equal(namedReturn(four, shows, { ratio: 0.5, onto: { physical: "AUS:VG279", rx: 0.5, ry: 0.5 } }), null);
+  assert.equal(namedReturn(four, shows, { ratio: 0.5 }), null);
+});
+
+test("a cursor that comes in by a side lands beside the monitor it left, never on one that shows the other computer", () => {
+  // The notebook in use, with the desktop placed above it: up from its ASUS.
+  const neighbors = [{ peer: "pc", side: "top" as const }];
+  const crossed = crossing(there, [], neighbors, { x: 2000, y: 902 }, { x: 2000, y: 890 })!;
+  assert.deepEqual(crossed.entry, { kind: "side", side: "bottom", ratio: 2000 / 5279, beside: { physical: "AUS:VG279", ratio: 560 / 1919 } });
+  const home = homeScreens(four, shows);
+  assert.deepEqual(
+    home.map((screen) => screen.id),
+    ["vg248", "iiyama"],
+  );
+  // On the desktop the VG248 stands right above that monitor: the cursor appears there, above the spot it left.
+  const at = entryPoint(four, crossed.entry, home);
+  assert.deepEqual(at, { x: 560, y: -1 });
+  // What happened before: it came in at the bottom of the ASUS, which shows the notebook, and crossed it unseen.
+  const plain = { kind: "side" as const, side: "bottom" as const, ratio: 2000 / 5279 };
+  assert.deepEqual(entryPoint(four, plain), { x: 560, y: 1079 });
+  // A notebook that does not say which monitor it left still puts the cursor on a screen that shows the desktop.
+  assert.equal(screenAt(home, entryPoint(four, plain, home))?.id, "iiyama");
+  // From a monitor the desktop has nothing above, the same.
+  const fromTall = crossing(there, [], neighbors, { x: 700, y: 2 }, { x: 700, y: -10 })!;
+  assert.equal(screenAt(home, entryPoint(four, fromTall.entry, home))?.id, "vg248");
+  // Back down from the VG248: the ASUS shows the notebook, so stepping onto it gives the cursor back on it.
+  assert.deepEqual(remoteMove(four, at, 0, 50, "bottom", null), { to: { x: 560, y: 49 } });
+  const down = leaving(remoteMove(four, at, 0, 50, "bottom", null, { theirs: [middle] }));
+  assert.deepEqual<Leave>(down, { ratio: 2000 / 5279, onto: { physical: "AUS:VG279", rx: 560 / 1920, ry: 49 / 1080 } });
+  assert.deepEqual(namedReturn(there, [], down), { x: 2000, y: 949 });
+  // Within the VG248, or onto the Iiyama, the cursor stays on the desktop.
+  assert.deepEqual(remoteMove(four, at, 30, -40, "bottom", null, { theirs: [middle] }), { to: { x: 590, y: -41 } });
+  assert.deepEqual(remoteMove(four, { x: 1900, y: 500 }, 40, 0, "bottom", null, { theirs: [tall] }), { to: { x: 1940, y: 500 } });
+});
+
+test("what a session says about the desk is checked piece by piece, and a piece out of shape is left out", () => {
+  const enter = { t: "input-enter", sid: "s1", entry: { kind: "side", side: "bottom", ratio: 0.4, beside: { physical: "AUS278F:R1LMQS012345", ratio: 0.3 } } };
+  // Keys from the product code are read as the monitor's key, as everywhere else.
+  assert.deepEqual(inputMessage(enter), { t: "input-enter", sid: "s1", entry: { kind: "side", side: "bottom", ratio: 0.4, beside: { physical: "AUS:R1LMQS012345", ratio: 0.3 } } });
+  assert.deepEqual(inputMessage({ ...enter, entry: { kind: "side", side: "bottom", ratio: 0.4, beside: { physical: "X", ratio: 3 } } }), {
+    t: "input-enter",
+    sid: "s1",
+    entry: { kind: "side", side: "bottom", ratio: 0.4 },
+  });
+  const said = inputMessage({
+    ...enter,
+    exits: [{ physical: "AUS:VG279", side: "top", from: 0, to: 1 }, { physical: "AUS:VG279", side: "up", from: 0, to: 1 }, { physical: "AUS:VG279", side: "left", from: 0.8, to: 0.2 }, "x"],
+    mine: ["IVM:PL27", 7, ""],
+  });
+  assert.deepEqual(said && "exits" in said && said.exits, [{ physical: "AUS:VG279", side: "top", from: 0, to: 1 }]);
+  assert.deepEqual(said && "mine" in said && said.mine, ["IVM:PL27"]);
+  assert.deepEqual(inputMessage({ ...enter, exits: "all", mine: {} }), inputMessage(enter));
+  const leave = { t: "input-leave", sid: "s1", ratio: 0.5 };
+  assert.deepEqual(inputMessage({ ...leave, edge: { physical: "AUS:VG279", side: "top" } }), { ...leave, edge: { physical: "AUS:VG279", side: "top" } });
+  assert.deepEqual(inputMessage({ ...leave, onto: { physical: "AUS:VG279", rx: 0.2, ry: 0.9 } }), { ...leave, onto: { physical: "AUS:VG279", rx: 0.2, ry: 0.9 } });
+  assert.deepEqual(inputMessage({ ...leave, edge: { physical: "AUS:VG279", side: "behind" }, onto: { physical: "AUS:VG279", rx: 2, ry: 0 } }), leave);
 });
 
 test("other programs that share keyboard and mouse are named once, whatever the case of the file", () => {

@@ -8,12 +8,16 @@ import {
   clampToDesktop,
   defaultInput,
   entryPoint,
+  exits,
+  homeScreens,
   inputMessage,
   inputSettings,
   matchesAccelerator,
+  namedReturn,
   remoteMove,
   returnPoint,
   type Crossing,
+  type Exit,
   type InputMessage,
   type InputSettings,
   type InputState,
@@ -58,8 +62,9 @@ export interface InputPeer {
 export interface InputHooks {
   peers(): InputPeer[];
   send(peerId: string, message: InputMessage): boolean;
-  /** This computer's screens and the ones among them that show a paired computer. */
-  screens(): { screens: ScreenRect[]; portals: Portal[] };
+  /** This computer's screens and the ones among them that show a paired computer. `mine`: the ids of the ones whose
+   * confirmed input carries this computer's own name. */
+  screens(): { screens: ScreenRect[]; portals: Portal[]; mine?: string[] };
   /** The paired computer every screen shows now, when none shows this one. */
   follow(): string | null;
   homeAccelerator(): string | null;
@@ -120,6 +125,10 @@ export class InputService {
     back: Side | null;
     screens: ScreenRect[];
     entered: ScreenRect | null;
+    /** The ways back the computer in use told, around the monitors this one sees too. */
+    exits: Exit[];
+    /** Screens here that show the computer in use, by its word and by this computer's own reading. */
+    theirs: ScreenRect[];
     at: Point;
     held: HeldInput;
     events: number;
@@ -246,7 +255,7 @@ export class InputService {
   message(peerId: string, raw: unknown) {
     const message = inputMessage(raw);
     if (!message || this.closed) return;
-    if (message.t === "input-enter") return this.enter(peerId, message.sid, message.entry);
+    if (message.t === "input-enter") return this.enter(peerId, message.sid, message.entry, message.exits ?? [], message.mine ?? []);
     if (message.t === "input-beat") return this.beat(peerId, message.sid);
     if (message.t === "input-entered" || message.t === "input-leave") {
       if (this.state.role !== "sending" || this.state.peer !== peerId || this.session?.sid !== message.sid) return;
@@ -258,8 +267,11 @@ export class InputService {
       }
       if (message.secure) return this.shutOut();
       const { crossing } = this.session;
-      const { screens } = this.hooks.screens();
-      return this.endSending("returned", crossing ? returnPoint(screens, this.portals, crossing, message.ratio, message.screen) : null, false);
+      const { screens, portals } = this.hooks.screens();
+      // The other computer named the place (an edge of a monitor both see, or a monitor that shows this one): the cursor
+      // comes back there. Otherwise by the way it went.
+      const place = namedReturn(screens, portals, message) ?? (crossing ? returnPoint(screens, this.portals, crossing, message.ratio, message.screen) : null);
+      return this.endSending("returned", place, false);
     }
     const receiving = this.receiving;
     if (!receiving || this.state.role !== "receiving" || this.state.peer !== peerId || receiving.sid !== message.sid) return;
@@ -281,7 +293,7 @@ export class InputService {
       // the steps Windows rounds away, and slow moves stall. A hand on this computer's own mouse moves it for real,
       // and the session goes on from there.
       const from = Math.abs(real.x - receiving.at.x) > 2 || Math.abs(real.y - receiving.at.y) > 2 ? real : receiving.at;
-      const moved = remoteMove(receiving.screens, from, message.dx, message.dy, receiving.back, receiving.entered);
+      const moved = remoteMove(receiving.screens, from, message.dx, message.dy, receiving.back, receiving.entered, receiving);
       if ("to" in moved) {
         receiving.at = moved.to;
         return this.played(this.inject.move(moved.to), moved.to);
@@ -289,10 +301,12 @@ export class InputService {
       // Never while dragging: handing the cursor back would let go of the button in the middle of the drag. The
       // cursor stays at the edge until the button is released.
       if (receiving.held.buttonCount) {
-        receiving.at = clampToDesktop(receiving.screens, { x: from.x + message.dx, y: from.y + message.dy });
+        // Nor onto a monitor that shows the other computer, where nobody would see what is being dragged.
+        const stay = receiving.screens.filter((screen) => !receiving.theirs.some((item) => item.id === screen.id));
+        receiving.at = clampToDesktop(stay.length ? stay : receiving.screens, { x: from.x + message.dx, y: from.y + message.dy });
         return this.played(this.inject.move(receiving.at), receiving.at);
       }
-      this.hooks.send(peerId, { t: "input-leave", sid: message.sid, ratio: moved.leave.ratio, ...(moved.leave.screen ? { screen: true as const } : {}) });
+      this.hooks.send(peerId, { t: "input-leave", sid: message.sid, ...moved.leave });
       return this.endReceiving("edge");
     }
     if (message.t === "input-button") {
@@ -445,7 +459,13 @@ export class InputService {
       mover: null,
     };
     this.state = { role: "sending", peer: peer.id, name: peer.name, how, since: Date.now() };
-    if (!this.hooks.send(peer.id, { t: "input-enter", sid, entry: crossing?.entry ?? { kind: "follow" } })) return this.endSending("gone");
+    // What this computer knows of the desk around the monitors both see goes with the entry: the edges with a screen of
+    // its own beyond them, and the monitors that show it now.
+    const { screens, portals, mine = [] } = this.hooks.screens();
+    const ways = exits(screens, portals, peer.id);
+    const shown = screens.flatMap((screen) => (screen.physical && mine.includes(screen.id) ? [screen.physical] : []));
+    const entry = crossing?.entry ?? { kind: "follow" as const };
+    if (!this.hooks.send(peer.id, { t: "input-enter", sid, entry, ...(ways.length ? { exits: ways } : {}), ...(shown.length ? { mine: shown } : {}) })) return this.endSending("gone");
     this.publish();
   }
 
@@ -519,21 +539,30 @@ export class InputService {
     this.refresh();
   }
 
-  private enter(peerId: string, sid: string, entry: Parameters<typeof entryPoint>[1]) {
+  private enter(peerId: string, sid: string, entry: Parameters<typeof entryPoint>[1], ways: Exit[], mine: string[]) {
     const peer = this.hooks.peers().find((item) => item.id === peerId);
     if (!peer || this.settings.mode === "off" || this.state.role === "sending") return void this.hooks.send(peerId, { t: "input-entered", sid, ok: false });
     this.endReceiving("replaced");
     // On a protected screen nothing would arrive: the cursor stays on the other computer, which learns why.
     if (!this.inject.cursor()) return void this.hooks.send(peerId, { t: "input-entered", sid, ok: false, secure: true });
     const screens = this.inject.screens();
-    const at = entryPoint(screens, entry);
+    const { portals } = this.hooks.screens();
+    // A cursor that comes in by a side lands on a screen that shows no other computer.
+    const at = entryPoint(screens, entry, homeScreens(screens, portals));
     // The monitor both computers see, when the cursor came in on it: leaving it by the same edge goes straight back.
     const entered = entry.kind === "screen" ? (screens.find((screen) => screen.physical === entry.physical) ?? null) : null;
+    // A monitor shows the computer in use when both say so: it names the monitor, and this computer's own reading puts
+    // that computer on it. Never the one the cursor came in on: the computer in use just said it shows this one.
+    const theirs = screens.filter(
+      (screen) => screen.id !== entered?.id && !!screen.physical && mine.includes(screen.physical) && portals.some((portal) => portal.peer === peerId && portal.screen.id === screen.id),
+    );
     this.receiving = {
       sid,
       back: backSide(entry),
       screens,
       entered,
+      exits: ways.filter((exit) => screens.some((screen) => screen.physical === exit.physical)),
+      theirs,
       at,
       held: new HeldInput(),
       events: 0,

@@ -388,7 +388,7 @@ async function start() {
       .targets()
       .flatMap((target) => (target.bounds && target.bounds.width > 0 ? [{ id: target.id, name: target.name, ...(target.physical ? { physical: target.physical } : {}), ...target.bounds }] : []));
   const inputPeers = () => sync.view().peers.map((peer) => ({ id: peer.id, name: peer.name, online: peer.online, accepts: !!peer.state?.input?.accepts }));
-  let inputRoutes: { screens: ScreenRect[]; portals: Portal[]; shown: (string | null | undefined)[] } = { screens: [], portals: [], shown: [] };
+  let inputRoutes: { screens: ScreenRect[]; portals: Portal[]; mine: string[]; shown: (string | null | undefined)[] } = { screens: [], portals: [], mine: [], shown: [] };
   const injectNative = profile ? null : await import("./native/inputInject");
   // The lock screen service. A test instance never asks Windows about services nor installs one: a stand-in keeps a
   // state of its own (DESKSWITCH_TEST_LOCK_SERVICE says how it starts).
@@ -460,7 +460,10 @@ async function start() {
           const screen = screens.find((rect) => rect.id === item.target.id);
           return peer && screen ? [{ screen, peer: peer.id }] : [];
         });
-        inputRoutes = { screens, portals, shown };
+        // The screens whose confirmed input carries this computer's name: what it tells a paired computer it is on.
+        const me = sync.view().me.name.toLocaleLowerCase();
+        const mine = known.flatMap((item, index) => (me && shown[index]?.toLocaleLowerCase() === me ? [item.target.id] : []));
+        inputRoutes = { screens, portals, mine, shown };
         input?.refresh();
       })
       .catch(() => {});
