@@ -19,7 +19,9 @@ export type CaptureCommand =
   /** Stop sending; the cursor goes back here, or stays where it is. */
   | { cmd: "stop"; place: Point | null }
   /** Following the screens: the next touch of mouse or keyboard starts sending. */
-  | { cmd: "arm"; on: boolean };
+  | { cmd: "arm"; on: boolean }
+  /** Windows went to a screen where the hooks see nothing: what was down came up there, unseen. */
+  | { cmd: "forget" };
 export type CaptureEvent =
   | { k: "ready" }
   | { k: "failed" }
@@ -164,5 +166,6 @@ process.parentPort.on("message", ({ data }: { data: CaptureCommand }) => {
       last = data.place;
     } else last = hooks?.cursor() ?? last;
   } else if (data.cmd === "arm") armed = data.on && mode === "watch";
+  else if (data.cmd === "forget") held.drain();
 });
 process.on("exit", () => hooks?.close());

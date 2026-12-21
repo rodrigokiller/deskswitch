@@ -301,6 +301,22 @@ test("a cursor that comes in by a side lands beside the monitor it left, never o
   assert.deepEqual(remoteMove(four, { x: 1900, y: 500 }, 40, 0, "bottom", null, { theirs: [tall] }), { to: { x: 1940, y: 500 } });
 });
 
+test("a cursor found on a monitor that shows the other computer hands over at the next move", () => {
+  // Dragged onto the ASUS and let go there, or the ASUS came to show the notebook with the cursor on it: it need not
+  // walk out and back in. It waits on the nearest screen of the desktop, the VG248 above.
+  const found = crossing(four, shows, [], { x: 900, y: 300 }, { x: 905, y: 302 })!;
+  assert.equal(found.peer, "nb");
+  assert.deepEqual(found.park, { x: 900, y: -1 });
+  assert.deepEqual(found.entry, { kind: "screen", side: "top", ratio: 905 / 1919, physical: "AUS:VG279", rx: 905 / 1920, ry: 302 / 1080 });
+  // From one monitor that shows the notebook onto another: the same.
+  assert.equal(crossing(four, shows, [], { x: -5, y: 300 }, { x: 5, y: 300 })?.entry.kind, "screen");
+  // Leaving such a monitor for a screen of the desktop is no crossing.
+  assert.equal(crossing(four, shows, [], { x: 900, y: 3 }, { x: 900, y: -4 }), null);
+  // Every screen shows the notebook: the cursor has nowhere to wait, and following the screens is the way.
+  const all: Portal[] = four.map((screen) => ({ screen, peer: "nb" }));
+  assert.equal(crossing(four, all, [], { x: 900, y: 300 }, { x: 905, y: 302 }), null);
+});
+
 test("what a session says about the desk is checked piece by piece, and a piece out of shape is left out", () => {
   const enter = { t: "input-enter", sid: "s1", entry: { kind: "side", side: "bottom", ratio: 0.4, beside: { physical: "AUS278F:R1LMQS012345", ratio: 0.3 } } };
   // Keys from the product code are read as the monitor's key, as everywhere else.

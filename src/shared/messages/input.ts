@@ -102,6 +102,7 @@ const ptBR = {
   inputEndOff: "opção desligada",
   inputEndClosed: "DeskSwitch fechado",
   inputEndReplaced: "outra sessão começou",
+  inputEndTaken: "o mouse daqui tomou a vez",
   inputLockUnavailable: "Só o DeskSwitch instalado consegue instalar o serviço. Esta execução não.",
 };
 const en = {
@@ -209,6 +210,7 @@ const en = {
   inputEndOff: "option turned off",
   inputEndClosed: "DeskSwitch closed",
   inputEndReplaced: "another session started",
+  inputEndTaken: "the mouse here took over",
   inputLockUnavailable: "Only the installed DeskSwitch can install the service. This run cannot.",
 } satisfies Record<keyof typeof ptBR, string>;
 

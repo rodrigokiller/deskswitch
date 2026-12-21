@@ -165,14 +165,20 @@ function sideEntered(rect: Bounds, from: Point): Side {
 export function crossing(screens: ScreenRect[], portals: Portal[], neighbors: { peer: string; side: Side }[], from: Point, to: Point): Crossing | null {
   const fromPortal = portals.find((portal) => inside(portal.screen, from));
   const toPortal = portals.find((portal) => inside(portal.screen, to));
-  if (toPortal && !fromPortal) {
+  // Onto a monitor that shows a paired computer. Also when the cursor is found already on one with nothing being sent:
+  // it was dragged there, or the monitor came to show that computer with the cursor on it (an input read again, the
+  // other computer back in reach). Nobody sees the cursor there, and waiting for it to walk out and come back in looks
+  // like a mouse that no longer crosses, so the next move hands over as if it had just come in from the nearest screen
+  // of this computer. Not when every screen shows another computer: following the screens is the way then.
+  if (toPortal && (!fromPortal || ownScreens(screens, portals).length)) {
     const { screen } = toPortal;
-    const side = sideEntered(screen, from);
+    const park = clampToDesktop(homeScreens(screens, portals), from);
+    const side = sideEntered(screen, fromPortal ? park : from);
     const at = clampToDesktop([screen], to);
     const entry: Entry = screen.physical
       ? { kind: "screen", side, ratio: ratioAlong(screen, side, at), physical: screen.physical, rx: (at.x - screen.x) / screen.width, ry: (at.y - screen.y) / screen.height }
       : { kind: "side", side, ratio: ratioAlong(screen, side, at) };
-    return { peer: toPortal.peer, entry, park: clampToDesktop(homeScreens(screens, portals), from) };
+    return { peer: toPortal.peer, entry, park };
   }
   if (!neighbors.length || fromPortal) return null;
   // Pushing past an outer edge: the point beyond is on no screen.

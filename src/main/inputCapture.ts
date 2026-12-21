@@ -36,6 +36,9 @@ export class ProcessCapture implements CaptureSystem {
   arm(on: boolean) {
     this.send({ cmd: "arm", on });
   }
+  forget() {
+    this.send({ cmd: "forget" });
+  }
   close() {
     const worker = this.worker;
     this.worker = null;
@@ -91,6 +94,7 @@ export class ScriptedCapture implements CaptureSystem {
   }
   stop() {}
   arm() {}
+  forget() {}
   close() {
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.length = 0;

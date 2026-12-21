@@ -20,9 +20,10 @@ export type InputEnd =
   | "away" // sending: this computer locked or went to a protected screen
   | "off" // the option was turned off here
   | "closed" // the app closed
-  | "replaced"; // receiving: a new session took its place
+  | "replaced" // receiving: a new session took its place
+  | "taken"; // receiving: this computer's own mouse crossed to another computer, and a session gone quiet gave way
 
-export const inputEnds: readonly InputEnd[] = ["edge", "returned", "ended", "home", "secure", "noAnswer", "refused", "silent", "gone", "screens", "away", "off", "closed", "replaced"];
+export const inputEnds: readonly InputEnd[] = ["edge", "returned", "ended", "home", "secure", "noAnswer", "refused", "silent", "gone", "screens", "away", "off", "closed", "replaced", "taken"];
 /** Ends that mean something went wrong. */
 const troubledEnds: readonly InputEnd[] = ["secure", "noAnswer", "refused", "silent", "gone"];
 

@@ -15,6 +15,7 @@ class TestCapture implements CaptureSystem {
   listener: ((event: CaptureEvent) => void) | null = null;
   stops: (Point | null)[] = [];
   armed = false;
+  forgets = 0;
   start(listener: (event: CaptureEvent) => void) {
     this.listener = listener;
   }
@@ -25,6 +26,9 @@ class TestCapture implements CaptureSystem {
   }
   arm(on: boolean) {
     this.armed = on;
+  }
+  forget() {
+    this.forgets++;
   }
   close() {}
   emit(event: CaptureEvent) {
@@ -67,7 +71,7 @@ interface Room {
 // A desktop and a notebook, wired by memory as a Sync session would. The notebook sits to the right of the desktop.
 async function pair(
   notebookMode: "receive" | "off" = "receive",
-  pace: { beatMs?: number; deadMs?: number } = {},
+  pace: { beatMs?: number; deadMs?: number; yieldMs?: number } = {},
   rooms: { desktop: Room; notebook: Room } = { desktop: { screens: desk }, notebook: { screens: laptop } },
 ) {
   const folders = await Promise.all([mkdtemp(join(tmpdir(), "ds-input-a-")), mkdtemp(join(tmpdir(), "ds-input-b-"))]);
@@ -374,6 +378,8 @@ test("the computer in use ends its session when its own screen goes behind a pro
   desktop.away();
   notebook.away();
   assert.equal(capture.stops.length, 2);
+  // Each lock makes the hooks forget what was held: the keys that locked the computer come up where they see nothing.
+  assert.equal(capture.forgets, 2);
   await cleanup();
 });
 
@@ -523,4 +529,41 @@ test("the notebook in use comes in beside the monitor it left, and stepping onto
   assert.equal(second.desktop.view().state.role, "receiving");
   assert.deepEqual(second.far.inject.at, { x: 610, y: 39 });
   await second.cleanup();
+});
+
+test("a session left behind on the other computer gives way to this computer's own mouse", async () => {
+  const { desktop, notebook, capture, inject, far, cross, cleanup } = await pair("receive", { yieldMs: 150 });
+  // The notebook's own mouse crossed to the desktop and was left there.
+  await notebook.update({ mode: "both", neighbors: { pc: "left" } });
+  const theirs = () => far.capture.emit({ k: "cross", crossing: { peer: "pc", entry: { kind: "side", side: "right", ratio: 0.5 }, park: { x: 0, y: 540 } } });
+  theirs();
+  await settle();
+  assert.equal(notebook.view().state.role, "sending");
+  assert.equal(desktop.view().state.role, "receiving");
+  far.capture.emit({ k: "key", key: ctrl, down: true });
+  far.capture.emit({ k: "delta", dx: -30, dy: 0 });
+  await settle();
+  // While something still arrives from the notebook, the desktop's mouse does not cross: somebody is at work there.
+  cross();
+  await settle();
+  assert.equal(desktop.view().state.role, "receiving");
+  assert.equal(notebook.view().state.role, "sending");
+  assert.deepEqual(capture.stops, [{ x: 2559, y: 720 }]);
+  // Quiet for a moment, the next crossing takes the turn: the notebook gets its keyboard and mouse back, what it held
+  // down here is let go, and the desktop's cursor is on the notebook.
+  await wait(200);
+  cross();
+  await settle();
+  assert.equal(desktop.view().state.role, "sending");
+  assert.equal(notebook.view().state.role, "receiving");
+  assert.deepEqual(far.inject.keys, ["162:down", "162:up"]);
+  assert.deepEqual(inject.at, { x: 0, y: 540 });
+  assert.equal(far.capture.stops.length, 1);
+  assert.deepEqual([desktop.view().diary[0]!.role, desktop.view().diary[0]!.end], ["received", "taken"]);
+  assert.deepEqual([notebook.view().diary[0]!.role, notebook.view().diary[0]!.end], ["sent", "returned"]);
+  // And the session it started is an ordinary one.
+  capture.emit({ k: "delta", dx: 100, dy: 0 });
+  await settle();
+  assert.deepEqual(inject.at, { x: 100, y: 540 });
+  await cleanup();
 });

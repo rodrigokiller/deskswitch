@@ -39,6 +39,8 @@ export interface CaptureSystem {
   forward(park: Point): void;
   stop(place: Point | null): void;
   arm(on: boolean): void;
+  /** Forget what was held down: Windows went to a screen where the hooks never see it come up. */
+  forget(): void;
   close(): void;
 }
 /** Plays events on the computer receiving them (SendInput in the app, a record in tests). */
@@ -84,8 +86,9 @@ const followSlack = 2;
 /** A computer on a protected screen is left alone this long before the cursor tries it again, and the owner hears
  * about it once in a while, not at every push against the edge. During a session the computer in use gives a sign of
  * life every beatMs and the other answers it; once one was heard, deadMs without any ends the session on the side that
- * misses it, long before the connection itself is given up. */
-const defaultPace = { retryMs: 2_000, noticeMs: 60_000, beatMs: 1_000, deadMs: 3_500 };
+ * misses it, long before the connection itself is given up. A session this computer is receiving gives way to its own
+ * mouse crossing to another computer once nothing arrived for yieldMs: the hand is on this computer now. */
+const defaultPace = { retryMs: 2_000, noticeMs: 60_000, beatMs: 1_000, deadMs: 3_500, yieldMs: 1_000 };
 
 // DeskSwitch Input on this computer: settings in input.json, at most one session at a time, sending or receiving.
 // Sending, every event goes to the other computer and nothing reaches this one; the session ends when the other gives
@@ -351,9 +354,12 @@ export class InputService {
   }
 
   /** This computer locked: its hooks see nothing behind the lock screen, so a session it was sending ends now and the
-   * other computer lets go of whatever was held. */
+   * other computer lets go of whatever was held. The keys that locked it come up behind that screen too: remembered
+   * as held, the next press of one of them on another computer would pass for a repeat and be lost. */
   away() {
-    if (!this.closed && this.state.role === "sending") this.endSending("away");
+    if (this.closed) return;
+    if (this.capturing) this.capture.forget();
+    if (this.state.role === "sending") this.endSending("away");
   }
 
   /** A paired computer's session closed. */
@@ -440,6 +446,14 @@ export class InputService {
   private beginSending(peerId: string, how: "screen" | "side" | "follow", crossing: Crossing | null) {
     const peer = this.hooks.peers().find((item) => item.id === peerId && item.online && item.accepts);
     const shut = this.shut?.peer === peerId && Date.now() < this.shut.until;
+    // This computer's own mouse crossed while a paired computer holds a session here. A session where something still
+    // arrives is somebody at work, and stays. One gone quiet is a mouse left behind on the other computer: it would keep
+    // this one from sending for as long as nobody touched it. That session ends on both sides and this one starts.
+    const receiving = this.receiving;
+    if (peer && !shut && receiving && this.state.role === "receiving" && Date.now() - (receiving.lastEvent ?? receiving.started) >= this.pace.yieldMs) {
+      this.hooks.send(this.state.peer, { t: "input-leave", sid: receiving.sid, ratio: 0.5 });
+      this.endReceiving("taken", true);
+    }
     if (this.state.role !== "idle" || !peer || shut) return this.capture.stop(crossing?.park ?? null);
     const sid = randomUUID().slice(0, 18);
     this.keysDown.clear();

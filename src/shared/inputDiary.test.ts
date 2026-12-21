@@ -51,6 +51,7 @@ const words: DiaryWords = {
     off: "opção desligada",
     closed: "DeskSwitch fechado",
     replaced: "outra sessão começou",
+    taken: "o mouse daqui tomou a vez",
   },
 };
 

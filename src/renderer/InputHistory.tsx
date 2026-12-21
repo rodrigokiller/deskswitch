@@ -44,6 +44,7 @@ export function diaryWords(text: Messages): DiaryWords {
       off: text.inputEndOff,
       closed: text.inputEndClosed,
       replaced: text.inputEndReplaced,
+      taken: text.inputEndTaken,
     },
   };
 }
