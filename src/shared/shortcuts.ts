@@ -88,7 +88,8 @@ export function shortcutKeys(accelerator: string): string[] {
 
 const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** Whether a shortcut answers a search: every word typed is in its name or begins one of its keys ("cafe", "ctrl+alt",
- * "win home"). A single character is a key by itself ("c", "0"), never a letter somewhere in the name. */
+ * "win home"). A single character is a key by itself ("c", "0") or a whole word of the name (the "o" of a name typed in
+ * full), never a letter somewhere inside a word. */
 export function shortcutMatches(label: string, accelerator: string | null, query: string) {
   const words = plain(query)
     .split(/[\s+]+/)
@@ -96,7 +97,7 @@ export function shortcutMatches(label: string, accelerator: string | null, query
   if (!words.length) return true;
   const name = plain(label),
     keys = accelerator ? shortcutKeys(accelerator).flatMap((key) => plain(key).split(" ")) : [];
-  return words.every((word) => (word.length > 1 ? name.includes(word) || keys.some((key) => key.startsWith(word)) : keys.includes(word)));
+  return words.every((word) => (word.length > 1 ? name.includes(word) || keys.some((key) => key.startsWith(word)) : keys.includes(word) || name.split(/\s+/).includes(word)));
 }
 
 /** Older profiles kept only a digit for Ctrl+Alt+Shift+1 to 9. */

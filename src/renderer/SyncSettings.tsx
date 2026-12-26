@@ -26,7 +26,7 @@ export function SyncSettings({ sync, text }: { sync: Sync; text: Messages }) {
   }, [pairing?.stage]);
   return (
     <section className="block sync" aria-labelledby="sync-heading">
-      <div className="block-head">
+      <div className="block-head" data-find="sync">
         <h2 id="sync-heading" className="label">
           {text.sync}
         </h2>

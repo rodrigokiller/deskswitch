@@ -11,8 +11,27 @@ export type OtherWay = "usb" | "deskhop";
 
 // Keyboard and mouse in Settings. The network way (DeskSwitch Input) is the page; a button USB switch that is only
 // followed and a DeskHop board have their own pages behind it, reached from More options or from their row while in use.
-export function InputWays({ sync, entries, prefs, openMonitors, text }: { sync: SyncView; entries: InventoryEntry[]; prefs: PreferenceState; openMonitors: () => void; text: Messages }) {
-  const [way, setWay] = useState<OtherWay | null>(null);
+// The search of Settings can lead to one of those pages, or back from one left open (`jump`, counted so that the same
+// place can be asked for twice).
+export function InputWays({
+  sync,
+  entries,
+  prefs,
+  openMonitors,
+  jump,
+  text,
+}: {
+  sync: SyncView;
+  entries: InventoryEntry[];
+  prefs: PreferenceState;
+  openMonitors: () => void;
+  jump?: { way?: OtherWay | undefined; count: number } | undefined;
+  text: Messages;
+}) {
+  const [way, setWay] = useState<OtherWay | null>(jump?.way ?? null);
+  useEffect(() => {
+    if (jump) setWay(jump.way ?? null);
+  }, [jump?.count]);
   const usb = useUsb().view;
   // One look at the USB when the page opens: it also says whether a DeskHop board is there.
   useEffect(() => {

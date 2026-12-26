@@ -1,6 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { awakeSettings, decide, defaultAwake, isAwakeManual, isAwakeSummary, liveManual, scheduleEnd, summary, untilClock, untilIn, type AwakeFacts } from "./awake";
+import {
+  awakeOptionsChanged,
+  awakeOptionsReset,
+  awakeSettings,
+  decide,
+  defaultAwake,
+  isAwakeManual,
+  isAwakeSummary,
+  liveManual,
+  scheduleEnd,
+  summary,
+  untilClock,
+  untilIn,
+  type AwakeFacts,
+} from "./awake";
 
 const now = new Date(2026, 10, 29, 14, 0).getTime();
 const desk: AwakeFacts = { now, running: [], onScreen: null, power: { battery: false, ac: true, percent: null } };
@@ -111,4 +125,20 @@ test("settings saved before the schedule and Coffee break existed keep everythin
   assert.deepEqual(awakeSettings({ ...defaultAwake, schedule: { days: [5, 1, 1], from: 0, to: 60 } })?.schedule, { days: [1, 5], from: 0, to: 60 });
   for (const schedule of [{ days: [7], from: 0, to: 60 }, { days: [1], from: 1440, to: 60 }, { days: [1], from: 0.5, to: 60 }, { days: "1", from: 0, to: 60 }, null])
     assert.equal(awakeSettings({ ...defaultAwake, schedule }), null, JSON.stringify(schedule));
+});
+
+test("back to the usual puts back only the switches of More options that were changed, and can be undone", () => {
+  assert.deepEqual(awakeOptionsChanged(defaultAwake, true), []);
+  const mine = { ...defaultAwake, display: false, whilePrograms: true, programs: ["obs64.exe"], onlyOnAC: true, batteryFloor: false, manual: { mode: "on" } as const, hidden: true };
+  assert.deepEqual(awakeOptionsChanged(mine, true), ["display", "whilePrograms", "onlyOnAC", "batteryFloor"]);
+  // Without a battery the guards do not show: they are neither counted nor touched.
+  assert.deepEqual(awakeOptionsChanged(mine, false), ["display", "whilePrograms"]);
+  const { apply, undo } = awakeOptionsReset(mine, true);
+  assert.deepEqual(apply, { display: true, whilePrograms: false, onlyOnAC: false, batteryFloor: true });
+  // The programs typed, the manual mode and Coffee break stay as they were.
+  const back = { ...mine, ...apply };
+  assert.deepEqual([back.programs, back.manual, back.hidden], [["obs64.exe"], { mode: "on" }, true]);
+  assert.deepEqual(awakeOptionsChanged(back, true), []);
+  assert.deepEqual({ ...back, ...undo }, mine);
+  assert.deepEqual(awakeOptionsReset(mine, false).apply, { display: true, whilePrograms: false });
 });

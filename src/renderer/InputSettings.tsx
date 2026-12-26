@@ -1,10 +1,10 @@
 import { useState } from "react";
 import type { Messages } from "../shared/locale";
-import { peerWay, type InputMode, type InputSettings as Settings, type Side, type WayIssue } from "../shared/input";
+import { inputOptionsChanged, inputOptionsReset, peerWay, type InputMode, type InputOption, type InputSettings as Settings, type Side, type WayIssue } from "../shared/input";
 import type { InventoryEntry } from "../shared/monitor";
 import type { SyncView } from "../shared/sync";
 import type { UsbView } from "../shared/usbFollow";
-import { BlockHead, MoreOptions, Segmented, type OptionState } from "./ui";
+import { BlockHead, MoreOptions, Segmented, type OptionState, type ResetOffer } from "./ui";
 import { State, type StateKind } from "./status";
 import { useInput } from "./useInput";
 import { useMonitorNames } from "./MonitorNames";
@@ -19,7 +19,8 @@ import type { PreferenceState } from "./usePreferences";
 // DeskSwitch Input in Settings. In view: what this computer does with keyboard and mouse, how it stands now, and for
 // each paired computer whether the cursor gets there and through what. What is set once and left alone (following the
 // screens, reaching the lock screen, a side for a computer no shared screen leads to, the other ways) waits in More
-// options, whose closed row says how each stands. Off until the owner turns it on.
+// options, whose closed row says how each stands and whose last line puts back what one choice sets. Off until the
+// owner turns it on.
 export function InputSettings({
   sync,
   entries,
@@ -55,8 +56,10 @@ export function InputSettings({
     setFailed(false);
     try {
       setView(await window.api.setInput(patch));
+      return true;
     } catch {
       setFailed(true);
+      return false;
     }
   }
   const sideNames: Record<Side, string> = { left: text.inputSideLeft, right: text.inputSideRight, top: text.inputSideTop, bottom: text.inputSideBottom };
@@ -129,11 +132,21 @@ export function InputSettings({
     ...(usbInUse ? [] : [{ label: text.wayUsb, value: usbShort.toLocaleLowerCase() }]),
     ...(usb.deskhop ? [] : [{ label: text.wayDeskhop, value: text.wayDeskhopNone.toLocaleLowerCase() }]),
   ];
+  // Back to the default: following the screens and the sides. The lock screen service stays: taking it out asks Windows.
+  const pairedIds = sync.peers.map((peer) => peer.id);
+  const optionNames: Record<InputOption, string> = { follow: text.inputFollow, neighbors: text.inputWhere };
+  const reset: ResetOffer = {
+    changed: inputOptionsChanged(settings, pairedIds).map((option) => optionNames[option]),
+    run: async () => {
+      const { apply, undo } = inputOptionsReset(settings, pairedIds);
+      return (await update(apply)) ? () => update(undo) : null;
+    },
+  };
   return (
     <section className="block input-settings">
-      <BlockHead title={<h2 className="label">{text.inputTitle}</h2>} help={`${text.inputIntro} ${text.inputNote}`} text={text} />
+      <BlockHead title={<h2 className="label">{text.inputTitle}</h2>} help={`${text.inputIntro} ${text.inputNote}`} text={text} find="input" />
       <div className="prefs">
-        <div className="pref">
+        <div className="pref" data-find="input-mode">
           <span>{text.inputMode}</span>
           <Segmented<InputMode>
             label={text.inputMode}
@@ -232,10 +245,10 @@ export function InputSettings({
           {usb.deskhop && deskhopRow}
         </ul>
       )}
-      <MoreOptions id="input" parts={parts} text={text}>
+      <MoreOptions id="input" parts={parts} reset={reset} text={text}>
         {both && (
           <div className="prefs">
-            <div className="pref">
+            <div className="pref" data-find="input-follow">
               <span className="pref-name">
                 {text.inputFollow}
                 <small>{text.inputFollowNote}</small>
@@ -257,7 +270,7 @@ export function InputSettings({
           <>
             <h3 className="label">{text.inputWhere}</h3>
             <p className="fine">{text.inputWhereNote}</p>
-            <ul className="input-peers">
+            <ul className="input-peers" data-find="input-where">
               {sync.peers.map((peer) => (
                 <li key={peer.id}>
                   <strong>{peer.name}</strong>
@@ -293,7 +306,7 @@ export function InputSettings({
           </>
         )}
       </MoreOptions>
-      <div className="input-history-row">
+      <div className="input-history-row" data-find="input-history">
         {view.last ? (
           <p className="fine">
             {view.last.role === "sent" ? text.inputLastSent : text.inputLastReceived} {view.last.name}:{" "}

@@ -29,6 +29,23 @@ export interface InputSettings {
   follow: boolean;
 }
 export const defaultInput: InputSettings = { mode: "off", neighbors: {}, follow: true };
+/** The options of Keyboard and mouse that wait in More options and one choice sets: following the screens, and the
+ * side of each paired computer. They show only while this computer sends, so only then do they count; a side kept for
+ * a computer that is no longer paired shows nowhere and does not count either. */
+export type InputOption = "follow" | "neighbors";
+export function inputOptionsChanged(settings: InputSettings, paired: string[]): InputOption[] {
+  if (settings.mode !== "both") return [];
+  return [...(settings.follow !== defaultInput.follow ? (["follow"] as const) : []), ...(paired.some((id) => settings.neighbors[id]) ? (["neighbors"] as const) : [])];
+}
+/** What puts them back as they come, and what undoes that. */
+export function inputOptionsReset(settings: InputSettings, paired: string[]): { apply: Partial<InputSettings>; undo: Partial<InputSettings> } {
+  const changed = inputOptionsChanged(settings, paired);
+  const patch = (from: InputSettings): Partial<InputSettings> => ({
+    ...(changed.includes("follow") ? { follow: from.follow } : {}),
+    ...(changed.includes("neighbors") ? { neighbors: from.neighbors } : {}),
+  });
+  return { apply: patch(defaultInput), undo: patch(settings) };
+}
 
 export type InputState =
   { role: "idle" } | { role: "sending"; peer: string; name: string; how: "screen" | "side" | "follow"; since: number } | { role: "receiving"; peer: string; name: string; since: number };

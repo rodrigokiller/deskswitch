@@ -1,4 +1,4 @@
-// The pages of Settings.
+// The pages of Settings, the search over them and going back to the default in More options.
 const ptBR = {
   settingsHere: "Neste computador",
   settingsBetween: "Entre computadores",
@@ -8,6 +8,20 @@ const ptBR = {
   navOn: "Ligado",
   navOnShe: "Ligada",
   navReceives: "Só recebe",
+  findSetting: "Procurar nas configurações",
+  findSettingHint: "Procurar opção",
+  findSettingKey: "Procurar nas configurações (Ctrl+F)",
+  findOne: "1 opção encontrada",
+  findMany: "{n} opções encontradas",
+  findNone: "Nenhuma opção com",
+  findNoneHint: "Tente o nome da opção ou da página, como “tema” ou “bloqueio”.",
+  findNeedOn: "Aparece com o Teclado e mouse ligado.",
+  findNeedBoth: "Aparece com Enviar e receber.",
+  findNeedPeers: "Aparece com um computador pareado.",
+  resetChanged: "Fora do padrão",
+  resetRun: "Voltar ao padrão",
+  resetDone: "Voltou ao padrão.",
+  resetUndo: "Desfazer",
 };
 
 const en = {
@@ -19,6 +33,20 @@ const en = {
   navOn: "On",
   navOnShe: "On",
   navReceives: "Receives only",
+  findSetting: "Search settings",
+  findSettingHint: "Find a setting",
+  findSettingKey: "Search settings (Ctrl+F)",
+  findOne: "1 setting found",
+  findMany: "{n} settings found",
+  findNone: "No setting with",
+  findNoneHint: "Try the name of the setting or of its page, like “theme” or “lock”.",
+  findNeedOn: "Shows with Keyboard and mouse on.",
+  findNeedBoth: "Shows with Send and receive.",
+  findNeedPeers: "Shows with a paired computer.",
+  resetChanged: "Changed from the default",
+  resetRun: "Back to default",
+  resetDone: "Back to default.",
+  resetUndo: "Undo",
 } satisfies Record<keyof typeof ptBR, string>;
 
 export const settingsMessages = { ptBR, en };

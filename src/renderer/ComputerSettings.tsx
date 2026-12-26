@@ -24,6 +24,7 @@ export function ComputerSettings({ sync, prefs, text }: { sync: Sync; prefs: Pre
       <BlockHead title={<h2 className="label">{text.thisComputer}</h2>} help={`${text.thisComputerHint} ${text.comebackNote}`} text={text} />
       <form
         className="this-computer-form"
+        data-find="computer-name"
         onSubmit={async (event) => {
           event.preventDefault();
           if (!next || next === name) return;
@@ -60,7 +61,7 @@ export function ComputerSettings({ sync, prefs, text }: { sync: Sync; prefs: Pre
       </p>
       {prefs.view && (
         <div className="prefs">
-          <div className="pref">
+          <div className="pref" data-find="comeback">
             <span>{text.comeback}</span>
             <Segmented<ComebackMode>
               label={text.comeback}
@@ -75,7 +76,7 @@ export function ComputerSettings({ sync, prefs, text }: { sync: Sync; prefs: Pre
           </div>
         </div>
       )}
-      <div className="this-computer-home">
+      <div className="this-computer-home" data-find="home-now">
         <button className="btn" type="button" onClick={() => void window.api.bringScreensHome().catch(() => {})}>
           {text.comebackHomeNow}
         </button>

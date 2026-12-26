@@ -582,23 +582,24 @@ button.key[data-unnamed]::after {
 .shortcuts-settings {
   gap: 14px;
 }
-.shortcut-search {
+/* A search field: the lens inside on the left, and a key that clears on the right once something was typed. */
+.search-field {
   position: relative;
   display: flex;
   align-items: center;
 }
-.shortcut-search > svg {
+.search-field > svg {
   position: absolute;
   left: 9px;
   color: var(--ink-3);
   pointer-events: none;
 }
-.shortcut-search .field {
+.search-field .field {
   flex: 1;
   min-width: 0;
   padding: 0 32px 0 30px;
 }
-.shortcut-search .icon-btn {
+.search-field .icon-btn {
   position: absolute;
   right: 3px;
   width: 24px;
@@ -817,9 +818,48 @@ button.key[data-unnamed]::after {
   max-width: 46ch;
   line-height: 1.35;
 }
+/* Back to the default, the last line of More options: what is not as it comes, by name, and the key that puts it
+   back; then, in its place, the way to undo that. It only shows while there is something to put back or to undo. */
+.more-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin: 2px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+/* An option the search of Settings led to: marked where it lives for a moment, then left as it was. */
+[data-found] {
+  outline: 1px solid var(--line-strong);
+  outline-offset: 6px;
+  background-color: var(--well);
+  box-shadow: 0 0 0 6px var(--well);
+  animation: found 2.4s var(--ease) both;
+}
+@keyframes found {
+  0%,
+  65% {
+    outline-color: var(--line-strong);
+    background-color: var(--well);
+    box-shadow: 0 0 0 6px var(--well);
+  }
+  100% {
+    outline-color: transparent;
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .more-row > svg {
     transition: none;
+  }
+  [data-found] {
+    animation: none;
   }
 }
 @media (max-width: 860px) {

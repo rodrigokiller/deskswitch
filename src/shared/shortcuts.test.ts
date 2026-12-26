@@ -58,6 +58,10 @@ test("a search finds a shortcut by words of its name or by its keys", () => {
   assert.equal(shortcutMatches("Trazer as telas", "Ctrl+Super+num3", "num 3"), true);
   assert.equal(shortcutMatches("Abrir o DeskSwitch", null, "ctrl"), false);
   assert.equal(shortcutMatches("Abrir o DeskSwitch", null, "abrir desk"), true);
+  // A name typed in full finds its shortcut, small words and all; a letter inside a word still does not.
+  assert.equal(shortcutMatches("Abrir o DeskSwitch", null, "Abrir o DeskSwitch"), true);
+  assert.equal(shortcutMatches("Trazer só o teclado e o mouse", "Ctrl+Alt+Shift+End", "trazer so o teclado e o mouse"), true);
+  assert.equal(shortcutMatches("Hora do Café", "Ctrl+Alt+Shift+C", "o"), false);
 });
 
 test("profiles saved with a digit keep their Ctrl+Alt+Shift shortcut", () => {

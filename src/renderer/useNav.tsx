@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Messages } from "../shared/locale";
 import { canGoBack, canGoForward, navPlace, openPlace, replacePlace, startNav, walkNav, type NavHistory } from "../shared/navHistory";
-import type { SettingsPage } from "./Settings";
+import type { SettingsPage } from "../shared/settingsSearch";
 import { icons } from "./icons";
 
 export const tabs = ["monitors", "profiles", "diagnostics", "settings"] as const;

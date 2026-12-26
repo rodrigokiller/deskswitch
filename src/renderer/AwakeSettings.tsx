@@ -1,10 +1,10 @@
 import { useId, useRef, useState } from "react";
 import type { AwakePatch } from "../shared/api";
-import type { AwakeSchedule } from "../shared/awake";
+import { awakeOptionsChanged, awakeOptionsReset, type AwakeOption, type AwakeSchedule } from "../shared/awake";
 import type { Messages } from "../shared/locale";
 import type { SyncView } from "../shared/sync";
 import { AwakeControl, type Awake } from "./Awake";
-import { BlockHead, MoreOptions, Segmented, type OptionState } from "./ui";
+import { BlockHead, MoreOptions, Segmented, type OptionState, type ResetOffer } from "./ui";
 import { State } from "./status";
 import { icons } from "./icons";
 import { DayKeys, clockMinutes, clockText } from "./DayKeys";
@@ -20,7 +20,8 @@ const yesNo = (text: Messages) => [
 ];
 
 // Keep awake in Settings. In view: the manual modes and how each computer stands. What the screen does, the automatic
-// triggers, the battery guards and Coffee break wait in More options, whose closed row says how each stands.
+// triggers, the battery guards and Coffee break wait in More options, whose closed row says how each stands and whose
+// last line puts the switches back as they come.
 export function AwakeSettings({ awake, sync, prefs, changeKey, text }: { awake: Awake; sync: SyncView; prefs: PreferenceState; changeKey: () => void; text: Messages }) {
   const { view } = awake;
   const { settings, state, power, computers } = view;
@@ -32,8 +33,10 @@ export function AwakeSettings({ awake, sync, prefs, changeKey, text }: { awake: 
     setFailed(false);
     try {
       awake.setView(await window.api.updateAwake(patch));
+      return true;
     } catch {
       setFailed(true);
+      return false;
     }
   }
   // Quick changes in a row (two days, then both hours) build on the one still on its way, not on the last saved.
@@ -63,18 +66,34 @@ export function AwakeSettings({ awake, sync, prefs, changeKey, text }: { awake: 
     ...(power.battery ? [{ label: text.awakeGuards, value: guards.length ? guards.join(", ") : text.awakeSumNone, changed: settings.onlyOnAC || !settings.batteryFloor }] : []),
     { label: text.coffeeTitle, value: coffee ? shortcutKeys(coffee).join("+") : text.shortcutNone.toLocaleLowerCase() },
   ];
+  // Back to the default: the switches. The programs, the days and the hours typed stay, and so does Coffee break.
+  const optionNames: Record<AwakeOption, string> = {
+    display: text.awakeDisplay,
+    whilePrograms: text.awakeAuto,
+    whileOnScreen: text.awakeAuto,
+    whileScheduled: text.awakeAuto,
+    onlyOnAC: text.awakeGuards,
+    batteryFloor: text.awakeGuards,
+  };
+  const reset: ResetOffer = {
+    changed: [...new Set(awakeOptionsChanged(settings, power.battery).map((option) => optionNames[option]))],
+    run: async () => {
+      const { apply, undo } = awakeOptionsReset(settings, power.battery);
+      return (await update(apply)) ? () => update(undo) : null;
+    },
+  };
   return (
     <section className="block awake-settings">
-      <BlockHead title={<h2 className="label">{text.awakeTitle}</h2>} help={`${text.awakeNote} ${text.awakeAutoNote}`} text={text} />
+      <BlockHead title={<h2 className="label">{text.awakeTitle}</h2>} help={`${text.awakeNote} ${text.awakeAutoNote}`} text={text} find="awake" />
       <AwakeControl awake={awake} sync={sync} text={text} />
       {failed && (
         <p className="notice warn" role="alert">
           <span>{text.awakeError}</span>
         </p>
       )}
-      <MoreOptions id="awake" parts={parts} text={text}>
+      <MoreOptions id="awake" parts={parts} reset={reset} text={text}>
         <div className="prefs">
-          <div className="pref">
+          <div className="pref" data-find="awake-display">
             <span>{text.awakeDisplay}</span>
             <Segmented
               label={text.awakeDisplay}
@@ -89,7 +108,7 @@ export function AwakeSettings({ awake, sync, prefs, changeKey, text }: { awake: 
         </div>
         <h3 className="label">{text.awakeAuto}</h3>
         <div className="prefs">
-          <div className="pref">
+          <div className="pref" data-find="awake-programs">
             <span>{text.awakePrograms}</span>
             <Segmented label={text.awakePrograms} value={settings.whilePrograms ? "yes" : "no"} onChange={(value) => void update({ whilePrograms: value === "yes" })} options={yesNo(text)} />
           </div>
@@ -143,7 +162,7 @@ export function AwakeSettings({ awake, sync, prefs, changeKey, text }: { awake: 
               </form>
             </div>
           )}
-          <div className="pref">
+          <div className="pref" data-find="awake-screen">
             <span>{text.awakeScreen}</span>
             <Segmented label={text.awakeScreen} value={settings.whileOnScreen ? "yes" : "no"} onChange={(value) => void update({ whileOnScreen: value === "yes" })} options={yesNo(text)} />
           </div>
@@ -171,7 +190,7 @@ export function AwakeSettings({ awake, sync, prefs, changeKey, text }: { awake: 
               )}
             </div>
           )}
-          <div className="pref">
+          <div className="pref" data-find="awake-schedule">
             <span>{text.awakeSchedule}</span>
             <Segmented label={text.awakeSchedule} value={settings.whileScheduled ? "yes" : "no"} onChange={(value) => void update({ whileScheduled: value === "yes" })} options={yesNo(text)} />
           </div>
@@ -226,7 +245,9 @@ export function AwakeSettings({ awake, sync, prefs, changeKey, text }: { awake: 
             </div>
           )}
         </div>
-        <h3 className="label">{text.awakeGuards}</h3>
+        <h3 className="label" data-find="awake-guards">
+          {text.awakeGuards}
+        </h3>
         {power.battery ? (
           <div className="prefs">
             <div className="pref">
@@ -254,7 +275,7 @@ function CoffeeBreak({ prefs, changeKey, hide, text }: { prefs: PreferenceState;
   const refused = !!prefs.view?.refusedShortcuts.includes("coffee");
   const usable = !!key && !refused;
   return (
-    <div className="coffee">
+    <div className="coffee" data-find="coffee">
       <h3 className="label">{text.coffeeTitle}</h3>
       <p className="muted">{text.coffeeNote}</p>
       <div className="prefs">

@@ -6,12 +6,15 @@ import {
   backSide,
   clampToDesktop,
   crossing,
+  defaultInput,
   entryPoint,
   exits,
   followTarget,
   heldBefore,
   homeScreens,
   inputMessage,
+  inputOptionsChanged,
+  inputOptionsReset,
   inputSettings,
   namedReturn,
   peerWay,
@@ -343,4 +346,21 @@ test("what a session says about the desk is checked piece by piece, and a piece 
 test("other programs that share keyboard and mouse are named once, whatever the case of the file", () => {
   assert.deepEqual(rivalsRunning(["explorer.exe", "PowerToys.MouseWithoutBorders.exe", "powertoys.mousewithoutbordershelper.exe", "barriers.exe"]), ["Mouse Without Borders (PowerToys)", "Barrier"]);
   assert.deepEqual(rivalsRunning(["powertoys.exe", "powertoys.awake.exe", "synergy-notes.exe", "deskswitch.exe"]), []);
+});
+
+test("back to the usual puts back following the screens and the sides, only while this computer sends", () => {
+  const mine = { mode: "both" as const, follow: false, neighbors: { nb: "right" as const, gone: "top" as const } };
+  assert.deepEqual(inputOptionsChanged({ ...defaultInput, mode: "both" }, ["nb"]), []);
+  assert.deepEqual(inputOptionsChanged(mine, ["nb"]), ["follow", "neighbors"]);
+  // A side kept for a computer that is no longer paired shows nowhere: it does not count.
+  assert.deepEqual(inputOptionsChanged(mine, ["other"]), ["follow"]);
+  // Receiving only or off, neither option is on the page.
+  assert.deepEqual(inputOptionsChanged({ ...mine, mode: "receive" }, ["nb"]), []);
+  assert.deepEqual(inputOptionsChanged({ ...mine, mode: "off" }, ["nb"]), []);
+  const { apply, undo } = inputOptionsReset(mine, ["nb"]);
+  assert.deepEqual(apply, { follow: true, neighbors: {} });
+  // The mode is never touched, and undoing gives back every side, the kept one too.
+  assert.deepEqual({ ...mine, ...apply, ...undo }, mine);
+  assert.deepEqual(inputOptionsReset({ ...mine, follow: true }, ["nb"]).apply, { neighbors: {} });
+  assert.deepEqual(inputOptionsReset(mine, ["other"]).apply, { follow: true });
 });

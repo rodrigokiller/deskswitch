@@ -148,7 +148,9 @@ export function UsbSettings({ text }: { text: Messages }) {
   );
   return (
     <section className="block usb-settings">
-      <h2 className="label">{text.wayUsb}</h2>
+      <h2 className="label" data-find="usb">
+        {text.wayUsb}
+      </h2>
       <p className="muted">{text.usbIntro}</p>
       <div className="prefs">
         <div className="pref">
@@ -220,7 +222,9 @@ export function UsbSettings({ text }: { text: Messages }) {
 export function DeskhopNote({ view, text }: { view: UsbView; text: Messages }) {
   return (
     <section className="block usb-settings">
-      <h2 className="label">{text.wayDeskhop}</h2>
+      <h2 className="label" data-find="deskhop">
+        {text.wayDeskhop}
+      </h2>
       <p className="muted">{text.deskhopIntro}</p>
       <p>
         <State kind={view.deskhop ? "confirmed" : "unavailable"}>{view.deskhop ? text.wayDeskhopFound : text.wayDeskhopNone}</State>

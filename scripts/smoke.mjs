@@ -18,6 +18,7 @@ import { testUsbFollow } from "./smoke-usb.mjs";
 import { testBuiltIn } from "./smoke-builtin.mjs";
 import { testFirstUse } from "./smoke-first.mjs";
 import { openSettings } from "./smoke-settings.mjs";
+import { testBackToDefault, testNarrowSearch, testSettingsSearch } from "./smoke-find.mjs";
 
 const { version } = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 const profile = await mkdtemp(join(tmpdir(), "deskswitch-smoke-"));
@@ -515,7 +516,8 @@ async function openAndClose(theme, scenario = "monitors") {
         await openSettings(page, name);
         await shot(`settings-${file}`);
       }
-      await openSettings(page, "Geral");
+      await testSettingsSearch(page, (name, locator) => shot(name, locator));
+      await testBackToDefault(page, (name, locator) => shot(name, locator));
       await testAbout(page, (name, locator) => shot(name, locator));
       await page.getByRole("button", { name: "English", exact: true }).click();
       await page.locator(".tab[aria-current=page]").getByText("Settings", { exact: true }).waitFor();
@@ -533,6 +535,7 @@ async function openAndClose(theme, scenario = "monitors") {
       await openSettings(page, "Telas");
       assert.ok(await page.locator(".settings-nav").evaluate((nav) => nav.scrollWidth >= nav.clientWidth && getComputedStyle(nav).display === "flex"));
       await shot("settings-narrow");
+      await testNarrowSearch(page, (name, locator) => shot(name, locator));
     }
     await page.evaluate(() => setTimeout(() => window.close(), 0));
     assert.equal((await Promise.race([exit, deadline]))[0], 0);

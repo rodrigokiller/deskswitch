@@ -40,7 +40,7 @@ export function LockScreenRow({ service: { view, act }, text }: { service: LockS
   // A stopped or older service is put right by installing the one this app carries over it.
   const repair = !view.busy && view.available && installed && (view.state === "stopped" || view.outdated);
   return (
-    <div className="lock-row">
+    <div className="lock-row" data-find="input-lock">
       <div className="pref">
         <span className="pref-name">
           {text.inputLock}

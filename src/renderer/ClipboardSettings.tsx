@@ -56,7 +56,7 @@ export function ClipboardSettings({ sync, text }: { sync: SyncView; text: Messag
   const showSkipped = settings.mode === "both" && skipped && (!last || skipped.at > last.at);
   return (
     <section className="block clip-settings">
-      <BlockHead title={<h2 className="label">{text.clipTitle}</h2>} help={`${text.clipIntro} ${text.clipNote}`} text={text} />
+      <BlockHead title={<h2 className="label">{text.clipTitle}</h2>} help={`${text.clipIntro} ${text.clipNote}`} text={text} find="clipboard" />
       <div className="prefs">
         <div className="pref">
           <span>{text.clipMode}</span>

@@ -456,6 +456,51 @@ try {
   );
   await a.page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await b.page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+
+  // The search of Settings, with More options closed: the lock screen option is found by a word of its name, and
+  // choosing it opens the row and marks the option. Chosen with Enter, an option takes the focus.
+  const moreA = inputA.locator(".more-row");
+  await moreA.click();
+  assert.equal(await moreA.getAttribute("aria-expanded"), "false");
+  const navA = a.page.locator(".settings-nav");
+  const searchA = navA.getByRole("searchbox", { name: "Procurar nas configurações" });
+  await searchA.fill("bloqueio");
+  const foundA = navA.locator(".find-item");
+  await foundA.getByText("Teclado e mouse · Mais opções", { exact: true }).waitFor();
+  assert.equal(await foundA.count(), 1);
+  assert.equal(await foundA.locator(".find-missing").count(), 0);
+  await foundA.first().click();
+  await inputA.locator(".lock-row[data-found]").waitFor();
+  assert.equal(await moreA.getAttribute("aria-expanded"), "true");
+  await shot(a.page, "find-lock-light");
+  await searchA.fill("onde fica");
+  await searchA.press("Enter");
+  await inputA.locator(".input-peers[data-found]").waitFor();
+  assert.equal(await a.page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Onde fica: Notebook");
+  await navA.getByRole("button", { name: "Limpar busca", exact: true }).click();
+  await navA.locator(".settings-item[aria-current=page]").getByText("Teclado e mouse", { exact: true }).waitFor();
+
+  // Back to the default in More options: what is not as it comes is named, one key puts it back, and the same line
+  // undoes it. The Notebook goes to the left first: the stand-in only plays a trip to the right.
+  const footA = inputA.locator(".more-foot");
+  const settingsA = async () => (await a.page.evaluate(() => window.api.getInput())).settings;
+  await footA.getByText("Fora do padrão: Onde fica", { exact: true }).waitFor();
+  await where.selectOption("left");
+  await inputA.getByRole("group", { name: "Seguir as telas" }).getByRole("button", { name: "Não", exact: true }).click();
+  await footA.getByText("Fora do padrão: Seguir as telas, Onde fica", { exact: true }).waitFor();
+  await footA.scrollIntoViewIfNeeded();
+  await shot(a.page, "input-reset-light");
+  await footA.getByRole("button", { name: "Voltar ao padrão", exact: true }).click();
+  await footA.getByText("Voltou ao padrão.", { exact: true }).waitFor();
+  let putBack = await settingsA();
+  assert.deepEqual([putBack.mode, putBack.follow, putBack.neighbors], ["both", true, {}]);
+  assert.equal(await where.inputValue(), "none");
+  await footA.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await footA.getByText("Fora do padrão: Seguir as telas, Onde fica", { exact: true }).waitFor();
+  putBack = await settingsA();
+  assert.deepEqual([putBack.follow, Object.values(putBack.neighbors)], [false, ["left"]]);
+  await footA.getByRole("button", { name: "Voltar ao padrão", exact: true }).click();
+  await footA.getByText("Voltou ao padrão.", { exact: true }).waitFor();
   await inputA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligado", exact: true }).click();
   await inputB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Desligado", exact: true }).click();
 

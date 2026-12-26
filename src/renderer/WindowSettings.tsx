@@ -11,7 +11,7 @@ export function WindowSettings({ prefs, text }: { prefs: PreferenceState; text: 
     <section className="block">
       <BlockHead title={<h2 className="label">{text.windowSection}</h2>} help={text.windowNote} text={text} />
       <div className="prefs">
-        <div className="pref">
+        <div className="pref" data-find="close">
           <span>{text.closeAction}</span>
           <Segmented
             label={text.closeAction}
@@ -23,7 +23,7 @@ export function WindowSettings({ prefs, text }: { prefs: PreferenceState; text: 
             ]}
           />
         </div>
-        <div className="pref">
+        <div className="pref" data-find="minimize">
           <span>{text.minimizeAction}</span>
           <Segmented
             label={text.minimizeAction}
@@ -35,7 +35,7 @@ export function WindowSettings({ prefs, text }: { prefs: PreferenceState; text: 
             ]}
           />
         </div>
-        <div className="pref">
+        <div className="pref" data-find="login">
           <span>{text.openAtLogin}</span>
           {view.loginAvailable ? (
             <Segmented

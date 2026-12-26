@@ -88,6 +88,19 @@ export const defaultAwake: AwakeSettings = {
   schedule: { days: [1, 2, 3, 4, 5], from: 9 * 60, to: 18 * 60 },
   hidden: false,
 };
+/** The options of Keep awake that wait in More options: the switches, not the lists and hours typed under them. */
+export const awakeOptions = ["display", "whilePrograms", "whileOnScreen", "whileScheduled", "onlyOnAC", "batteryFloor"] as const;
+export type AwakeOption = (typeof awakeOptions)[number];
+export type AwakeOptionPatch = Partial<Pick<AwakeSettings, AwakeOption>>;
+/** The ones that are not as they come. Without a battery the guards do not show, so they do not count. */
+export function awakeOptionsChanged(settings: AwakeSettings, battery: boolean): AwakeOption[] {
+  return awakeOptions.filter((key) => settings[key] !== defaultAwake[key] && (battery || (key !== "onlyOnAC" && key !== "batteryFloor")));
+}
+/** What puts them back as they come, and what undoes that. The programs, the days and the hours stay as typed. */
+export function awakeOptionsReset(settings: AwakeSettings, battery: boolean): { apply: AwakeOptionPatch; undo: AwakeOptionPatch } {
+  const changed = awakeOptionsChanged(settings, battery);
+  return { apply: Object.fromEntries(changed.map((key) => [key, defaultAwake[key]])), undo: Object.fromEntries(changed.map((key) => [key, settings[key]])) };
+}
 export const emptyAwakeView: AwakeView = {
   settings: defaultAwake,
   state: { active: false, reasons: [], until: null, blocked: null, display: true, program: null, onScreen: null, scheduleUntil: null },

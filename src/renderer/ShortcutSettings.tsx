@@ -1,13 +1,13 @@
-import { BlockHead } from "./ui";
+import { BlockHead, SearchField } from "./ui";
 import type { Messages } from "../shared/locale";
 import { listedProfiles, type InputProfile } from "../shared/profiles";
 import { appShortcutActions, shortcutMatches, type AppShortcutAction } from "../shared/shortcuts";
+import { shortcutLabelKeys } from "../shared/settingsSearch";
 import { Shortcut, ShortcutField, type ShortcutOwner } from "./ShortcutField";
 import type { PreferenceState } from "./usePreferences";
 import type { ProfileState } from "./Profiles";
 import type { ShortcutPair, ShortcutsView } from "./useNav";
 import { useAwakeHidden } from "./Awake";
-import { icons } from "./icons";
 
 /** A profile with its shortcut changed, or without one. */
 export function withShortcut(profile: InputProfile, accelerator: string | null): InputProfile {
@@ -15,14 +15,7 @@ export function withShortcut(profile: InputProfile, accelerator: string | null):
   return accelerator ? { ...rest, shortcut: accelerator } : rest;
 }
 
-const actionLabels = (text: Messages): Record<AppShortcutAction, string> => ({
-  quick: text.shortcutQuick,
-  open: text.shortcutOpen,
-  awake: text.shortcutAwake,
-  home: text.shortcutHome,
-  input: text.shortcutInput,
-  coffee: text.shortcutCoffee,
-});
+const actionLabels = (text: Messages) => Object.fromEntries(appShortcutActions.map((action) => [action, text[shortcutLabelKeys[action]]])) as Record<AppShortcutAction, string>;
 
 /** Who already uses a combination, among the app's actions and the profiles, leaving out the one being edited. With
  * Keep awake hidden, its own shortcut and the profiles that only set it still hold their combinations, unnamed. */
@@ -100,7 +93,7 @@ export function ShortcutSettings({
   ];
   return (
     <section className="block shortcuts-settings">
-      <BlockHead title={<h2 className="label">{text.shortcutsSection}</h2>} help={text.shortcutNote} text={text} />
+      <BlockHead title={<h2 className="label">{text.shortcutsSection}</h2>} help={text.shortcutNote} text={text} find="shortcuts" />
       {pair ? (
         <p className="shortcut-pair" role="status">
           <span>{text.shortcutPair}</span>
@@ -110,27 +103,7 @@ export function ShortcutSettings({
           </button>
         </p>
       ) : (
-        <div className="shortcut-search">
-          {icons.search}
-          <input
-            className="field"
-            type="text"
-            role="searchbox"
-            spellCheck={false}
-            aria-label={text.shortcutSearch}
-            placeholder={text.shortcutSearchHint}
-            value={query}
-            onChange={(event) => change({ query: event.currentTarget.value })}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && query) change({ query: "" });
-            }}
-          />
-          {query && (
-            <button className="icon-btn" type="button" aria-label={text.shortcutSearchClear} title={text.shortcutSearchClear} onClick={() => change({ query: "" })}>
-              {icons.close}
-            </button>
-          )}
-        </div>
+        <SearchField value={query} onChange={(value) => change({ query: value })} label={text.shortcutSearch} hint={text.shortcutSearchHint} clearLabel={text.shortcutSearchClear} />
       )}
       {groups.map(([group, title]) => {
         const list = visible.filter((row) => row.group === group);
