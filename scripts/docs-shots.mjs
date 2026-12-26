@@ -68,6 +68,8 @@ async function capture(language) {
     };
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await page.locator(".bar").waitFor({ timeout: 20000 });
+    // The computer of the pictures has an example name: the name of the machine that takes them never shows.
+    await page.evaluate(() => window.api.renameComputer("Desktop"));
     await page.locator(".tab").nth(3).click();
     await page.getByRole("button", { name: language.button, exact: true }).click();
     // The map with the desk's main screen selected.
