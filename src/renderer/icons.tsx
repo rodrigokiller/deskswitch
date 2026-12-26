@@ -88,6 +88,12 @@ export const icons = {
       <path d="M2 8h11M9 4l4 4-4 4" />
     </Icon>
   ),
+  // The turn of a row that opens what waits behind it.
+  chevron: (
+    <Icon size={14}>
+      <path d="M6 3.5 10.5 8 6 12.5" />
+    </Icon>
+  ),
   // Back and forward through the places the window showed.
   back: (
     <Icon size={14}>

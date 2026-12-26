@@ -37,20 +37,21 @@ export async function testProvenSamsung(page, capture) {
   assert.equal(await editor.locator(".own-row").count(), 3);
   await inspector.getByRole("button", { name: /^(Entradas deste monitor|This monitor's inputs)$/ }).click();
   await editor.waitFor({ state: "detached" });
-  // Computers by input: one form for both inputs, then the screen labels the confirmed one.
+  // Whose screen it is: the pencil opens one form for both inputs, then the screen labels the confirmed one.
   // The profile is shared between runs, so the second theme finds the names already saved.
-  const rows = inspector.locator(".computer-row dd");
-  await rows.first().waitFor();
+  const whose = inspector.getByRole("button", { name: /^(Editar todas as entradas|Edit every input)$/ });
+  await whose.waitFor();
   const named = inspector.locator(".computer-row .computer-name");
-  if ((await named.allTextContents()).join() !== "Desktop,Notebook") {
-    await inspector.getByRole("button", { name: /^(Editar|Edit): (Computadores por entrada|Computers by input)$/ }).click();
+  if ((await named.allTextContents()).join() !== "Notebook,Desktop") {
+    await whose.click();
     await inspector.getByLabel("DisplayPort", { exact: true }).fill("Desktop");
     await inspector.getByLabel("USB-C", { exact: true }).fill("Notebook");
     await inspector.getByRole("button", { name: /^(Salvar|Save)$/ }).click();
   }
   await tile.locator(".tile-pc").getByText("Notebook", { exact: true }).waitFor();
   await inspector.locator(".readout-pc").getByText("Notebook", { exact: true }).waitFor();
-  assert.deepEqual(await named.allTextContents(), ["Desktop", "Notebook"]);
+  // The input on screen comes first in the list.
+  assert.deepEqual(await named.allTextContents(), ["Notebook", "Desktop"]);
   // Neither name is a computer of the Sync here: the list says they are only labels.
   assert.deepEqual(await inspector.locator(".computer-row .computer-kind").allTextContents(), ["só etiqueta", "só etiqueta"]);
   // The portrait screen shares only its right edge, with the primary one.
@@ -213,14 +214,13 @@ export async function testCodeWithoutPorts(page) {
 export async function testComputerDisplay(page, capture) {
   const settings = async (group, option) => {
     await openSettings(page, "Telas");
-    await page.getByRole("group", { name: group }).getByRole("button", { name: option, exact: true }).click();
+    await page.getByRole("group", { name: group, exact: true }).getByRole("button", { name: option, exact: true }).click();
     await page.locator(".tab").nth(0).click();
   };
   const samsung = page.locator(".tile").nth(0);
   const primary = page.locator(".tile").nth(1);
   const inspector = page.locator(".side .inspector");
-  await settings("Nas teclas", "Porta e computador");
-  await settings("Em destaque", "Computador");
+  await settings("O que mostrar", "Os dois");
   await samsung.locator(".tile-input").getByText("Desktop", { exact: true }).waitFor();
   assert.equal(await samsung.locator(".tile-pc").textContent(), "DP");
   // HDMI has no computer named: its key keeps the port's own name, with nothing under it.
@@ -228,10 +228,15 @@ export async function testComputerDisplay(page, capture) {
   assert.deepEqual(await samsung.locator(".key-sub").allTextContents(), ["DP", "USB-C", ""]);
   // Name one input of the primary screen: its keys grow together and the unnamed ones can collapse.
   await page.locator(".rail button").nth(1).click();
-  const rows = inspector.locator(".computer-row dd");
-  await rows.first().waitFor();
+  // It shows an input with no computer on a desk that uses names: it asks whose it is, on its face and in the panel.
+  const whose = inspector.getByRole("button", { name: /^(Editar todas as entradas|Edit every input)$/ });
+  await whose.waitFor();
+  const ask = inspector.locator(".ask");
+  await ask.getByText("Qual computador está nesta tela agora?", { exact: true }).waitFor();
+  const asks = primary.getByRole("button", { name: "De quem é?", exact: true });
+  await asks.waitFor();
   if (!(await inspector.locator(".computer-row .computer-name").allTextContents()).includes("Notebook")) {
-    await inspector.getByRole("button", { name: /^(Editar|Edit): (Computadores por entrada|Computers by input)$/ }).click();
+    await whose.click();
     await inspector.getByLabel("HDMI 2", { exact: true }).fill("Notebook");
     await inspector.getByRole("button", { name: /^(Salvar|Save)$/ }).click();
   }
@@ -248,8 +253,33 @@ export async function testComputerDisplay(page, capture) {
   await primary.getByRole("button", { name: /Mostrar entradas sem computador: 1$/ }).click();
   assert.equal(await primary.locator(".key-main").count(), 3);
   await settings("Entradas sem computador", "Mostrar");
-  await settings("Em destaque", "Porta");
-  await settings("Nas teclas", "Porta");
+  await settings("O que mostrar", "Porta");
   await samsung.locator(".tile-input").getByText("DP", { exact: true }).waitFor();
   assert.equal(await samsung.locator(".key-main").count(), 0);
+
+  // One click answers whose picture the primary screen shows now: the key writes this computer's exact name.
+  await page.locator(".rail button").nth(1).click();
+  const me = (await page.evaluate(() => window.api.getSyncView())).me.name;
+  await asks.click();
+  await ask.locator(".ask-key").first().waitFor();
+  await capture("whose-ask");
+  await ask.locator(".ask-key").filter({ hasText: me }).click();
+  await ask.waitFor({ state: "detached" });
+  await inspector.locator(".readout-pc").getByText(me, { exact: true }).waitFor();
+  await primary.locator(".tile-pc").getByText(me, { exact: true }).waitFor();
+  assert.equal(await asks.count(), 0);
+  // Answered, the list starts with the input on screen. Change asks again, and another name is typed there.
+  assert.equal(await inspector.locator(".computer-row").first().locator(".now-tag").count(), 1);
+  await capture("whose-answered");
+  await inspector.getByRole("button", { name: "Mudar", exact: true }).click();
+  assert.equal(await ask.locator('.ask-key[aria-pressed="true"]').count(), 1);
+  await ask.getByRole("button", { name: "Outro nome", exact: true }).click();
+  await ask.locator("input.field").fill("Console");
+  await ask.getByRole("button", { name: "Salvar", exact: true }).click();
+  await inspector.locator(".readout-pc").getByText("Console", { exact: true }).waitFor();
+  // Back to how it was found: the pencil clears the name, and the screen asks again.
+  await whose.click();
+  await inspector.getByLabel("HDMI 1", { exact: true }).fill("");
+  await inspector.getByRole("button", { name: /^(Salvar|Save)$/ }).click();
+  await ask.waitFor();
 }

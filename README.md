@@ -13,7 +13,7 @@
 - **Picture.** Brightness and contrast over DDC/CI, and the Windows SDR brightness on HDR screens, for one monitor or for all of them together.
 - **Profiles.** Inputs and picture levels for several monitors at once, applied by a click, a global shortcut or at set hours. Profiles can be copied from a paired computer.
 - **Quick panel.** A panel by the clock with every monitor's inputs and brightness, the profiles and Keep awake, without opening the window.
-- **Computers by input.** Say which computer is behind each input ("Desktop" on DisplayPort, "Notebook" on USB-C) and the map names computers instead of ports.
+- **Whose screen it is.** Say which computer is on a screen with one click on its name ("Desktop" on DisplayPort, "Notebook" on USB-C) and the map names computers instead of ports.
 - **Coming back.** When a monitor changed input by itself while you were away, DeskSwitch tells you and can bring the screens back.
 
 Between computers, all optional and off until you turn them on:
@@ -55,7 +55,7 @@ Profiles, names and settings live in `%APPDATA%\DeskSwitch`.
 
 1. The first time, a guide shows what was found: the monitors that answer, with their inputs, and the ones that did not, with what to do. It stays in **About → First use**.
 2. **Monitors** opens with the map. Pick a screen on the map or by its number; the side panel shows what it reports. Click an input key, on the screen or in the panel, to switch.
-3. Use the pencil in **Computers by input** to name the computer behind each input. Use the pencil beside the monitor's name to give the screen a name of your own.
+3. In **Whose screen it is**, click the name of the computer the screen shows now; the pencil there names every input at once. Use the pencil beside the monitor's name to give the screen a name of your own.
 4. The sliders icon in the panel opens **Picture**: brightness, contrast and SDR brightness.
 5. In **Profiles**, create a profile and choose, for each monitor, the input and the picture levels it sets. Give it a shortcut or set hours if you like. **Import** copies profiles from a paired computer.
 6. The icon by the clock opens the quick panel. A right click on it lists the profiles.

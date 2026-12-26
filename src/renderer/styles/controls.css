@@ -760,3 +760,70 @@ button.key[data-unnamed]::after {
   background: var(--ink);
   color: var(--paper);
 }
+
+/* More options: one row that opens what is set once and left alone. Closed, it says how each option inside stands,
+   and what differs from the usual reads in full ink. */
+.more {
+  display: grid;
+  gap: 14px;
+}
+.more-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  align-items: start;
+  gap: 2px 8px;
+  width: 100%;
+  padding: 10px 10px 11px 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  text-align: left;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease);
+}
+.more-row:hover {
+  border-color: var(--ink-3);
+  background: var(--well);
+}
+.more-row > svg {
+  margin-top: 2px;
+  color: var(--ink-2);
+  transition: rotate 160ms var(--ease);
+}
+.more-row[aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+.more-row strong {
+  font-weight: 500;
+}
+.more-sum {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 16px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.more-sum b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.more-body {
+  display: grid;
+  gap: 12px;
+  padding-left: 22px;
+}
+.more-body .pref-name small {
+  max-width: 46ch;
+  line-height: 1.35;
+}
+@media (prefers-reduced-motion: reduce) {
+  .more-row > svg {
+    transition: none;
+  }
+}
+@media (max-width: 860px) {
+  .more-body {
+    padding-left: 0;
+  }
+}

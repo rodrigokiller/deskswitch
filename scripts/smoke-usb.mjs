@@ -16,9 +16,22 @@ async function until(page, question, timeout = 30000) {
 // picked from the list, a profile is set for each way, and each is applied when the keyboard leaves and arrives.
 export async function testUsbFollow(page, capture) {
   const pt = (await page.evaluate(() => document.documentElement.lang)).startsWith("pt");
+  // The USB switch and the DeskHop have their own pages behind Keyboard and mouse: a way has its row in view while in
+  // use, and in More options otherwise.
+  const usbKey = /^(Abrir|Open): (Switch USB|USB switch)$/;
+  const openWay = async (name) => {
+    const key = page.getByRole("button", { name });
+    if (!(await key.count())) await page.locator(".input-settings .more-row").click();
+    await key.click();
+  };
+  const backToInput = async () => {
+    await page.locator(".way-back").click();
+    await page.locator(".input-settings").waitFor();
+  };
   const openUsb = async () => {
     await openSettings(page, pt ? "Teclado e mouse" : "Keyboard and mouse");
-    await page.locator(".ways .way").nth(1).click();
+    if (await page.locator(".way-back").count()) await backToInput();
+    await openWay(usbKey);
     await page.locator(".usb-settings").waitFor();
   };
   await page.evaluate(async () => {
@@ -29,22 +42,26 @@ export async function testUsbFollow(page, capture) {
     await window.api.saveProfile({ id: "usb-away", name: "USB fora", targets: [{ ...wide, input: 17 }] });
   });
   await openSettings(page, pt ? "Teclado e mouse" : "Keyboard and mouse");
-  const ways = page.locator(".ways .way");
-  assert.equal(await ways.count(), 3);
-  assert.equal(await ways.nth(0).getAttribute("aria-pressed"), "true");
-  await page.locator(".input-settings").waitFor();
-  // No board on the stand-in's USB: the DeskHop way is hatched and says so.
-  await ways
-    .nth(2)
+  const input = page.locator(".input-settings");
+  await input.waitFor();
+  // Not in use, the other ways wait in More options: its closed row says how each stands, and inside each has a row.
+  const more = input.locator(".more-row");
+  await more.getByText(/^(Switch USB: sem aparelho escolhido|USB switch: no device chosen)$/).waitFor();
+  await more.click();
+  const others = input.locator(".more-body .cursor-list li");
+  assert.equal(await others.count(), 2);
+  // No board on the stand-in's USB: its row says so, and its page tells what that means.
+  await others
+    .nth(1)
     .getByText(/^(Nenhuma placa encontrada|No board found)$/)
     .waitFor();
-  assert.equal(await ways.nth(2).getAttribute("data-absent"), "true");
-  await ways.nth(2).click();
+  await openWay(/^(Abrir|Open): DeskHop$/);
   await page
     .locator(".usb-settings")
     .getByText(/Nenhuma placa DeskHop responde|No DeskHop board answers/)
     .waitFor();
-  await ways.nth(1).click();
+  await backToInput();
+  await openWay(usbKey);
   const usb = page.locator(".usb-settings");
   await usb
     .getByText(/^(Sem aparelho escolhido|No device chosen)$/)
@@ -64,10 +81,6 @@ export async function testUsbFollow(page, capture) {
   await chooser.waitFor({ state: "detached" });
   await until(page, () => window.api.getUsb().then((view) => view.settings.enabled && view.settings.device?.key === "VID_1A2B&PID_0001"));
   await usb.getByText("VID 1A2B · PID 0001", { exact: true }).waitFor();
-  await ways
-    .nth(1)
-    .getByText(/^(Seguindo|Following)$/)
-    .waitFor();
   // The tab of the page tells the USB switch is followed beside the network way.
   assert.match(await page.locator(".settings-nav [aria-current=page]").getAttribute("aria-description"), / · USB$/);
   await usb.getByRole("combobox", { name: /^(Quando chegar a este computador|When it arrives at this computer)$/ }).selectOption({ label: "USB aqui" });
@@ -107,6 +120,19 @@ export async function testUsbFollow(page, capture) {
     .first()
     .waitFor();
   assert.equal(await said.count(), 0);
+  // Followed, the USB switch has its row in view on the page, no longer in More options.
+  await openSettings(page, pt ? "Teclado e mouse" : "Keyboard and mouse");
+  await input
+    .locator(":scope > .cursor-list")
+    .getByText(/^(Switch USB|USB switch)$/)
+    .waitFor();
+  assert.equal(
+    await input
+      .locator(".more-body")
+      .getByText(/^(Switch USB|USB switch)$/)
+      .count(),
+    0,
+  );
   await openUsb();
   await usb.getByText(/^(Teclado e mouse (neste|em outro) computador|Keyboard and mouse on (this|another) computer), (desde|since) \d\d:\d\d/).waitFor();
   await usb.getByText(/^(Saiu às|Left at|Chegou às|Arrived at) \d\d:\d\d/).waitFor();
@@ -114,9 +140,10 @@ export async function testUsbFollow(page, capture) {
 
   // Turned off, nothing is looked at; what was chosen stays for the next time.
   await follow.getByRole("button", { name: /^(Não|No)$/ }).click();
-  await ways
-    .nth(1)
+  await usb
+    .locator(".state")
     .getByText(/^(Desligado|Off)$/)
+    .first()
     .waitFor();
   const off = await page.evaluate(() => window.api.getUsb());
   assert.equal(off.present, null);

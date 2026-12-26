@@ -4,7 +4,7 @@ import { maxAliasLength } from "../shared/monitorAlias";
 import type { Sync } from "./useSync";
 import { useInputComputerAssignments } from "./InputComputerAssignments";
 import { State } from "./status";
-import { Segmented } from "./ui";
+import { BlockHead, Segmented } from "./ui";
 import { Shortcut } from "./ShortcutField";
 import type { PreferenceState } from "./usePreferences";
 import type { ComebackMode } from "../shared/comeback";
@@ -21,7 +21,7 @@ export function ComputerSettings({ sync, prefs, text }: { sync: Sync; prefs: Pre
   const next = draft.trim();
   return (
     <section className="block this-computer">
-      <h2 className="label">{text.thisComputer}</h2>
+      <BlockHead title={<h2 className="label">{text.thisComputer}</h2>} help={`${text.thisComputerHint} ${text.comebackNote}`} text={text} />
       <form
         className="this-computer-form"
         onSubmit={async (event) => {
@@ -58,7 +58,6 @@ export function ComputerSettings({ sync, prefs, text }: { sync: Sync; prefs: Pre
       <p className="fine">
         {text.thisComputerUses}: {uses.length ? `${uses.length}` : text.thisComputerNoInputs}
       </p>
-      <p className="hint">{text.thisComputerHint}</p>
       {prefs.view && (
         <div className="prefs">
           <div className="pref">
@@ -82,7 +81,6 @@ export function ComputerSettings({ sync, prefs, text }: { sync: Sync; prefs: Pre
         </button>
         {prefs.view?.shortcuts.home && <Shortcut accelerator={prefs.view.shortcuts.home} text={text} />}
       </div>
-      <p className="hint">{text.comebackNote}</p>
     </section>
   );
 }

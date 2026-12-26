@@ -71,6 +71,13 @@ const ptBR = {
     "Impede o repouso só enquanto o DeskSwitch estiver aberto, com um pedido de energia do Windows que some ao sair. Cada computador decide por si; Todos envia o mesmo modo aos computadores pareados conectados.",
   awakeAutoNote:
     "Os gatilhos automáticos valem mesmo com o modo Desligado. Na tela confere a entrada de cada monitor a cada minuto. Os horários seguem o relógio deste computador; uma faixa que termina antes de começar passa da meia-noite.",
+  awakeSumNothing: "nada",
+  awakeSumNone: "nenhuma",
+  awakeSumProgram: "programa aberto",
+  awakeSumScreen: "na tela",
+  awakeSumSchedule: "horários",
+  awakeSumBattery: "bateria abaixo de 20%",
+  awakeSumAC: "só na tomada",
 };
 const en = {
   awakeTitle: "Keep awake",
@@ -144,6 +151,13 @@ const en = {
     "Holds off sleep only while DeskSwitch is open, through a Windows power request that ends when it quits. Each computer decides for itself; All sends the same mode to the paired computers that are connected.",
   awakeAutoNote:
     "Automatic triggers work even with the mode off. On screen checks each monitor's input every minute. Hours follow this computer's clock; a range that ends before it starts runs past midnight.",
+  awakeSumNothing: "nothing",
+  awakeSumNone: "none",
+  awakeSumProgram: "program open",
+  awakeSumScreen: "on screen",
+  awakeSumSchedule: "set hours",
+  awakeSumBattery: "battery under 20%",
+  awakeSumAC: "only on mains",
 } satisfies Record<keyof typeof ptBR, string>;
 
 export const awakeMessages = { ptBR, en };

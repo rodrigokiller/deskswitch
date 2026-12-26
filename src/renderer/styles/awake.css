@@ -194,12 +194,10 @@ select.field {
 .clip-state {
   margin: 0;
 }
-.input-peers,
-.input-portals {
+.input-peers {
   border-bottom: 1px solid var(--line);
 }
-.input-peers li,
-.input-portals li {
+.input-peers li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -322,12 +320,15 @@ select.field {
 /* Keyboard and mouse: how the cursor reaches each paired computer now, or what is missing for it. */
 .input-way {
   flex-basis: 100%;
-  display: grid;
-  gap: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
   margin: 0;
 }
-.input-way .state > span {
-  white-space: normal;
+.input-way .fine {
+  flex: 1 1 300px;
 }
 /* The lock screen service: its state under the name, the keys on the right, the note below. */
 .lock-row .pref {
@@ -347,54 +348,52 @@ select.field {
   margin-top: 8px;
 }
 
-/* Keyboard and mouse: the ways side by side, each a key with its state; the chosen one is lit underneath, and a way
-   with no hardware to show is hatched. */
+/* Keyboard and mouse: one ruled row per paired computer, and per other way in use, with its state on the right. */
 .ways-page {
   display: grid;
-  gap: 18px;
+  gap: 14px;
 }
-.ways {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.way-back {
+  justify-self: start;
+  margin-left: -8px;
+  color: var(--ink-2);
+}
+.cursor-list {
+  border-bottom: 1px solid var(--line);
+}
+.cursor-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 40px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.cursor-list .state > span {
+  white-space: normal;
+}
+.way-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 10px;
+}
+/* The keys that bring keyboard and mouse back, said where they are needed. */
+.keys-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.keys-line span {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-}
-.way {
-  display: grid;
-  gap: 3px;
-  padding: 9px 12px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r);
-  background: var(--paper);
-  box-shadow: inset 0 -2px transparent;
-  text-align: left;
-  transition:
-    background-color 120ms var(--ease),
-    border-color 120ms var(--ease);
-}
-.way:hover {
-  border-color: var(--ink-3);
-  background: var(--well);
-}
-.way[aria-pressed="true"] {
-  border-color: var(--ink-3);
-  box-shadow: inset 0 -2px var(--red);
-}
-.way strong {
-  font-weight: 600;
-}
-.way .state {
-  font-size: 12.5px;
-  color: var(--ink-2);
-}
-.way[data-absent] {
-  border-style: dashed;
-  color: var(--ink-2);
-  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--well) 5px 6px);
-}
-@media (max-width: 720px) {
-  .ways {
-    grid-template-columns: 1fr;
-  }
 }
 /* Two groups of rows in a row share one rule. */
 .usb-settings .prefs:has(+ .prefs) {

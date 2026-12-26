@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import electron from "electron";
-import { openSettings } from "./smoke-settings.mjs";
+import { openMore, openSettings } from "./smoke-settings.mjs";
 
 const base = 42000 + Math.floor(Math.random() * 6000);
 const launched = [];
@@ -130,9 +130,14 @@ try {
   await modeOf(b).getByRole("button", { name: "Só receber", exact: true }).click();
   await openSettings(a.page, "Teclado e mouse");
   await modeOf(a).getByRole("button", { name: "Enviar e receber", exact: true }).click();
-  const noWay = a.page.locator(".input-settings .input-way");
+  const noWay = a.page.locator(".input-settings .cursor-list li").filter({ hasText: "Notebook" });
   await noWay.getByText("Sem caminho agora.").waitFor({ timeout: 20000 });
   await noWay.locator(".fine").getByText("Nenhuma entrada tem o nome Notebook.", { exact: false }).waitFor();
+  // What is missing is one click away: the key leads to the Monitors page, where a screen is told whose it is.
+  await noWay.getByRole("button", { name: "Dizer em qual tela ele está", exact: true }).click();
+  await a.page.locator('.tab[aria-current="page"]').getByText("Monitores", { exact: true }).waitFor();
+  await openSettings(a.page, "Teclado e mouse");
+  await noWay.getByText("Sem caminho agora.").waitFor({ timeout: 20000 });
   await a.page.locator(".input-settings .notice.warn").getByText("Mouse Without Borders (PowerToys)").waitFor();
   assert.equal(await b.page.locator(".input-settings .notice.warn").count(), 0);
   await shot(a.page, "input-no-way-light");
@@ -308,6 +313,7 @@ try {
   await inputB.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Só receber", exact: true }).click();
   // The lock screen service on the Notebook: off until asked for, installed by the key, its state read back before
   // the key says so, and removed by the same key. Nothing is installed on this machine: a stand-in answers.
+  await openMore(b.page, ".input-settings");
   const lockB = inputB.locator(".lock-row");
   const lockKeys = (row) => row.getByRole("group", { name: "Alcançar a tela de bloqueio" });
   await lockB.getByText("Serviço não instalado", { exact: true }).waitFor();
@@ -327,6 +333,8 @@ try {
   const inputA = a.page.locator(".input-settings");
   await inputA.getByRole("group", { name: "Neste computador" }).getByRole("button", { name: "Enviar e receber", exact: true }).click();
   // On the Desktop the administrator says no: nothing changes, and the page says why.
+  await inputA.locator(".more-row").getByText("Tela de bloqueio: não alcança", { exact: true }).waitFor();
+  await openMore(a.page, ".input-settings");
   const lockA = inputA.locator(".lock-row");
   await lockKeys(lockA).getByRole("button", { name: "Sim", exact: true }).click();
   await lockA.getByText("O pedido de administrador foi recusado. Nada mudou.", { exact: true }).waitFor({ timeout: 10000 });
@@ -335,7 +343,7 @@ try {
   await where.waitFor({ timeout: 15000 });
   await until(a.page, () => window.api.getSyncView().then((view) => view.peers.some((peer) => peer.state?.input?.accepts)), 15000);
   // By now the portrait screen's input carries the Notebook's name: the page says the cursor goes through it.
-  await inputA.locator(".input-way").getByText("Passa pela tela", { exact: false }).waitFor({ timeout: 15000 });
+  await inputA.locator(".cursor-list").getByText("O cursor passa pela tela", { exact: false }).waitFor({ timeout: 15000 });
   await where.selectOption("right");
   await until(b.page, () => window.api.getInput().then((view) => view.last?.role === "received" && view.state.role === "idle"), 20000);
   const received = await b.page.evaluate(() => window.api.getInput());

@@ -4,9 +4,8 @@ import { emptyLockService, type LockServiceView } from "../shared/lockService";
 import { Segmented } from "./ui";
 import { State, type StateKind } from "./status";
 
-// The lock screen service in Settings. On means the service is installed, off means it is not: the state shown is
-// what Windows says, read again whenever the page opens, and it comes before the key that changes it.
-export function LockScreenRow({ text }: { text: Messages }) {
+/** The lock screen service as Windows reports it, read again whenever the page opens, and the way to change it. */
+export function useLockService() {
   const [view, setView] = useState<LockServiceView>(emptyLockService);
   useEffect(() => {
     let live = true;
@@ -21,6 +20,13 @@ export function LockScreenRow({ text }: { text: Messages }) {
     };
   }, []);
   const act = (request: () => Promise<LockServiceView>) => void request().then(setView, () => {});
+  return { view, act };
+}
+export type LockService = ReturnType<typeof useLockService>;
+
+// The lock screen service in Settings. On means the service is installed, off means it is not: the state shown is
+// what Windows says, and it comes before the key that changes it.
+export function LockScreenRow({ service: { view, act }, text }: { service: LockService; text: Messages }) {
   const installed = view.state !== "absent";
   const state: { kind: StateKind; label: string } = view.busy
     ? { kind: "running", label: view.busy === "installing" ? text.inputLockInstalling : text.inputLockRemoving }

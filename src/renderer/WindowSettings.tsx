@@ -1,5 +1,5 @@
 import type { Messages } from "../shared/locale";
-import { Segmented } from "./ui";
+import { BlockHead, Segmented } from "./ui";
 import type { PreferenceState } from "./usePreferences";
 
 // What closing and minimizing the window do, and starting with Windows. The main process keeps them, since it acts
@@ -9,7 +9,7 @@ export function WindowSettings({ prefs, text }: { prefs: PreferenceState; text: 
   if (!view?.tray) return null;
   return (
     <section className="block">
-      <h2 className="label">{text.windowSection}</h2>
+      <BlockHead title={<h2 className="label">{text.windowSection}</h2>} help={text.windowNote} text={text} />
       <div className="prefs">
         <div className="pref">
           <span>{text.closeAction}</span>
@@ -57,7 +57,6 @@ export function WindowSettings({ prefs, text }: { prefs: PreferenceState; text: 
           <span>{text.preferencesError}</span>
         </p>
       )}
-      <p className="hint">{text.windowNote}</p>
     </section>
   );
 }

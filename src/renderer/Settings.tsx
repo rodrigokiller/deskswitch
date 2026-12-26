@@ -1,6 +1,7 @@
 import type { Messages } from "../shared/locale";
-import { Segmented } from "./ui";
-import { useComputerDisplay } from "./ComputerDisplay";
+import { BlockHead, Segmented } from "./ui";
+import { shownAs, useComputerDisplay, type Shown } from "./ComputerDisplay";
+import { Glyph } from "./status";
 import type { Sync } from "./useSync";
 import { SyncSettings } from "./SyncSettings";
 import { ComputerSettings } from "./ComputerSettings";
@@ -42,6 +43,7 @@ export function Settings({
   shortcuts,
   changeShortcuts,
   openShortcuts,
+  openMonitors,
 }: {
   text: Messages;
   theme: string;
@@ -59,6 +61,8 @@ export function Settings({
   changeShortcuts: (patch: Partial<ShortcutsView>) => void;
   /** Opens the shortcuts page as a new step: narrowed to a pair, searched, or whole. */
   openShortcuts: (to?: { pair?: ShortcutPair; query?: string }) => void;
+  /** Opens the Monitors page, where a screen is told whose picture it shows. */
+  openMonitors: () => void;
 }) {
   const hidden = useAwakeHidden();
   // Hidden by Coffee break, Keep awake has no page: a step of the history that led to it shows General.
@@ -80,9 +84,9 @@ export function Settings({
   const states: Partial<Record<SettingsPage, string>> = {
     awake: awake.view.state.active ? text.awakeOn : text.awakeOff,
     sync: sync.view.enabled ? (paired ? `${text.syncOnLabel} · ${paired}` : text.syncOnLabel) : text.syncOffLabel,
-    // The network way, and the USB switch beside it when it is followed.
-    input: `${{ off: text.inputOff, receive: text.inputReceive, both: text.inputBoth }[input.settings.mode]}${usb.settings.enabled && usb.settings.device ? " · USB" : ""}`,
-    clipboard: { off: text.clipOff, receive: text.clipReceive, both: text.clipBoth }[clipboard.settings.mode],
+    // Short words, so the name of the page is never cut: the network way, and the USB switch beside it when it is followed.
+    input: `${{ off: text.inputOff, receive: text.navReceives, both: text.navOn }[input.settings.mode]}${usb.settings.enabled && usb.settings.device ? " · USB" : ""}`,
+    clipboard: { off: text.clipOff, receive: text.navReceives, both: text.navOnShe }[clipboard.settings.mode],
   };
   return (
     <div className="view settings">
@@ -123,7 +127,7 @@ export function Settings({
           )}
           {shownPage === "screens" && (
             <>
-              <ComputersOnScreens text={text} />
+              <ComputersOnScreens me={sync.view.me.name || text.thisComputer} other={sync.view.peers[0]?.name ?? text.computerSampleOther} text={text} />
               <ComputerSettings sync={sync} prefs={prefs} text={text} />
             </>
           )}
@@ -132,7 +136,7 @@ export function Settings({
           )}
           {shownPage === "awake" && <AwakeSettings awake={awake} sync={sync.view} prefs={prefs} changeKey={() => openShortcuts({ query: text.shortcutCoffee })} text={text} />}
           {shownPage === "sync" && <SyncSettings sync={sync} text={text} />}
-          {shownPage === "input" && <InputWays sync={sync.view} entries={entries} text={text} />}
+          {shownPage === "input" && <InputWays sync={sync.view} entries={entries} prefs={prefs} openMonitors={openMonitors} text={text} />}
           {shownPage === "clipboard" && <ClipboardSettings sync={sync.view} text={text} />}
         </div>
       </div>
@@ -143,8 +147,7 @@ export function Settings({
 function Appearance({ text, theme, setTheme, language, setLanguage }: { text: Messages; theme: string; setTheme: (value: string) => void; language: string; setLanguage: (value: string) => void }) {
   return (
     <section className="block">
-      <h2 className="label">{text.appearance}</h2>
-      <p className="muted">{text.settingsIntro}</p>
+      <BlockHead title={<h2 className="label">{text.appearance}</h2>} help={`${text.settingsIntro} ${text.layoutNote}`} text={text} />
       <div className="prefs">
         <div className="pref">
           <span>{text.theme}</span>
@@ -164,39 +167,37 @@ function Appearance({ text, theme, setTheme, language, setLanguage }: { text: Me
           />
         </div>
       </div>
-      <p className="hint">{text.layoutNote}</p>
     </section>
   );
 }
 
-function ComputersOnScreens({ text }: { text: Messages }) {
+// How screens and keys name what is on each input: one choice, shown at once on a sample screen.
+function ComputersOnScreens({ me, other, text }: { me: string; other: string; text: Messages }) {
   const computers = useComputerDisplay();
+  const { display } = computers;
+  const shown = shownAs(display);
+  // The sample: three inputs, two with a computer, the middle one without, and the last one on screen.
+  const inputs = [
+    { port: "DP 1", computer: me },
+    { port: "HDMI 1", computer: "" },
+    { port: "HDMI 2", computer: other, current: true },
+  ];
+  const keys = display.unnamed === "collapse" ? inputs.filter((input) => input.computer || input.current) : inputs;
+  const lead = display.lead === "computer";
   return (
     <section className="block">
-      <h2 className="label">{text.computerDisplay}</h2>
+      <BlockHead title={<h2 className="label">{text.computerDisplay}</h2>} help={text.computerDisplayNote} text={text} />
       <div className="prefs">
         <div className="pref">
-          <span>{text.computerKeys}</span>
-          <Segmented
-            label={text.computerKeys}
-            value={computers.display.keys}
-            onChange={(value) => computers.set("keys", value)}
+          <span>{text.computerShow}</span>
+          <Segmented<Shown>
+            label={text.computerShow}
+            value={shown}
+            onChange={computers.show}
             options={[
               { value: "port", label: text.computerKeysPort },
-              { value: "both", label: text.computerKeysBoth },
               { value: "computer", label: text.computerKeysComputer },
-            ]}
-          />
-        </div>
-        <div className="pref">
-          <span>{text.computerLead}</span>
-          <Segmented
-            label={text.computerLead}
-            value={computers.display.lead}
-            onChange={(value) => computers.set("lead", value)}
-            options={[
-              { value: "port", label: text.computerLeadPort },
-              { value: "computer", label: text.computerLeadComputer },
+              { value: "both", label: text.computerShowBoth },
             ]}
           />
         </div>
@@ -204,7 +205,7 @@ function ComputersOnScreens({ text }: { text: Messages }) {
           <span>{text.computerUnnamed}</span>
           <Segmented
             label={text.computerUnnamed}
-            value={computers.display.unnamed}
+            value={display.unnamed}
             onChange={(value) => computers.set("unnamed", value)}
             options={[
               { value: "show", label: text.computerUnnamedShow },
@@ -213,7 +214,48 @@ function ComputersOnScreens({ text }: { text: Messages }) {
           />
         </div>
       </div>
-      <p className="hint">{text.computerDisplayNote}</p>
+      <figure className="sample">
+        <figcaption className="label">{text.computerSample}</figcaption>
+        <div className="sample-tile" aria-hidden="true">
+          <div className="tile-face">
+            <div className="tile-body">
+              <div className="tile-read" data-state="confirmed">
+                <Glyph kind="confirmed" />
+                <span className="tile-input">{lead ? other : "HDMI 2"}</span>
+              </div>
+              <span className="tile-pc">{lead ? "HDMI 2" : other}</span>
+              <div className="keys tile-keys" data-tall={display.keys === "both" || undefined}>
+                {keys.map((input) => {
+                  const [main, sub] =
+                    !input.computer || display.keys === "port"
+                      ? [input.port, ""]
+                      : display.keys === "computer"
+                        ? [input.computer, ""]
+                        : lead
+                          ? [input.computer, input.port]
+                          : [input.port, input.computer];
+                  return (
+                    <span key={input.port} className="key" data-current={input.current || undefined}>
+                      {display.keys === "both" ? (
+                        <span className="key-lines">
+                          <span className="key-main">{main}</span>
+                          <span className="key-sub">{sub}</span>
+                        </span>
+                      ) : (
+                        main
+                      )}
+                    </span>
+                  );
+                })}
+                {keys.length < inputs.length && <span className="key more">+{inputs.length - keys.length}</span>}
+              </div>
+            </div>
+            <div className="tile-umd">
+              <span className="tile-name">{text.computerSampleScreen}</span>
+            </div>
+          </div>
+        </div>
+      </figure>
     </section>
   );
 }

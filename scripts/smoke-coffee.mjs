@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { openSettings } from "./smoke-settings.mjs";
+import { openMore, openSettings } from "./smoke-settings.mjs";
 
 // Coffee break in a test instance: no global shortcut is taken on the owner's desktop, so the test hides Keep awake
 // with the button of its page and shows it again through the same request the key makes. Hidden, nothing in the window
@@ -14,6 +14,7 @@ export async function testCoffee(page, shot) {
 
   // Its page says which key it is and leads to the place where the key is changed; back returns to the page.
   await openSettings(page, "Manter acordado");
+  await openMore(page, ".awake-settings");
   const coffee = page.locator(".coffee");
   await coffee.locator("kbd").getByText("Ctrl+Alt+Shift+C", { exact: true }).waitFor();
   await coffee.scrollIntoViewIfNeeded();

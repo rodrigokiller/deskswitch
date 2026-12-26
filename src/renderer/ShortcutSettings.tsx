@@ -1,3 +1,4 @@
+import { BlockHead } from "./ui";
 import type { Messages } from "../shared/locale";
 import { listedProfiles, type InputProfile } from "../shared/profiles";
 import { appShortcutActions, shortcutMatches, type AppShortcutAction } from "../shared/shortcuts";
@@ -99,7 +100,7 @@ export function ShortcutSettings({
   ];
   return (
     <section className="block shortcuts-settings">
-      <h2 className="label">{text.shortcutsSection}</h2>
+      <BlockHead title={<h2 className="label">{text.shortcutsSection}</h2>} help={text.shortcutNote} text={text} />
       {pair ? (
         <p className="shortcut-pair" role="status">
           <span>{text.shortcutPair}</span>
@@ -176,7 +177,6 @@ export function ShortcutSettings({
           </button>
         </p>
       )}
-      <p className="hint">{text.shortcutNote}</p>
     </section>
   );
 }

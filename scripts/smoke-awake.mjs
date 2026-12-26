@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { openMore } from "./smoke-settings.mjs";
 
 // Keep awake in a test instance: the power request is simulated (nothing reaches Windows), the power source says a
 // charged battery on AC, and obs64.exe "runs". Set hours are tested all day long, whatever the clock says. The test
@@ -36,6 +37,10 @@ export async function testAwake(page, shot) {
   await panel.getByRole("button", { name: /^Opções/ }).click();
   const section = page.locator(".awake-settings");
   await section.waitFor();
+  // Closed, More options says how each option inside stands; the triggers and the guards are set inside it.
+  await section.locator(".more-row").getByText("Automático: nada", { exact: true }).waitFor();
+  await shot("awake-closed", section);
+  await openMore(page, ".awake-settings");
   await section.getByRole("group", { name: "Enquanto um programa estiver aberto" }).getByRole("button", { name: "Sim", exact: true }).click();
   await section.getByRole("combobox", { name: "programa.exe" }).fill("OBS64");
   await section.getByRole("button", { name: "Adicionar", exact: true }).click();

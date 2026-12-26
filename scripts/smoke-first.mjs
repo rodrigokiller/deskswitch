@@ -60,7 +60,7 @@ export async function testFirstUse(page, capture, firstRun) {
   await page.mouse.click(8, 300);
   await guide.waitFor({ state: "detached" });
 
-  // "Name them" leads to the monitor panel with the Computers by input form open on the first monitor that has keys.
+  // "Name them" leads to the monitor panel with the form for every input open on the first monitor that has keys.
   await sobre();
   await guide.getByRole("button", { name: /^(Dar nomes|Name them)$/ }).click();
   await guide.waitFor({ state: "detached" });
@@ -76,7 +76,10 @@ export async function testFirstUse(page, capture, firstRun) {
   // Asked once: choosing another monitor and coming back does not open the form again.
   await page.locator(".rail button").nth(3).click();
   await page.locator(".rail button").nth(0).click();
-  await page.locator(".side .inspector .computer-row").first().waitFor();
+  await page
+    .locator(".side .inspector")
+    .getByRole("button", { name: /^(Editar todas as entradas|Edit every input)$/ })
+    .waitFor();
   assert.equal(await page.locator(".side .inspector form.rename").count(), 0);
 
   // "Open Sync" leads to that page of the settings.

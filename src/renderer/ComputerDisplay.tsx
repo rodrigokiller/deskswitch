@@ -20,7 +20,20 @@ function stored(): ComputerDisplay {
   try {
     saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}") ?? {};
   } catch {}
-  return { keys: pick("keys", saved.keys), lead: pick("lead", saved.lead), unnamed: pick("unnamed", saved.unnamed) };
+  return { ...shows[shownAs({ keys: pick("keys", saved.keys), lead: pick("lead", saved.lead) })], unnamed: pick("unnamed", saved.unnamed) };
+}
+
+// The one choice the page offers: the port, the computer, or both (the computer first, the port under it).
+export type Shown = "port" | "computer" | "both";
+const shows: Record<Shown, Pick<ComputerDisplay, "keys" | "lead">> = {
+  port: { keys: "port", lead: "port" },
+  computer: { keys: "computer", lead: "computer" },
+  both: { keys: "both", lead: "computer" },
+};
+/** The choice a stored pair stands for. Pairs from before the single choice fall on the nearest one. */
+export function shownAs(display: Pick<ComputerDisplay, "keys" | "lead">): Shown {
+  if (display.keys === "computer") return "computer";
+  return display.keys === "both" || display.lead === "computer" ? "both" : "port";
 }
 
 function useStoredDisplay() {
@@ -34,7 +47,11 @@ function useStoredDisplay() {
       return next;
     });
   }
-  return { display, set };
+  const show = (value: Shown) => {
+    set("keys", shows[value].keys);
+    set("lead", shows[value].lead);
+  };
+  return { display, set, show };
 }
 
 const Display = createContext<ReturnType<typeof useStoredDisplay> | null>(null);

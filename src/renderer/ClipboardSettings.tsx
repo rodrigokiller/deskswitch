@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Messages } from "../shared/locale";
 import type { ClipboardMode, ClipboardView, ClipKind } from "../shared/clipboard";
 import type { SyncView } from "../shared/sync";
-import { Segmented } from "./ui";
+import { BlockHead, Segmented } from "./ui";
 import { State, type StateKind } from "./status";
 import { useClipboard } from "./useClipboard";
 
@@ -56,8 +56,7 @@ export function ClipboardSettings({ sync, text }: { sync: SyncView; text: Messag
   const showSkipped = settings.mode === "both" && skipped && (!last || skipped.at > last.at);
   return (
     <section className="block clip-settings">
-      <h2 className="label">{text.clipTitle}</h2>
-      <p className="muted">{text.clipIntro}</p>
+      <BlockHead title={<h2 className="label">{text.clipTitle}</h2>} help={`${text.clipIntro} ${text.clipNote}`} text={text} />
       <div className="prefs">
         <div className="pref">
           <span>{text.clipMode}</span>
@@ -96,7 +95,6 @@ export function ClipboardSettings({ sync, text }: { sync: SyncView; text: Messag
           <span>{text.clipError}</span>
         </p>
       )}
-      <p className="hint">{text.clipNote}</p>
     </section>
   );
 }

@@ -3,22 +3,46 @@ import type { Messages } from "../shared/locale";
 import { peerWay, type InputMode, type InputSettings as Settings, type Side, type WayIssue } from "../shared/input";
 import type { InventoryEntry } from "../shared/monitor";
 import type { SyncView } from "../shared/sync";
-import { Segmented } from "./ui";
+import type { UsbView } from "../shared/usbFollow";
+import { BlockHead, MoreOptions, Segmented, type OptionState } from "./ui";
 import { State, type StateKind } from "./status";
 import { useInput } from "./useInput";
 import { useMonitorNames } from "./MonitorNames";
 import { useInputComputerAssignments } from "./InputComputerAssignments";
-import { LockScreenRow } from "./LockScreenRow";
+import { LockScreenRow, useLockService } from "./LockScreenRow";
 import { InputHistoryKey } from "./InputHistory";
+import { Shortcut } from "./ShortcutField";
+import { usbLine } from "./UsbSettings";
+import type { OtherWay } from "./InputWays";
+import type { PreferenceState } from "./usePreferences";
 
-// DeskSwitch Input in Settings: what this computer does with keyboard and mouse, where each paired computer sits,
-// following the screens, and how it stands now. Off until the owner turns it on.
-export function InputSettings({ sync, entries, text, heading }: { sync: SyncView; entries: InventoryEntry[]; text: Messages; heading?: string }) {
+// DeskSwitch Input in Settings. In view: what this computer does with keyboard and mouse, how it stands now, and for
+// each paired computer whether the cursor gets there and through what. What is set once and left alone (following the
+// screens, reaching the lock screen, a side for a computer no shared screen leads to, the other ways) waits in More
+// options, whose closed row says how each stands. Off until the owner turns it on.
+export function InputSettings({
+  sync,
+  entries,
+  usb,
+  prefs,
+  openWay,
+  openMonitors,
+  text,
+}: {
+  sync: SyncView;
+  entries: InventoryEntry[];
+  usb: UsbView;
+  prefs: PreferenceState;
+  openWay: (way: OtherWay) => void;
+  openMonitors: () => void;
+  text: Messages;
+}) {
   const { view, setView } = useInput();
   const [failed, setFailed] = useState(false);
   const names = useMonitorNames();
-  // Every input that carries a computer's name, with whether its monitor is on this computer's desktop now: what
-  // tells why no screen leads to a paired computer.
+  const lock = useLockService();
+  // Every input that carries a computer name, with whether its monitor is on this desktop now: what tells why no
+  // screen leads to a paired computer.
   const { assignments } = useInputComputerAssignments();
   const named = assignments.map((item) => ({
     computer: item.computer,
@@ -26,6 +50,7 @@ export function InputSettings({ sync, entries, text, heading }: { sync: SyncView
   }));
   const wayIssues: Record<WayIssue, string> = { unnamed: text.inputWayUnnamed, elsewhere: text.inputWayElsewhere, gone: text.inputWayGone };
   const { settings, state } = view;
+  const both = settings.mode === "both";
   async function update(patch: Partial<Settings>) {
     setFailed(false);
     try {
@@ -34,23 +59,79 @@ export function InputSettings({ sync, entries, text, heading }: { sync: SyncView
       setFailed(true);
     }
   }
-  const sideOptions: { value: Side | "none"; label: string }[] = [
-    { value: "none", label: text.inputSideNone },
-    { value: "left", label: text.inputSideLeft },
-    { value: "right", label: text.inputSideRight },
-    { value: "top", label: text.inputSideTop },
-    { value: "bottom", label: text.inputSideBottom },
-  ];
+  const sideNames: Record<Side, string> = { left: text.inputSideLeft, right: text.inputSideRight, top: text.inputSideTop, bottom: text.inputSideBottom };
+  const bySide: Record<Side, string> = { left: text.inputBySideLeft, right: text.inputBySideRight, top: text.inputBySideTop, bottom: text.inputBySideBottom };
+  const list = new Intl.ListFormat(document.documentElement.lang || undefined, { style: "long", type: "conjunction" });
   const line: { kind: StateKind; label: string } =
     state.role === "sending"
       ? { kind: "confirmed", label: `${text.inputSending} ${state.name}` }
       : state.role === "receiving"
         ? { kind: "confirmed", label: `${text.inputReceiving} ${state.name}` }
-        : { kind: settings.mode === "off" ? "idle" : "confirmed", label: settings.mode === "off" ? text.inputOff : text.inputHere };
+        : { kind: "confirmed", label: text.inputHere };
+  const keys = prefs.view?.shortcuts;
+  const usable = (action: "home" | "input") => (keys?.[action] && !prefs.view?.refusedShortcuts.includes(action) ? keys[action] : null);
+  const home = usable("home");
+  const only = usable("input");
+  // The other ways: in view while in use, in More options otherwise.
+  const follow = usbLine(usb, text);
+  const usbInUse = usb.settings.enabled && !!usb.settings.device;
+  const usbShort = usbInUse && usb.available ? text.wayUsbOn : !usb.settings.device ? text.wayUsbNoDevice : usb.settings.enabled ? follow.label : text.wayUsbOff;
+  const usbRow = (
+    <li key="usb">
+      <strong>{text.wayUsb}</strong>
+      <span className="way-row">
+        <State kind={follow.kind}>{follow.label}</State>
+        <button className="btn small" type="button" aria-label={`${text.inputWayOpen}: ${text.wayUsb}`} onClick={() => openWay("usb")}>
+          {text.inputWayOpen}
+        </button>
+      </span>
+    </li>
+  );
+  const deskhopRow = (
+    <li key="deskhop">
+      <strong>{text.wayDeskhop}</strong>
+      <span className="way-row">
+        <State kind={usb.deskhop ? "confirmed" : "unavailable"}>{usb.deskhop ? text.wayDeskhopFound : text.wayDeskhopNone}</State>
+        <button className="btn small" type="button" aria-label={`${text.inputWayOpen}: ${text.wayDeskhop}`} onClick={() => openWay("deskhop")}>
+          {text.inputWayOpen}
+        </button>
+      </span>
+    </li>
+  );
+  const placed = sync.peers.filter((peer) => settings.neighbors[peer.id]);
+  const installed = lock.view.state !== "absent";
+  const parts: OptionState[] = [
+    ...(both
+      ? [
+          { label: text.inputFollow, value: settings.follow ? text.inputSumYes : text.inputSumNo, changed: !settings.follow },
+          {
+            label: text.inputWhere,
+            value: placed.length ? placed.map((peer) => `${peer.name} ${sideNames[settings.neighbors[peer.id]!].toLocaleLowerCase()}`).join(", ") : text.inputSumScreens,
+            changed: placed.length > 0,
+          },
+        ]
+      : []),
+    ...(settings.mode !== "off"
+      ? [
+          {
+            label: text.inputSumLock,
+            value: !installed
+              ? text.inputSumLockOff
+              : lock.view.state === "stopped"
+                ? text.inputLockStopped.toLocaleLowerCase()
+                : lock.view.outdated
+                  ? text.inputLockOutdated.toLocaleLowerCase()
+                  : text.inputSumLockOn,
+            changed: installed,
+          },
+        ]
+      : []),
+    ...(usbInUse ? [] : [{ label: text.wayUsb, value: usbShort.toLocaleLowerCase() }]),
+    ...(usb.deskhop ? [] : [{ label: text.wayDeskhop, value: text.wayDeskhopNone.toLocaleLowerCase() }]),
+  ];
   return (
     <section className="block input-settings">
-      <h2 className="label">{heading ?? text.inputTitle}</h2>
-      <p className="muted">{text.inputIntro}</p>
+      <BlockHead title={<h2 className="label">{text.inputTitle}</h2>} help={`${text.inputIntro} ${text.inputNote}`} text={text} />
       <div className="prefs">
         <div className="pref">
           <span>{text.inputMode}</span>
@@ -65,105 +146,153 @@ export function InputSettings({ sync, entries, text, heading }: { sync: SyncView
             ]}
           />
         </div>
-        {settings.mode === "both" && (
-          <div className="pref">
-            <span>{text.inputFollow}</span>
-            <Segmented
-              label={text.inputFollow}
-              value={settings.follow ? "yes" : "no"}
-              onChange={(value) => void update({ follow: value === "yes" })}
-              options={[
-                { value: "yes", label: text.awakeYes },
-                { value: "no", label: text.awakeNo },
-              ]}
-            />
-          </div>
-        )}
       </div>
-      {settings.mode === "both" && <p className="fine">{text.inputFollowNote}</p>}
-      {settings.mode !== "off" && <LockScreenRow text={text} />}
-      <p className="input-state">
-        <State kind={line.kind}>{line.label}</State>
-      </p>
-      {settings.mode !== "off" && view.rivals.length > 0 && (
-        <p className="notice warn" role="alert">
-          <span>
-            <strong>{view.rivals.join(", ")}</strong> {text.inputRivals}
-          </span>
-        </p>
-      )}
-      {view.problem === "capture" && settings.mode === "both" && (
-        <p className="notice warn" role="alert">
-          <span>{text.inputCaptureProblem}</span>
-        </p>
-      )}
-      {settings.mode === "both" && (
+      {settings.mode === "off" ? (
+        <p className="muted">{text.inputOffNote}</p>
+      ) : (
         <>
-          <h3 className="label">{text.inputWhere}</h3>
-          {sync.peers.length ? (
-            <ul className="input-peers">
-              {sync.peers.map((peer) => {
-                const accepts = !!peer.state?.input?.accepts;
-                const way = peerWay(peer, view.portals, settings.neighbors, named);
-                const screens = view.portals.filter((portal) => portal.peer === peer.id).map((portal) => names.forAssignment({ path: portal.screen, name: portal.model }) || portal.model || text.name);
-                return (
-                  <li key={peer.id}>
-                    <span className="input-peer">
-                      <strong>{peer.name}</strong>
-                      {!peer.online ? <State kind="unavailable">{text.inputPeerOffline}</State> : !accepts ? <State kind="unknown">{text.inputPeerOff}</State> : null}
-                    </span>
-                    <select
-                      className="field"
-                      aria-label={`${text.inputWhere}: ${peer.name}`}
-                      value={settings.neighbors[peer.id] ?? "none"}
-                      onChange={(event) => {
-                        const value = event.currentTarget.value as Side | "none";
-                        const { [peer.id]: _old, ...rest } = settings.neighbors;
-                        void update({ neighbors: value === "none" ? rest : { ...rest, [peer.id]: value } });
-                      }}
-                    >
-                      {sideOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                    {peer.online && accepts && (way.screen || way.issue) && (
-                      <p className="input-way">
-                        {way.screen ? (
-                          <State kind="confirmed">
-                            {text.inputWayScreen} {screens.join(", ")}
-                          </State>
-                        ) : (
-                          <>
-                            <State kind="unknown">{text.inputNoWay}</State>
-                            <span className="fine">{wayIssues[way.issue!].replaceAll("{name}", peer.name)}</span>
-                          </>
-                        )}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="fine">{text.inputNoPeers}</p>
+          <p className="input-state">
+            <State kind={line.kind}>{line.label}</State>
+          </p>
+          {view.rivals.length > 0 && (
+            <p className="notice warn" role="alert">
+              <span>
+                <strong>{view.rivals.join(", ")}</strong> {text.inputRivals}
+              </span>
+            </p>
           )}
-          <h3 className="label">{text.inputPortals}</h3>
-          {view.portals.length ? (
-            <ul className="input-portals">
-              {view.portals.map((portal) => (
-                <li key={portal.screen}>
-                  <span>{names.forAssignment({ path: portal.screen, name: portal.model }) || portal.model || text.name}</span>
-                  <b>{portal.name}</b>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="fine">{text.inputNoPortals}</p>
+          {view.problem === "capture" && both && (
+            <p className="notice warn" role="alert">
+              <span>{text.inputCaptureProblem}</span>
+            </p>
+          )}
+          {both &&
+            (sync.peers.length ? (
+              <ul className="cursor-list">
+                {sync.peers.map((peer) => {
+                  const accepts = !!peer.state?.input?.accepts;
+                  const way = peerWay(peer, view.portals, settings.neighbors, named);
+                  const screens = view.portals
+                    .filter((portal) => portal.peer === peer.id)
+                    .map((portal) => names.forAssignment({ path: portal.screen, name: portal.model }) || portal.model || text.name);
+                  const side = way.side ? bySide[way.side] : "";
+                  const through = screens.length
+                    ? `${(screens.length > 1 ? text.inputWayMany : text.inputWayOne).replace("{screens}", list.format(screens))}${side ? ` ${text.inputWayAlso.replace("{side}", side)}` : ""}`
+                    : side && text.inputWaySide.replace("{side}", side);
+                  return (
+                    <li key={peer.id}>
+                      <strong>{peer.name}</strong>
+                      {!peer.online ? (
+                        <State kind="unavailable">{text.inputPeerOffline}</State>
+                      ) : !accepts ? (
+                        <State kind="unknown">{text.inputPeerOff}</State>
+                      ) : through ? (
+                        <State kind="confirmed">{through}</State>
+                      ) : (
+                        <State kind="unknown">{text.inputNoWay}</State>
+                      )}
+                      {peer.online && accepts && way.issue && (
+                        <p className="input-way">
+                          <span className="fine">{wayIssues[way.issue].replaceAll("{name}", peer.name)}</span>
+                          {way.issue === "unnamed" && (
+                            <button className="btn small" type="button" onClick={openMonitors}>
+                              {text.inputWayTell}
+                            </button>
+                          )}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="fine">{text.inputNoPeers}</p>
+            ))}
+          {(home || only) && (
+            <p className="keys-line">
+              {home && (
+                <span>
+                  <Shortcut accelerator={home} text={text} />
+                  {text.inputKeyHome}
+                </span>
+              )}
+              {only && (
+                <span>
+                  <Shortcut accelerator={only} text={text} />
+                  {text.inputKeyOnly}
+                </span>
+              )}
+            </p>
           )}
         </>
       )}
+      {(usbInUse || usb.deskhop) && (
+        <ul className="cursor-list">
+          {usbInUse && usbRow}
+          {usb.deskhop && deskhopRow}
+        </ul>
+      )}
+      <MoreOptions id="input" parts={parts} text={text}>
+        {both && (
+          <div className="prefs">
+            <div className="pref">
+              <span className="pref-name">
+                {text.inputFollow}
+                <small>{text.inputFollowNote}</small>
+              </span>
+              <Segmented
+                label={text.inputFollow}
+                value={settings.follow ? "yes" : "no"}
+                onChange={(value) => void update({ follow: value === "yes" })}
+                options={[
+                  { value: "yes", label: text.awakeYes },
+                  { value: "no", label: text.awakeNo },
+                ]}
+              />
+            </div>
+          </div>
+        )}
+        {settings.mode !== "off" && <LockScreenRow service={lock} text={text} />}
+        {both && sync.peers.length > 0 && (
+          <>
+            <h3 className="label">{text.inputWhere}</h3>
+            <p className="fine">{text.inputWhereNote}</p>
+            <ul className="input-peers">
+              {sync.peers.map((peer) => (
+                <li key={peer.id}>
+                  <strong>{peer.name}</strong>
+                  <select
+                    className="field"
+                    aria-label={`${text.inputWhere}: ${peer.name}`}
+                    value={settings.neighbors[peer.id] ?? "none"}
+                    onChange={(event) => {
+                      const value = event.currentTarget.value as Side | "none";
+                      const { [peer.id]: _old, ...rest } = settings.neighbors;
+                      void update({ neighbors: value === "none" ? rest : { ...rest, [peer.id]: value } });
+                    }}
+                  >
+                    <option value="none">{text.inputSideNone}</option>
+                    {(Object.keys(sideNames) as Side[]).map((side) => (
+                      <option key={side} value={side}>
+                        {sideNames[side]}
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {(!usbInUse || !usb.deskhop) && (
+          <>
+            <h3 className="label">{text.inputOtherWays}</h3>
+            <ul className="cursor-list">
+              {!usbInUse && usbRow}
+              {!usb.deskhop && deskhopRow}
+            </ul>
+          </>
+        )}
+      </MoreOptions>
       <div className="input-history-row">
         {view.last ? (
           <p className="fine">
@@ -183,7 +312,6 @@ export function InputSettings({ sync, entries, text, heading }: { sync: SyncView
           <span>{text.inputError}</span>
         </p>
       )}
-      <p className="hint">{text.inputNote}</p>
     </section>
   );
 }

@@ -1,8 +1,5 @@
 // The ways keyboard and mouse reach the other computers, and following a button USB switch.
 const ptBR = {
-  waysIntro: "Por onde o teclado e o mouse chegam aos outros computadores. Os caminhos convivem: cada um tem o seu estado.",
-  waysLabel: "Caminhos do teclado e mouse",
-  wayNetwork: "Rede",
   wayUsb: "Switch USB",
   wayDeskhop: "DeskHop",
   wayUsbOff: "Desligado",
@@ -51,9 +48,6 @@ const ptBR = {
 };
 
 const en = {
-  waysIntro: "The ways keyboard and mouse reach the other computers. They live side by side: each has its own state.",
-  waysLabel: "Ways for keyboard and mouse",
-  wayNetwork: "Network",
   wayUsb: "USB switch",
   wayDeskhop: "DeskHop",
   wayUsbOff: "Off",

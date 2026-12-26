@@ -13,6 +13,8 @@ import { State, switchState } from "./status";
 import { icons } from "./icons";
 import { portName, staleList } from "./format";
 import { ComputerNames } from "./ComputerNames";
+import { asksOwner } from "../shared/inputComputer";
+import { useInputComputerAssignments } from "./InputComputerAssignments";
 import { Crossings } from "./Crossings";
 import { Elsewhere } from "./SyncMonitors";
 import { Picture } from "./Picture";
@@ -61,6 +63,11 @@ export function MonitorPanel({
   const canDeclare = online && target.pathKnown && !!target.name;
   const canRename = online && target.pathKnown && !!target.name && names.status === "ready";
   const builtIn = isBuiltIn(target);
+  // A screen with no owner on a desk that uses names asks whose it is right under the reading; once answered, the
+  // names go back to their usual place after the keys.
+  const { assignments } = useInputComputerAssignments();
+  const asks = asksOwner(entry, assignments, syncView.peers.length > 0);
+  const whose = <ComputerNames entry={entry} text={text} open={naming} opened={named} />;
   return (
     <section className="inspector" aria-label={text.selectedMonitor}>
       <PanelHead
@@ -102,6 +109,7 @@ export function MonitorPanel({
         <>
           <Readout entry={entry} probing={probing} text={text} topologyUnconfirmed={topologyUnconfirmed} />
           <Issues entry={entry} text={text} />
+          {asks && whose}
           <div className="block">
             <div className="block-head">
               <h3 className="label">{text.switchInput}</h3>
@@ -133,7 +141,7 @@ export function MonitorPanel({
             )}
           </div>
           {pictureOpen && <Picture entry={entry} text={text} />}
-          <ComputerNames entry={entry} text={text} open={naming} opened={named} />
+          {!asks && whose}
           <Crossings entry={entry} entries={entries} text={text} />
           <Elsewhere entry={entry} view={syncView} text={text} />
           <ReadButton entry={entry} probing={probing} disabled={locked} read={read} text={text} />

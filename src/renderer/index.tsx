@@ -243,7 +243,18 @@ function App() {
               <BlockHead text={text} help={text.mapHelp} title={<h2 className="label">{text.layout}</h2>}>
                 <Rail entries={entries} selected={everyMonitor ? allMonitors : selected?.target.id} select={setId} text={text} all={pictureMonitors.length > 1} />
               </BlockHead>
-              <MonitorMap entries={entries} selected={selected?.target.id} select={setId} text={text} busy={busy} locked={locked} apply={switchKeys} unconfirmed={error} scanning={scanning} />
+              <MonitorMap
+                entries={entries}
+                selected={selected?.target.id}
+                select={setId}
+                text={text}
+                busy={busy}
+                locked={locked}
+                apply={switchKeys}
+                unconfirmed={error}
+                scanning={scanning}
+                paired={sync.view.peers.length > 0}
+              />
               <RemoteMonitors view={sync.view} entries={entries} text={text} locked={locked} />
               <QuickProfiles {...profileProps} manage={() => nav.open({ tab: "profiles" })} />
             </div>
@@ -333,6 +344,7 @@ function App() {
             shortcuts={nav.place.shortcuts}
             changeShortcuts={nav.shortcuts}
             openShortcuts={(to) => nav.open({ tab: "settings", page: "shortcuts", ...to })}
+            openMonitors={() => nav.open({ tab: "monitors" })}
           />
         )}
       </main>

@@ -4,7 +4,7 @@ import type { Messages } from "../shared/locale";
 import type { Assignment } from "../shared/profiles";
 import { desktopScreens, hertz, isPrimary, ordinal, portName, unnamed } from "./format";
 import { cursorCrossings } from "../shared/cursorPreview";
-import { computerForInput, visibleComputer } from "../shared/inputComputer";
+import { asksOwner, computerForInput, visibleComputer } from "../shared/inputComputer";
 import { useComputerDisplay } from "./ComputerDisplay";
 import { useInputComputerAssignments } from "./InputComputerAssignments";
 import { Glyph, communication, inputState, type StateKind } from "./status";
@@ -26,6 +26,7 @@ export function MonitorMap({
   apply,
   unconfirmed,
   scanning,
+  paired,
 }: {
   entries: InventoryEntry[];
   selected?: string;
@@ -36,6 +37,8 @@ export function MonitorMap({
   apply: (targets: Assignment[]) => void;
   unconfirmed: boolean;
   scanning: boolean;
+  /** Some computer is paired: a screen with no owner offers the question on its face. */
+  paired: boolean;
 }) {
   const names = useMonitorNames();
   const { assignments } = useInputComputerAssignments();
@@ -106,6 +109,19 @@ export function MonitorMap({
                       )}
                     </div>
                     {computer && <span className="tile-pc">{lead ? readout : computer}</span>}
+                    {asksOwner(entry, assignments, paired) && (
+                      <button
+                        type="button"
+                        className="tile-ask"
+                        onClick={() => {
+                          select(target.id);
+                          // The question waits at the top of the panel: the first answer takes the focus there.
+                          requestAnimationFrame(() => document.querySelector<HTMLElement>(".inspector .ask .ask-key")?.focus());
+                        }}
+                      >
+                        {text.whoseTileAsk}
+                      </button>
+                    )}
                     {!isBuiltIn(target) && (
                       <InputKeys
                         compact

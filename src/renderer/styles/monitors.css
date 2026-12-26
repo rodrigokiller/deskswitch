@@ -609,6 +609,7 @@ label.key.skip:has(:checked) {
 .computers,
 .crossings {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   list-style: none;
   font-size: 13px;
   border-bottom: 1px solid var(--line);
@@ -747,4 +748,118 @@ label.key.skip:has(:checked) {
   border-color: var(--red);
   background: var(--red);
   color: var(--on-red);
+}
+
+/* Whose picture it is: one question, answered by one key. Dashed, like every request not answered yet. */
+.ask {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--ink-3);
+  border-radius: var(--r);
+  background: var(--paper);
+}
+.ask p strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ask-keys {
+  display: grid;
+  gap: 6px;
+}
+.ask-key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+  padding: 4px 11px;
+  border: 1px solid var(--line-strong);
+  background: var(--screen);
+  font-weight: 500;
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition:
+    background-color 120ms var(--ease),
+    border-color 120ms var(--ease);
+}
+.ask-key:hover:not(:disabled) {
+  border-color: var(--ink-3);
+  background: var(--well);
+}
+.ask-key small {
+  flex: none;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+/* The suggested answer: a full-ink frame, still waiting for the click. */
+.ask-key[data-hint] {
+  border-color: var(--ink);
+}
+.ask-key[aria-pressed="true"] {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--on-red);
+}
+.ask-key[aria-pressed="true"] small {
+  color: inherit;
+}
+.ask-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.ask-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ask-other .field {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.ask-other .fine {
+  flex-basis: 100%;
+}
+.now-tag {
+  margin-left: 8px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+/* The same question on the face of a screen that has no owner yet. */
+.tile-ask {
+  margin-top: 4px;
+  padding: 2px 7px;
+  border: 1px dashed var(--ink-3);
+  border-radius: var(--r);
+  background: var(--screen);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.tile-ask:hover {
+  border-style: solid;
+  background: var(--well);
+}
+@container (max-height: 104px) or (max-width: 96px) {
+  .tile-ask {
+    display: none;
+  }
+}
+/* Settings, Screens: a sample screen that follows the choice above it. */
+.sample {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 4px 0 0;
+}
+.sample-tile {
+  width: 264px;
+  max-width: 100%;
+  height: 132px;
 }

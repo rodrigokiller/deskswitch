@@ -13,7 +13,7 @@
 - **Imagem.** Brilho e contraste por DDC/CI, e o brilho SDR do Windows nas telas com HDR, em um monitor ou em todos juntos.
 - **Perfis.** Entradas e níveis de imagem de vários monitores de uma vez, aplicados por um clique, por um atalho global ou em horários marcados. Dá para copiar perfis de um computador pareado.
 - **Painel rápido.** Um painel perto do relógio com as entradas e o brilho de todos os monitores, os perfis e o Manter acordado, sem abrir a janela.
-- **Computadores por entrada.** Diga qual computador está em cada entrada ("Desktop" no DisplayPort, "Notebook" no USB-C) e o mapa passa a mostrar computadores no lugar de portas.
+- **De quem é a tela.** Diga qual computador está numa tela com um clique no nome dele ("Desktop" no DisplayPort, "Notebook" no USB-C) e o mapa passa a mostrar computadores no lugar de portas.
 - **Voltar ao computador.** Quando um monitor trocou de entrada sozinho enquanto você estava fora, o DeskSwitch avisa e pode trazer as telas de volta.
 
 Entre computadores, tudo opcional e desligado até você ligar:
@@ -55,7 +55,7 @@ Perfis, nomes e preferências ficam em `%APPDATA%\DeskSwitch`.
 
 1. Na primeira vez, um guia mostra o que foi encontrado: os monitores que respondem, com as entradas, e os que não responderam, com o que fazer. Ele continua em **Sobre → Primeiro uso**.
 2. **Monitores** abre com o mapa. Escolha uma tela no mapa ou pelo número; o painel ao lado mostra o que ela informa. Clique numa tecla de entrada, na tela ou no painel, para trocar.
-3. Use o lápis de **Computadores por entrada** para dizer qual computador está em cada entrada. Use o lápis ao lado do nome do monitor para dar à tela um nome seu.
+3. Em **De quem é a tela**, clique no nome do computador que a tela mostra agora; o lápis ali dá nome a todas as entradas de uma vez. Use o lápis ao lado do nome do monitor para dar à tela um nome seu.
 4. O ícone de controles do painel abre **Imagem**: brilho, contraste e brilho SDR.
 5. Em **Perfis**, crie um perfil e escolha, para cada monitor, a entrada e os níveis de imagem. Dê um atalho ou um horário, se quiser. **Importar** copia perfis de um computador pareado.
 6. O ícone perto do relógio abre o painel rápido. O botão direito nele lista os perfis.
