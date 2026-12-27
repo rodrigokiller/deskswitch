@@ -2,7 +2,7 @@
 
 Tudo o que ainda depende de um teste seu, de todas as versões, num lugar só. São cerca de 20 minutos nas partes A, B e C. As partes D e E não têm hora marcada.
 
-- **Versão:** escrito para a 0.42.0. Na 0.41.1 os testes são os mesmos, mas alguns caminhos mudam; estão no fim, em [Se você ainda está na 0.41.1](#se-você-ainda-está-na-0411).
+- **Versão:** escrito para a 0.42.0, publicada em 27/12/2026. Atualize o desktop e o notebook antes de começar. Na 0.41.1 os testes são os mesmos, mas alguns caminhos mudam; estão no fim, em [Se você ainda está na 0.41.1](#se-você-ainda-está-na-0411).
 - **Como responder:** não precisa escrever passo por passo. Basta "parte A tudo certo" ou "B3 falhou: aconteceu tal coisa". O que você disser que funciona sai das pendências.
 - **Se algo travar o teclado e o mouse:** `Ctrl+Alt+Shift+Home` traz tudo de volta, em qualquer um dos dois computadores.
 - Entre colchetes está a versão em que o teste nasceu.
